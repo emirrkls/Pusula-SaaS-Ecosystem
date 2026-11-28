@@ -22,6 +22,7 @@ struct BarcodeFixtureCaptureMenu: View {
             Button("Birden Fazla") { onCapture(["PRODUCT", "OTHER"]) }
             Button("Yavaş Yanıt") { onCapture(["SLOW"]) }
             Button("Bağlantı Hatası") { onCapture(["TLS"]) }
+            Button("Kesilen İstek") { onCapture(["CANCEL"]) }
         }
         .accessibilityIdentifier("barcode.fixture.capture")
     }
@@ -38,6 +39,7 @@ struct BarcodeScannerHarness: View {
             _ = try BarcodeLookupPolicy.lookupPath(for: code)
             if code == "UNKNOWN" || code.hasPrefix("https:") { throw NetworkError.serverError(404) }
             if code == "TLS" { throw URLError(.secureConnectionFailed) }
+            if code == "CANCEL" { throw URLError(.cancelled) }
             if code == "SLOW" { try? await Task.sleep(nanoseconds: 2_000_000_000) }
             let stock = code == "ZERO" ? 0 : 5
             let json = "{\"id\":55,\"partName\":\"Sentetik barkod ürünü\",\"quantity\":\(stock),\"sellPrice\":35,\"unitOfMeasure\":\"ADET\"}"

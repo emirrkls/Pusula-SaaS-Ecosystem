@@ -251,9 +251,12 @@ struct BarcodeScannerView: View {
                 unitPriceText = editableBarcodePriceText(item.sellPrice ?? 0)
                 foundItem = item
             } catch {
-                guard !LoadCancellationPolicy.isCancellation(error, taskIsCancelled: Task.isCancelled),
-                      acceptsSession(snapshot), scanState.fail(request) else { return }
-                if case NetworkError.serverError(404) = error {
+                guard acceptsSession(snapshot), scanState.fail(request) else { return }
+                if LoadCancellationPolicy.isCancellation(error, taskIsCancelled: Task.isCancelled) {
+                    // Dismiss/rescan already invalidated the request above. An unexpected
+                    // cancellation while still visible must not leave a permanent spinner.
+                    errorMessage = "Tarama tamamlanamadı. Yeniden tarayabilirsiniz."
+                } else if case NetworkError.serverError(404) = error {
                     errorMessage = "Bu barkodla kayıtlı ürün bulunamadı. Ürünü envantere ekleyin veya başka barkod tarayın."
                 } else {
                     errorMessage = error.localizedDescription

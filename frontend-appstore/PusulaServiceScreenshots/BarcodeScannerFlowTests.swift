@@ -60,6 +60,17 @@ final class BarcodeScannerFlowTests: XCTestCase {
         XCTAssertEqual(app.alerts.count, 0)
     }
 
+    func testActiveCancellationOffersRescanInsteadOfAnEndlessSpinner() {
+        let app = launch()
+        capture("Kesilen İstek", in: app)
+        XCTAssertTrue(app.buttons["barcode.rescan"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.alerts.count, 0)
+        app.buttons["barcode.rescan"].tap()
+        capture("Ürün", in: app)
+        XCTAssertTrue(app.buttons["barcode.add"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["barcode.add"].isEnabled)
+    }
+
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--app-store-screenshots", "-AppleLanguages", "(tr)", "-AppleLocale", "tr_TR"]

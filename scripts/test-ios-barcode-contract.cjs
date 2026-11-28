@@ -36,7 +36,7 @@ test('offline barcode UI tests cannot enable a production session or release fix
   assert.match(fixture, /AppStoreScreenshotMode\.isEnabled &&/);
   assert.doesNotMatch(fixture, /KeychainHelper|setToken|AuthService|NetworkManager/);
   const tests = read('frontend-appstore/PusulaServiceScreenshots/BarcodeScannerFlowTests.swift');
-  for (const scenario of ['UnknownAndQR', 'MultipleCodesAndZeroStock', 'TransportFailure', 'DismissedSlowLookup']) {
+  for (const scenario of ['UnknownAndQR', 'MultipleCodesAndZeroStock', 'TransportFailure', 'DismissedSlowLookup', 'ActiveCancellation']) {
     assert.match(tests, new RegExp('func test' + scenario));
   }
 });
