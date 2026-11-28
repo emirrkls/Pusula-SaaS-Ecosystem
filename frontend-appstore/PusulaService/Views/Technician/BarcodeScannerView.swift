@@ -3,24 +3,27 @@ import AVFoundation
 
 /// Barcode scanner view using AVFoundation camera.
 /// When a barcode is detected, looks it up via API and returns the InventoryItemDTO.
+@MainActor
 struct BarcodeScannerView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var scannedCode: String?
+    @State private var scanState = BarcodeScanState()
+    @State private var lookupTask: Task<Void, Never>?
     @State private var foundItem: InventoryItemDTO?
-    @State private var isSearching = false
     @State private var errorMessage: String?
     @State private var quantity = 1.0
     @State private var unitPriceText = ""
     @State private var showPriceChangeConfirmation = false
     
     let onItemSelected: (InventoryItemDTO, Double, Double) -> Void
+    #if DEBUG
+    var testLookup: (@MainActor (String) async throws -> InventoryItemDTO)?
+    #endif
     
     var body: some View {
         NavigationStack {
             ZStack {
                 // Camera preview
-                CameraPreview(onBarcodeDetected: handleBarcode)
-                    .ignoresSafeArea()
+                cameraPreview.ignoresSafeArea()
                 
                 // Overlay
                 VStack {
@@ -44,11 +47,14 @@ struct BarcodeScannerView: View {
                             .background(.ultraThinMaterial)
                             .clipShape(RoundedRectangle(cornerRadius: PusulaTheme.radius))
                     } else if let error = errorMessage {
-                        HStack {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundColor(.red)
-                            Text(error)
-                                .font(.caption)
+                        VStack(spacing: 12) {
+                            Label(error, systemImage: "exclamationmark.triangle.fill")
+                                .font(.subheadline)
+                            Button(action: restartScanning) {
+                                Label("Yeniden Tara", systemImage: "barcode.viewfinder")
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("barcode.rescan")
                         }
                         .padding()
                         .background(.ultraThinMaterial)
@@ -70,8 +76,22 @@ struct BarcodeScannerView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("İptal") { dismiss() }
                 }
+                #if DEBUG
+                if isOfflineTest {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        BarcodeFixtureCaptureMenu(onCapture: handleBarcodes)
+                            .disabled(!scanState.canScan)
+                    }
+                }
+                #endif
             }
             .animation(.spring(duration: 0.3), value: foundItem != nil)
+            .onAppear { scanState.activate() }
+            .onDisappear {
+                lookupTask?.cancel()
+                lookupTask = nil
+                scanState.invalidate()
+            }
             .alert("Satış fiyatı değiştirilsin mi?", isPresented: $showPriceChangeConfirmation) {
                 Button("Vazgeç", role: .cancel) {}
                 Button("Onayla ve Ekle") {
@@ -108,8 +128,8 @@ struct BarcodeScannerView: View {
                     .foregroundColor(PusulaTheme.accent)
             }
             
-            // Quantity stepper
-            HStack {
+            if item.quantity > 0 {
+                HStack {
                 Text("Miktar:")
                     .font(.subheadline)
                 TextField(item.unitLabel, value: $quantity, format: .number)
@@ -118,6 +138,11 @@ struct BarcodeScannerView: View {
                 Stepper("\(formatQuantity(quantity)) \(item.unitLabel)", value: $quantity,
                         in: quantityStep(item)...max(item.quantity, quantityStep(item)), step: quantityStep(item))
                     .font(.subheadline.weight(.semibold))
+                }
+            } else {
+                Label("Stok yok. Bu ürün servis fişine eklenemez.", systemImage: "exclamationmark.triangle")
+                    .font(.subheadline)
+                    .foregroundStyle(.red)
             }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -152,44 +177,100 @@ struct BarcodeScannerView: View {
             .background(PusulaTheme.accent)
             .foregroundColor(.white)
             .clipShape(RoundedRectangle(cornerRadius: PusulaTheme.radius))
-            .disabled(item.quantity <= 0 || quantity <= 0 || quantity > item.quantity || parsedUnitPrice == nil
-                      || (!item.allowsFractionalQuantity && quantity.rounded() != quantity))
+            .disabled(!BarcodeLookupPolicy.canAdd(quantity: quantity, stock: item.quantity,
+                                                  price: parsedUnitPrice, fractional: item.allowsFractionalQuantity))
+            .accessibilityIdentifier("barcode.add")
+            Button(action: restartScanning) {
+                Label("Başka Barkod Tara", systemImage: "barcode.viewfinder")
+            }
+            .accessibilityIdentifier("barcode.rescan")
         }
         .padding()
         .background(.ultraThickMaterial)
         .clipShape(RoundedRectangle(cornerRadius: PusulaTheme.radius))
     }
     
-    private func handleBarcode(_ code: String) {
-        guard !isSearching, scannedCode != code else { return }
-        scannedCode = code
-        isSearching = true
+    private var isSearching: Bool {
+        if case .lookingUp = scanState.phase { return true }
+        return false
+    }
+
+    @ViewBuilder private var cameraPreview: some View {
+        #if DEBUG
+        if isOfflineTest { Color.black }
+        else { CameraPreview(isScanningEnabled: scanState.canScan, onBarcodesDetected: handleBarcodes) }
+        #else
+        CameraPreview(isScanningEnabled: scanState.canScan, onBarcodesDetected: handleBarcodes)
+        #endif
+    }
+
+    private var isOfflineTest: Bool {
+        #if DEBUG
+        BarcodeScannerFixture.isEnabled && testLookup != nil
+        #else
+        false
+        #endif
+    }
+
+    private func acceptsSession(_ snapshot: AuthenticatedSessionSnapshot?) -> Bool {
+        if isOfflineTest { return true }
+        guard let snapshot else { return false }
+        return SessionManager.shared.isCurrent(snapshot)
+    }
+
+    private func lookupItem(_ code: String) async throws -> InventoryItemDTO {
+        #if DEBUG
+        if isOfflineTest, let testLookup { return try await testLookup(code) }
+        #endif
+        return try await TicketService.lookupBarcode(code)
+    }
+
+    private func handleBarcodes(_ codes: [String]) {
+        guard let request = scanState.begin() else { return }
         errorMessage = nil
         foundItem = nil
-        
-        Task {
+        let code: String
+        do { code = try BarcodeLookupPolicy.singleCode(from: codes) }
+        catch {
+            errorMessage = error.localizedDescription
+            scanState.fail(request)
+            return
+        }
+        let snapshot = SessionManager.shared.authenticatedSnapshot
+        guard acceptsSession(snapshot) else {
+            scanState.fail(request)
+            errorMessage = "Oturum bulunamadı. Lütfen tekrar giriş yapın."
+            return
+        }
+        lookupTask = Task { @MainActor in
             do {
-                let item = try await TicketService.lookupBarcode(code)
-                await MainActor.run {
-                    quantity = min(item.allowsFractionalQuantity ? 0.001 : 1, max(item.quantity, 0.001))
-                    unitPriceText = editableBarcodePriceText(item.sellPrice ?? 0)
-                    // Publish the selected item only after its dependent form state is ready.
-                    // This keeps the initial quantity of 1 immediately valid.
-                    foundItem = item
-                    isSearching = false
-                }
+                let item = try await lookupItem(code)
+                try Task.checkCancellation()
+                guard acceptsSession(snapshot), scanState.complete(request) else { return }
+                quantity = BarcodeLookupPolicy.initialQuantity(stock: item.quantity, fractional: item.allowsFractionalQuantity)
+                unitPriceText = editableBarcodePriceText(item.sellPrice ?? 0)
+                foundItem = item
             } catch {
-                await MainActor.run {
-                    errorMessage = "Barkod bulunamadı: \(code)"
-                    isSearching = false
-                    // Reset after 2 seconds for re-scan
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-                        scannedCode = nil
-                        errorMessage = nil
-                    }
+                guard !LoadCancellationPolicy.isCancellation(error, taskIsCancelled: Task.isCancelled),
+                      acceptsSession(snapshot), scanState.fail(request) else { return }
+                if case NetworkError.serverError(404) = error {
+                    errorMessage = "Bu barkodla kayıtlı ürün bulunamadı. Ürünü envantere ekleyin veya başka barkod tarayın."
+                } else {
+                    errorMessage = error.localizedDescription
                 }
             }
         }
+    }
+
+    private func restartScanning() {
+        lookupTask?.cancel()
+        lookupTask = nil
+        foundItem = nil
+        errorMessage = nil
+        showPriceChangeConfirmation = false
+        quantity = 1
+        unitPriceText = ""
+        scanState.rescan()
     }
 
     private var parsedUnitPrice: Double? {
@@ -204,7 +285,10 @@ struct BarcodeScannerView: View {
 
     private func submit(_ item: InventoryItemDTO) {
         PusulaKeyboard.dismiss()
-        guard let price = parsedUnitPrice else { return }
+        guard let price = parsedUnitPrice, foundItem?.id == item.id,
+              BarcodeLookupPolicy.canAdd(quantity: quantity, stock: item.quantity,
+                                         price: price, fractional: item.allowsFractionalQuantity),
+              scanState.claimSubmission() else { return }
         onItemSelected(item, quantity, price)
         dismiss()
     }
@@ -250,15 +334,20 @@ private func parseEditableBarcodePrice(_ text: String) -> Double? {
 // MARK: - Camera Preview (AVFoundation)
 
 struct CameraPreview: UIViewControllerRepresentable {
-    let onBarcodeDetected: (String) -> Void
+    let isScanningEnabled: Bool
+    let onBarcodesDetected: ([String]) -> Void
     
     func makeUIViewController(context: Context) -> CameraScannerController {
         let controller = CameraScannerController()
-        controller.onBarcodeDetected = onBarcodeDetected
+        controller.isScanningEnabled = isScanningEnabled
+        controller.onBarcodesDetected = onBarcodesDetected
         return controller
     }
     
-    func updateUIViewController(_ uiViewController: CameraScannerController, context: Context) {}
+    func updateUIViewController(_ uiViewController: CameraScannerController, context: Context) {
+        uiViewController.isScanningEnabled = isScanningEnabled
+        uiViewController.onBarcodesDetected = onBarcodesDetected
+    }
 
     static func dismantleUIViewController(_ controller: CameraScannerController, coordinator: ()) {
         controller.stopCapture()
@@ -269,7 +358,8 @@ class CameraScannerController: UIViewController, AVCaptureMetadataOutputObjectsD
     private let capture = BarcodeCaptureDriver()
     private var isVisible = false
     var previewLayer: AVCaptureVideoPreviewLayer?
-    var onBarcodeDetected: ((String) -> Void)?
+    var isScanningEnabled = true
+    var onBarcodesDetected: (([String]) -> Void)?
     
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -306,14 +396,17 @@ class CameraScannerController: UIViewController, AVCaptureMetadataOutputObjectsD
     func metadataOutput(_ output: AVCaptureMetadataOutput,
                         didOutput metadataObjects: [AVMetadataObject],
                         from connection: AVCaptureConnection) {
-        guard isVisible, let object = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
-              let code = object.stringValue else { return }
+        guard isVisible, isScanningEnabled else { return }
+        let codes = metadataObjects.compactMap { ($0 as? AVMetadataMachineReadableCodeObject)?.stringValue }
+        guard !codes.isEmpty else { return }
+        // Close the delivery gate synchronously, before SwiftUI has redrawn the result.
+        isScanningEnabled = false
         
         // Haptic feedback
         let generator = UIImpactFeedbackGenerator(style: .medium)
         generator.impactOccurred()
         
-        onBarcodeDetected?(code)
+        onBarcodesDetected?(codes)
     }
     
     override func viewWillDisappear(_ animated: Bool) {

@@ -37,7 +37,9 @@ struct AppStoreScreenshotView: View {
     @ViewBuilder
     var body: some View {
 #if DEBUG
-        if PDFShareFixture.isEnabled {
+        if BarcodeScannerFixture.isEnabled {
+            BarcodeScannerHarness()
+        } else if PDFShareFixture.isEnabled {
             PDFShareHarness()
         } else if ServicePhotoFlowFixture.isEnabled {
             ServicePhotoFlowHarness()

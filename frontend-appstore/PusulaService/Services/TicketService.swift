@@ -116,7 +116,7 @@ enum TicketService {
     }
     
     static func lookupBarcode(_ code: String) async throws -> InventoryItemDTO {
-        try await NetworkManager.shared.get("/api/inventory/barcode/\(code.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? code)")
+        try await NetworkManager.shared.get(BarcodeLookupPolicy.lookupPath(for: code))
     }
     
     static func getInventory(authToken: String? = nil) async throws -> [InventoryItemDTO] {

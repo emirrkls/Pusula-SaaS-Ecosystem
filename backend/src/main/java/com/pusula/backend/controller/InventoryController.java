@@ -55,10 +55,25 @@ public class InventoryController {
      */
     @GetMapping("/barcode/{code}")
     public ResponseEntity<?> findByBarcode(@PathVariable String code) {
+        return barcodeResponse(code);
+    }
+
+    /** Query transport treats QR payloads as data, never as URL path segments. */
+    @GetMapping("/barcode")
+    public ResponseEntity<?> findByBarcodeQuery(@RequestParam String code) {
+        return barcodeResponse(code);
+    }
+
+    private ResponseEntity<?> barcodeResponse(String code) {
         User user = getCurrentUser();
         String normalized = code != null ? code.trim() : "";
         if (normalized.isEmpty()) {
             return ResponseEntity.notFound().build();
+        }
+        if (normalized.codePointCount(0, normalized.length()) > 255
+                || normalized.codePoints().anyMatch(Character::isISOControl)) {
+            return ResponseEntity.badRequest().body(java.util.Map.of(
+                    "code", "INVALID_BARCODE", "message", "Barkod içeriği geçersiz."));
         }
         Optional<Inventory> item = lookupInventoryByBarcode(normalized, user.getCompanyId());
         if (item.isEmpty()) {
