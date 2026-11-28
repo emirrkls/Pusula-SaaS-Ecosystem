@@ -24,6 +24,9 @@ test('scanner pauses deliveries, rejects stale completions and never uses a dela
   assert.match(scanner, /scanState\.invalidate\(\)/);
   assert.match(scanner, /Task\.checkCancellation\(\)/);
   assert.doesNotMatch(scanner, /asyncAfter|scannedCode != code/);
+  const catalog = read(app + 'Views/Admin/CatalogView.swift');
+  assert.match(catalog, /CameraPreview\(isScanningEnabled: detectedCode == nil && scanError == nil\)/);
+  assert.match(catalog, /BarcodeLookupPolicy\.singleCode\(from: codes\)/);
 });
 
 test('offline barcode UI tests cannot enable a production session or release fixture', () => {

@@ -476,20 +476,37 @@ private struct InventoryBarcodeScannerSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var detectedCode: String?
+    @State private var scanError: String?
 
     var body: some View {
         NavigationStack {
             ZStack {
-                CameraPreview { code in
-                    guard detectedCode == nil else { return }
-                    detectedCode = code
-                    onScanned(code)
+                CameraPreview(isScanningEnabled: detectedCode == nil && scanError == nil) { codes in
+                    guard detectedCode == nil, scanError == nil else { return }
+                    do {
+                        let code = try BarcodeLookupPolicy.singleCode(from: codes)
+                        detectedCode = code
+                        onScanned(code)
+                    } catch {
+                        scanError = error.localizedDescription
+                    }
                 }
                 .ignoresSafeArea()
 
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(PusulaTheme.accent, lineWidth: 3)
                     .frame(width: 290, height: 150)
+                if let scanError {
+                    VStack(spacing: 12) {
+                        Text(scanError).font(.subheadline)
+                        Button("Yeniden Tara") { self.scanError = nil }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    .padding()
+                    .background(.ultraThickMaterial)
+                    .clipShape(RoundedRectangle(cornerRadius: PusulaTheme.radius))
+                    .padding()
+                }
             }
             .navigationTitle("Barkod Tara")
             .navigationBarTitleDisplayMode(.inline)
