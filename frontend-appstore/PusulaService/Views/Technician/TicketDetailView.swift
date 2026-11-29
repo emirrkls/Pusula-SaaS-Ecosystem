@@ -9,7 +9,7 @@ private struct ManualWarrantyRow:View {
     @State private var serial = ""
     @State private var provider = "SERVICE"
     @State private var months = ""
-    @State private var error = ""
+    @State private var validationMessage = ""
     @State private var key=UUID()
     var body:some View {
         Button("Teslim edilen ürün için garanti kaydet"){show=true}
@@ -20,16 +20,38 @@ private struct ManualWarrantyRow:View {
                     TextField("Ürün / model",text:$name);TextField("Seri numarası (isteğe bağlı)",text:$serial)
                     Picker("Sağlayıcı",selection:$provider){Text("Servis").tag("SERVICE");Text("Üretici").tag("MANUFACTURER")}
                     TextField("Garanti (ay)",text:$months).keyboardType(.numberPad)
-                    if !error.isEmpty{Text(error)}
-                    Button(busy ? "Kaydediliyor…" : "Garantiyi kaydet"){
-                        guard let n=Int(months),(1...600).contains(n),!name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{error="Ürün adı ve 1–600 ay arasında süre girin.";return}
-                        busy=true;Task{defer{busy=false};do{
-                            let t:FieldTicketDTO=try await NetworkManager.shared.put("/api/tickets/\(ticketId)/warranties/\(key.uuidString)",body:WarrantyRequest(kind:kind,description:name,serial:serial,provider:provider,months:n))
-                            await saved(t);show=false;name="";serial="";months="";error="";key=UUID()
-                        }catch{error=error.localizedDescription}}
+                    if !validationMessage.isEmpty { Text(validationMessage) }
+                    Button(busy ? "Kaydediliyor…" : "Garantiyi kaydet") {
+                        Task { await saveWarranty() }
                     }.disabled(busy)
                 }.navigationTitle("Garanti kaydı").toolbar{Button("Kapat"){show=false}.disabled(busy)}}
             }
+    }
+    @MainActor
+    private func saveWarranty() async {
+        guard !busy else { return }
+        guard let term = Int(months), (1...600).contains(term),
+              !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            validationMessage = "Ürün adı ve 1–600 ay arasında süre girin."
+            return
+        }
+        busy = true
+        defer { busy = false }
+        do {
+            let body = WarrantyRequest(kind: kind, description: name, serial: serial,
+                                       provider: provider, months: term)
+            let ticket: FieldTicketDTO = try await NetworkManager.shared.put(
+                "/api/tickets/\(ticketId)/warranties/\(key.uuidString)", body: body)
+            await saved(ticket)
+            show = false
+            name = ""
+            serial = ""
+            months = ""
+            validationMessage = ""
+            key = UUID()
+        } catch {
+            validationMessage = error.localizedDescription
+        }
     }
 }
 

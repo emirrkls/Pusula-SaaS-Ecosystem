@@ -56,6 +56,19 @@ final class CustomerRefreshTests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
+    func testCustomerWarrantyShowsDeliveredDeviceAndSerialWithoutWriteAccess() {
+        let app = launch(scenario: "warranty-history")
+        let customer = app.buttons["customers.card.901"]
+        XCTAssertTrue(customer.waitForExistence(timeout: 10))
+        customer.tap()
+        let serial = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "QA-SN-12")).firstMatch
+        XCTAssertTrue(serial.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", "QA Pompa")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["Garanti servisi aç"].exists)
+    }
+
     func testCancelledRetryKeepsPreviousFailureInsteadOfRestoringStaleEmptyState() {
         let app = launch(scenario: "empty-failure-cancel")
         waitForReads(1, in: app)

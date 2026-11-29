@@ -59,9 +59,13 @@ final class CustomerRefreshFixture: ObservableObject {
         if scenario == "history-failure" && attempt == 1 {
             throw URLError(.secureConnectionFailed)
         }
+        let cards = scenario == "warranty-history" ? """
+        "warrantyCards":[{"ref":"Q-2","kind":"DEVICE","description":"QA Pompa","serial":"QA-SN-12",
+        "provider":"MANUFACTURER","startDate":"2026-10-13","endDate":"2027-10-13","active":true}],
+        """ : ""
         let json = """
         {"id":9901,"customerName":"IOS-QA Customer","description":"Synthetic history record",
-         "status":"COMPLETED","completedAt":"2026-10-13T12:00:00"}
+         \(cards)"status":"COMPLETED","completedAt":"2026-10-13T12:00:00"}
         """
         return [try JSONDecoder().decode(FieldTicketDTO.self, from: Data(json.utf8))]
     }

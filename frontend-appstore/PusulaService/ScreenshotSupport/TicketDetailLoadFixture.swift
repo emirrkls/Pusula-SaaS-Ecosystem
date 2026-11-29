@@ -71,9 +71,14 @@ struct TicketDetailLoadHarness: View {
     private var detail: TicketDetailView {
         let legacy = ProcessInfo.processInfo.environment["PUSULA_TICKET_DETAIL_LOAD_SCENARIO"] == "legacy-tls"
         let summary = legacy ? "" : "\"partsTotal\":10,\"invoiceTotal\":10,"
+        let quoted = ProcessInfo.processInfo.environment["PUSULA_TICKET_DETAIL_LOAD_SCENARIO"] == "quote-lines"
+        let lines = quoted ? """
+        "quoteLines":[{"key":2,"kind":"DEVICE","description":"QA Pompa","planned":2,"used":1,"covered":false,"warrantyMonths":12,"amount":130},
+                      {"key":3,"kind":"LABOR","description":"QA Montaj","planned":1,"used":1,"covered":true,"warrantyMonths":0,"amount":0}],
+        """ : ""
         let data = Data("""
         {"id":1,"customerName":"Sentetik müşteri","status":"COMPLETED",
-         "description":"Çevrimdışı yükleme testi",\(summary)"laborFee":0,
+         "description":"Çevrimdışı yükleme testi",\(summary)\(lines)"laborFee":0,
          "collectedAmount":10,"outstandingAmount":0}
         """.utf8)
         let ticket = try! JSONDecoder().decode(FieldTicketDTO.self, from: data)

@@ -55,6 +55,13 @@ final class TicketDetailLoadTests: XCTestCase {
         }
     }
 
+    func testQuotedDeviceAndLaborShowAsSeparateTicketLines() {
+        let app = launch("quote-lines")
+        XCTAssertTrue(revealText("Cihaz · QA Pompa", in: app).exists)
+        XCTAssertTrue(revealText("İşçilik · QA Montaj", in: app).exists)
+        XCTAssertFalse(app.buttons["Kullanımı doğrula"].exists)
+    }
+
     func testSuccessfulEmptyResponsesShowEmptyWithoutError() {
         let app = launch("empty")
         for section in ["parts", "notes", "timeline"] {
