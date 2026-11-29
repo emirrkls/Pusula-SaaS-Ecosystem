@@ -6,6 +6,7 @@ import ImageIO
 struct SupportCenterView: View {
     var tourComposer = false
     @Environment(\.guideTourMode) private var tourMode
+    @Environment(\.dynamicTypeSize) private var textSize
 #if DEBUG
     var flowFixture: SupportFlowFixture? = nil
 #endif
@@ -222,7 +223,7 @@ struct SupportCenterView: View {
         ScrollView {
         VStack(alignment:.leading,spacing:20) {
             feedback
-            VStack(alignment:.leading,spacing:16) {
+            VStack(alignment:.leading,spacing:textSize.isAccessibilitySize ? 8 : 16) {
             if draft.ticketId==nil {
                 Text("support.field.subject").font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
                 TextField("support.subject",text:$draft.subject).font(.headline)
@@ -232,7 +233,10 @@ struct SupportCenterView: View {
                 Divider()
             }
             Text("support.field.description").font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField("support.description",text:$draft.body,axis:.vertical).lineLimit(3...12)
+            // At XXXL, three empty lines alone occupy 187 pt on an SE.
+            // Start at two full-size lines; the editor still grows up to twelve.
+            TextField("support.description",text:$draft.body,axis:.vertical)
+                .lineLimit(textSize.isAccessibilitySize ? 2...12 : 3...12)
                 .focused($composerFocus, equals: .body)
                 .accessibilityIdentifier("support.body")
                 .disabled(draft.frozen)
@@ -286,7 +290,7 @@ struct SupportCenterView: View {
             // The keyboard toolbar already supplies Done. Do not let the fixed
             // send/status bar intercept taps on the next input above the keyboard.
             if !composerKeyboardVisible {
-            VStack(spacing:10) {
+            VStack(spacing:textSize.isAccessibilitySize ? 4 : 10) {
             if draftSaved && draft.hasContent {
                 Text("support.draft_saved_short").font(.caption).foregroundStyle(.secondary)
                     .accessibilityLabel(Text("support.draft_saved"))
@@ -295,7 +299,8 @@ struct SupportCenterView: View {
             Button { Task { await send() } } label: { Text(LocalizedStringKey(busy ? "support.sending" : draft.frozen ? "support.retry_same" : "support.send")).frame(maxWidth:.infinity).padding(.vertical,10) }
                 .buttonStyle(.borderedProminent).disabled(busy || draft.body.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || draft.body.count>4000 || draft.ticketId==nil && (draft.subject.isEmpty || draft.subject.count>120))
                 .accessibilityIdentifier("support.send")
-            }.padding().background(.regularMaterial).guideTourTarget("support-submit")
+            }.padding(.horizontal,16).padding(.vertical,textSize.isAccessibilitySize ? 8 : 16)
+                .background(.regularMaterial).guideTourTarget("support-submit")
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
