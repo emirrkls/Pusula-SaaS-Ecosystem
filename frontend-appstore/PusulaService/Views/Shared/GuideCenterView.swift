@@ -76,7 +76,9 @@ struct GuideCenterView: View {
                     .onSubmit { searchFocused = false }
                     .accessibilityIdentifier("guide.search")
                 if !search.isEmpty {
-                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    Button { searchFocused = false; search = "" } label: {
+                        Image(systemName: "xmark.circle.fill").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    }
                         .accessibilityLabel("Aramayı temizle")
                         .accessibilityIdentifier("guide.search.clear")
                 }
@@ -84,6 +86,11 @@ struct GuideCenterView: View {
                 .padding(.horizontal).padding(.vertical, 8)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
+                if search.isEmpty, category == nil, let catalog,
+                   let quick = catalog.visibleTopics(role: role, platform: "ios").first(where: { $0.category == "start" && $0.id.hasPrefix("quick-start-") }) {
+                    Button { open(quick) } label: { Label("Hızlı Başlangıç", systemImage: "play.circle.fill").frame(maxWidth: .infinity).padding(.vertical, 6) }
+                        .buttonStyle(.borderedProminent).accessibilityIdentifier("guide.quick-start")
+                }
                 if search.isEmpty {
                 HStack(spacing: 12) {
                     PusulaBrandMark(size: 48)
@@ -100,10 +107,6 @@ struct GuideCenterView: View {
                     if search.isEmpty {
                     ProgressView(value: Double(completed), total: Double(max(1, visible.count)))
                     Text("\(completed) / \(visible.count) konu tamamlandı").font(.caption).accessibilityIdentifier("guide.progress")
-                    if search.isEmpty, category == nil, let quick = visible.first(where: { $0.category == "start" && $0.id.hasPrefix("quick-start-") }) {
-                        Button { open(quick) } label: { Label("Hızlı Başlangıç", systemImage: "play.circle.fill").frame(maxWidth: .infinity).padding(.vertical, 6) }
-                            .buttonStyle(.borderedProminent).accessibilityIdentifier("guide.quick-start")
-                    }
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack {
                             categoryButton("Tümü", id: nil)
@@ -145,6 +148,9 @@ struct GuideCenterView: View {
             }.padding()
         }
         .accessibilityIdentifier("guide.catalog")
+        // A filtered list can end far beyond the first visible landing row.
+        // Start the catalog at the top when switching modes, not on every keystroke.
+        .id(search.isEmpty)
         }
         .background(PusulaTheme.page)
         .navigationTitle("Uygulama Rehberi")

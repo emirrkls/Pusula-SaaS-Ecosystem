@@ -31,6 +31,9 @@ struct SupportCenterView: View {
     @State private var photoPreviewData: Data?
     @State private var success: String?
     @State private var draftSaved=false
+    @State private var composerKeyboardVisible = false
+    private enum ComposerField: Hashable { case subject, body }
+    @FocusState private var composerFocus: ComposerField?
     private var email: String { contact?.email ?? SupportPresentation.fallbackEmail }
     private var authenticated: Bool {
 #if DEBUG
@@ -223,16 +226,21 @@ struct SupportCenterView: View {
             if draft.ticketId==nil {
                 Text("support.field.subject").font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
                 TextField("support.subject",text:$draft.subject).font(.headline)
+                    .focused($composerFocus, equals: .subject)
+                    .submitLabel(.next).onSubmit { composerFocus = .body }
                     .frame(minHeight: 44).disabled(draft.frozen).accessibilityIdentifier("support.subject")
-                Divider()
-                Picker("support.category",selection:$draft.category) { ForEach(["QUESTION","BUG","SUGGESTION"],id:\.self){Text(SupportPresentation.label($0)).tag($0)} }.pickerStyle(.menu).disabled(draft.frozen)
                 Divider()
             }
             Text("support.field.description").font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
             TextField("support.description",text:$draft.body,axis:.vertical).lineLimit(3...12)
+                .focused($composerFocus, equals: .body)
                 .accessibilityIdentifier("support.body")
                 .disabled(draft.frozen)
             HStack {Spacer();Text("\(draft.body.count) / 4000").font(.caption.monospacedDigit()).foregroundStyle(draft.body.count>4000 ? .red : .secondary)}
+            if draft.ticketId == nil {
+                Divider()
+                Picker("support.category",selection:$draft.category) { ForEach(["QUESTION","BUG","SUGGESTION"],id:\.self){Text(SupportPresentation.label($0)).tag($0)} }.pickerStyle(.menu).disabled(draft.frozen)
+            }
             }.supportSurface().guideTourTarget("support-form")
             // Put the editable fields before explanatory copy. At accessibility
             // sizes the introduction alone can occupy a whole compact screen.
@@ -275,6 +283,9 @@ struct SupportCenterView: View {
             }
         }
         .safeAreaInset(edge:.bottom) {
+            // The keyboard toolbar already supplies Done. Do not let the fixed
+            // send/status bar intercept taps on the next input above the keyboard.
+            if !composerKeyboardVisible {
             VStack(spacing:10) {
             if draftSaved && draft.hasContent {
                 Text("support.draft_saved_short").font(.caption).foregroundStyle(.secondary)
@@ -285,7 +296,15 @@ struct SupportCenterView: View {
                 .buttonStyle(.borderedProminent).disabled(busy || draft.body.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || draft.body.count>4000 || draft.ticketId==nil && (draft.subject.isEmpty || draft.subject.count>120))
                 .accessibilityIdentifier("support.send")
             }.padding().background(.regularMaterial).guideTourTarget("support-submit")
+            }
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            composerKeyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            composerKeyboardVisible = false
+        }
+        .onDisappear { composerKeyboardVisible = false }
         .disabled(busy)
         // The list's task disappears when this navigation destination opens.
         // Autosave must follow the visible editor, not only its presenting list.
