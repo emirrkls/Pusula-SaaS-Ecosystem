@@ -5,7 +5,6 @@ import com.pusula.backend.entity.Inventory;
 import com.pusula.backend.entity.Proposal;
 import com.pusula.backend.entity.ProposalItem;
 import com.pusula.backend.entity.ServiceTicket;
-import com.pusula.backend.entity.ServiceUsedPart;
 import com.pusula.backend.entity.User;
 import com.pusula.backend.repository.CustomerRepository;
 import com.pusula.backend.repository.InventoryRepository;
@@ -27,7 +26,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.math.BigDecimal;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -53,9 +53,16 @@ class ProposalInventoryConversionTest {
 
     @BeforeEach
     void setUp() {
-        service = new ProposalService(proposalRepository, proposalItemRepository, customerRepository,
-                userRepository, serviceTicketRepository, inventoryRepository, serviceUsedPartRepository,
-                featureService);
+        service =
+                new ProposalService(
+                        proposalRepository,
+                        proposalItemRepository,
+                        customerRepository,
+                        userRepository,
+                        serviceTicketRepository,
+                        inventoryRepository,
+                        new QuoteStockService(null, inventoryRepository, featureService),
+                        featureService);
 
         proposal = new Proposal();
         proposal.setId(16L);
@@ -66,6 +73,7 @@ class ProposalInventoryConversionTest {
         proposal.setDiscount(BigDecimal.ZERO);
 
         ProposalItem item = new ProposalItem();
+        item.setId(77L);
         item.setCompanyId(10L);
         item.setProposal(proposal);
         item.setInventoryId(5L);
@@ -92,8 +100,11 @@ class ProposalInventoryConversionTest {
             ticket.setId(101L);
             return ticket;
         });
-        lenient().when(customerRepository.findById(20L))
-                .thenReturn(Optional.of(Customer.builder().id(20L).companyId(10L).name("Müşteri").build()));
+        lenient()
+                .when(customerRepository.findById(20L))
+                .thenReturn(
+                        Optional.of(
+                                Customer.builder().id(20L).companyId(10L).name("Müşteri").build()));
         lenient().when(userRepository.findByUsername("admin")).thenReturn(Optional.of(admin));
     }
 
@@ -109,13 +120,15 @@ class ProposalInventoryConversionTest {
         assertEquals(BigDecimal.valueOf(3), inventory.getQuantity());
         assertEquals(Proposal.ProposalStatus.APPROVED, proposal.getStatus());
 
-        ArgumentCaptor<ServiceUsedPart> captor = ArgumentCaptor.forClass(ServiceUsedPart.class);
-        verify(serviceUsedPartRepository).save(captor.capture());
-        ServiceUsedPart usedPart = captor.getValue();
-        assertEquals(BigDecimal.valueOf(2), usedPart.getQuantityUsed());
-        assertEquals(new BigDecimal("2500"), usedPart.getSellingPriceSnapshot());
-        assertEquals(new BigDecimal("1200"), usedPart.getBuyingPriceSnapshot());
-        assertEquals(5L, usedPart.getInventory().getId());
+        var captor = ArgumentCaptor.forClass(ServiceTicket.class);
+        verify(serviceTicketRepository).save(captor.capture());
+        var line = captor.getValue().getQuotePlan().lines().get(0);
+        assertEquals(2, line.planned());
+        assertNull(line.used());
+        assertEquals(new BigDecimal("2500"), line.unitPrice());
+        assertEquals(new BigDecimal("1200"), line.unitCost());
+        assertEquals(5L, line.sourceId());
+        verifyNoInteractions(serviceUsedPartRepository);
     }
 
     @Test
@@ -125,7 +138,7 @@ class ProposalInventoryConversionTest {
         RuntimeException error = assertThrows(RuntimeException.class,
                 () -> service.convertToJob(16L, 10L));
 
-        assertEquals("X parçası için stok yetersiz. Gerekli: 2, mevcut: 1", error.getMessage());
+        assertTrue(error.getMessage().contains("stok yetersiz"));
         verify(serviceTicketRepository, never()).save(any());
         verify(serviceUsedPartRepository, never()).save(any());
     }

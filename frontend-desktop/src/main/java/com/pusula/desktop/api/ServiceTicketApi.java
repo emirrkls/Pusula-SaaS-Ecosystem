@@ -12,6 +12,20 @@ import retrofit2.http.*;
 import java.util.List;
 
 public interface ServiceTicketApi {
+    @PUT("api/tickets/{id}/warranties/{ref}/claims/{key}")
+    Call<ServiceTicketDTO> openWarrantyClaim(
+            @Path("id") Long id, @Path("ref") String ref, @Path("key") String key);
+
+    @PUT("api/tickets/{id}/warranties/{key}")
+    Call<ServiceTicketDTO> recordWarranty(
+            @Path("id") Long id, @Path("key") String key, @Body java.util.Map<String, Object> body);
+
+    @retrofit2.http.PUT("api/tickets/{id}/quote-lines/{key}")
+    Call<ServiceTicketDTO> confirmLine(
+            @retrofit2.http.Path("id") Long id,
+            @retrofit2.http.Path("key") long key,
+            @retrofit2.http.Body java.util.Map<String, Object> body);
+
     @GET("api/tickets")
     Call<List<ServiceTicketDTO>> getAllTickets();
 
@@ -32,7 +46,8 @@ public interface ServiceTicketApi {
     Call<ServiceTicketDTO> updateTicket(@Path("id") Long id, @Body ServiceTicketDTO ticket);
 
     @PATCH("api/tickets/{id}/assign")
-    Call<ServiceTicketDTO> assignTechnician(@Path("id") Long id, @Query("technicianId") Long technicianId);
+    Call<ServiceTicketDTO> assignTechnician(
+            @Path("id") Long id, @Query("technicianId") Long technicianId);
 
     @PATCH("api/tickets/{id}/assign")
     Call<ServiceTicketDTO> assignTechnicianWithSchedule(@Path("id") Long id,
@@ -60,11 +75,14 @@ public interface ServiceTicketApi {
     Call<Void> deleteUsedPart(@Path("id") Long id, @Path("partId") Long partId);
 
     @PATCH("api/tickets/{id}/complete")
-    Call<ServiceTicketDTO> completeService(@Path("id") Long id, @Body java.util.Map<String, Object> request);
+    Call<ServiceTicketDTO> completeService(
+            @Path("id") Long id, @Body java.util.Map<String, Object> request);
 
     @POST("api/reliable-mutations/tickets/{id}/complete")
-    Call<ServiceTicketDTO> completeServiceReliable(@Path("id") Long id, @Header("Idempotency-Key") String key,
-                                                   @Body java.util.Map<String, Object> request);
+    Call<ServiceTicketDTO> completeServiceReliable(
+            @Path("id") Long id,
+            @Header("Idempotency-Key") String key,
+            @Body java.util.Map<String, Object> request);
 
     @PATCH("api/tickets/{id}/cancel")
     Call<ServiceTicketDTO> cancelService(@Path("id") Long id);

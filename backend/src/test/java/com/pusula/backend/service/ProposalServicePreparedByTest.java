@@ -55,23 +55,30 @@ class ProposalServicePreparedByTest {
 
     @BeforeEach
     void setUp() {
-        service = new ProposalService(
-                proposalRepository,
-                proposalItemRepository,
-                customerRepository,
-                userRepository,
-                serviceTicketRepository,
-                inventoryRepository,
-                serviceUsedPartRepository,
-                featureService);
+        service =
+                new ProposalService(
+                        proposalRepository,
+                        proposalItemRepository,
+                        customerRepository,
+                        userRepository,
+                        serviceTicketRepository,
+                        inventoryRepository,
+                        org.mockito.Mockito.mock(QuoteStockService.class),
+                        featureService);
         lenient().when(proposalRepository.save(any(Proposal.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         lenient().when(proposalItemRepository.save(any()))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        lenient().when(customerRepository.findById(20L))
-                .thenReturn(Optional.of(Customer.builder().id(20L).companyId(10L).name("Müşteri").build()));
-        lenient().when(customerRepository.findByIdAndCompanyId(20L, 10L))
-                .thenReturn(Optional.of(Customer.builder().id(20L).companyId(10L).name("Müşteri").build()));
+        lenient()
+                .when(customerRepository.findById(20L))
+                .thenReturn(
+                        Optional.of(
+                                Customer.builder().id(20L).companyId(10L).name("Müşteri").build()));
+        lenient()
+                .when(customerRepository.findByIdAndCompanyId(20L, 10L))
+                .thenReturn(
+                        Optional.of(
+                                Customer.builder().id(20L).companyId(10L).name("Müşteri").build()));
     }
 
     @AfterEach

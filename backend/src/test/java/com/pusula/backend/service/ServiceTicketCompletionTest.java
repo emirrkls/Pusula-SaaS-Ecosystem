@@ -42,7 +42,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ServiceTicketCompletionTest {
     // Reproduce the CI failure window: UTC is Oct 3, Istanbul is Oct 4.
-    private static final Clock FIXED_CLOCK = Clock.fixed(Instant.parse("2026-10-03T23:35:30Z"), ZoneOffset.UTC);
+    private static final Clock FIXED_CLOCK =
+            Clock.fixed(Instant.parse("2026-10-03T23:35:30Z"), ZoneOffset.UTC);
     private static final LocalDate BUSINESS_TODAY = LocalDate.of(2026, 10, 4);
     @Mock ServiceTicketRepository ticketRepository;
     @Mock ServiceTicketRescheduleRepository rescheduleRepository;
@@ -159,7 +160,8 @@ class ServiceTicketCompletionTest {
         authenticate(1L, 10L, "COMPANY_ADMIN");
         ServiceTicket ticket = openTicket(100L, 10L, null);
         when(ticketRepository.findByIdAndCompanyIdForUpdate(100L, 10L)).thenReturn(Optional.of(ticket));
-        when(usedPartRepository.findByServiceTicketId(100L)).thenReturn(List.of(part("400.00", "500.00")));
+        when(usedPartRepository.findByServiceTicketId(100L))
+                .thenReturn(List.of(part("400.00", "500.00")));
         when(ticketRepository.save(any(ServiceTicket.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.completeService(100L, new BigDecimal("500.00"), BigDecimal.ZERO,
@@ -183,7 +185,8 @@ class ServiceTicketCompletionTest {
         CurrentAccount account = CurrentAccount.builder()
                 .companyId(10L).customer(customer).balance(new BigDecimal("100.00")).build();
         when(ticketRepository.findByIdAndCompanyIdForUpdate(100L, 10L)).thenReturn(Optional.of(ticket));
-        when(usedPartRepository.findByServiceTicketId(100L)).thenReturn(List.of(part("400.00", "500.00")));
+        when(usedPartRepository.findByServiceTicketId(100L))
+                .thenReturn(List.of(part("400.00", "500.00")));
         when(customerRepository.findById(20L)).thenReturn(Optional.of(customer));
         when(currentAccountRepository.findByCustomerIdAndCompanyId(20L, 10L)).thenReturn(Optional.of(account));
         when(ticketRepository.save(any(ServiceTicket.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -209,7 +212,8 @@ class ServiceTicketCompletionTest {
         CurrentAccount account = CurrentAccount.builder().id(91L).companyId(10L).party(organization)
                 .balance(new BigDecimal("100.00")).build();
         when(ticketRepository.findByIdAndCompanyIdForUpdate(100L, 10L)).thenReturn(Optional.of(ticket));
-        when(usedPartRepository.findByServiceTicketId(100L)).thenReturn(List.of(part("400.00", "500.00")));
+        when(usedPartRepository.findByServiceTicketId(100L))
+                .thenReturn(List.of(part("400.00", "500.00")));
         when(accountPartyService.getEntity(10L, 90L)).thenReturn(organization);
         when(currentAccountRepository.findByPartyIdAndCompanyId(90L, 10L)).thenReturn(Optional.of(account));
         when(currentAccountRepository.save(any(CurrentAccount.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -225,10 +229,18 @@ class ServiceTicketCompletionTest {
         assertEquals(new BigDecimal("1800.00"), account.getBalance());
         assertEquals(organization, ticket.getBillingParty());
         assertEquals(ServiceTicket.BillingResponsibility.ORGANIZATION, ticket.getBillingResponsibility());
-        verify(currentAccountLedgerService).record(eq(account),
-                eq(com.pusula.backend.entity.CurrentAccountTransaction.TransactionType.CHARGE),
-                eq(new BigDecimal("1700.00")), any(LocalDate.class), contains("Hizmet alan müşteri"),
-                eq(PaymentMethod.WARRANTY), eq("SERVICE_TICKET"), eq(100L));
+        verify(currentAccountLedgerService)
+                .record(
+                        eq(account),
+                        eq(
+                                com.pusula.backend.entity.CurrentAccountTransaction.TransactionType
+                                        .CHARGE),
+                        eq(new BigDecimal("1700.00")),
+                        any(LocalDate.class),
+                        contains("Hizmet alan müşteri"),
+                        eq(PaymentMethod.WARRANTY),
+                        eq("SERVICE_TICKET"),
+                        eq(100L));
     }
 
     @Test
@@ -243,7 +255,8 @@ class ServiceTicketCompletionTest {
         CurrentAccount organizationAccount = CurrentAccount.builder().id(91L).companyId(10L).party(organization)
                 .balance(BigDecimal.ZERO).build();
         when(ticketRepository.findByIdAndCompanyIdForUpdate(100L, 10L)).thenReturn(Optional.of(ticket));
-        when(usedPartRepository.findByServiceTicketId(100L)).thenReturn(List.of(part("400.00", "500.00")));
+        when(usedPartRepository.findByServiceTicketId(100L))
+                .thenReturn(List.of(part("400.00", "500.00")));
         when(accountPartyService.getEntity(10L, 90L)).thenReturn(organization);
         when(currentAccountRepository.findByPartyIdAndCompanyId(90L, 10L))
                 .thenReturn(Optional.of(organizationAccount));
@@ -259,10 +272,18 @@ class ServiceTicketCompletionTest {
         assertEquals(new BigDecimal("1000.00"), ticket.getOutstandingAmount());
         assertEquals(ServiceTicket.BillingResponsibility.SPLIT, ticket.getBillingResponsibility());
         assertEquals(new BigDecimal("1000.00"), organizationAccount.getBalance());
-        verify(currentAccountLedgerService).record(eq(organizationAccount),
-                eq(com.pusula.backend.entity.CurrentAccountTransaction.TransactionType.CHARGE),
-                eq(new BigDecimal("1000.00")), any(LocalDate.class), contains("Hizmet alan müşteri"),
-                eq(PaymentMethod.CASH), eq("SERVICE_TICKET"), eq(100L));
+        verify(currentAccountLedgerService)
+                .record(
+                        eq(organizationAccount),
+                        eq(
+                                com.pusula.backend.entity.CurrentAccountTransaction.TransactionType
+                                        .CHARGE),
+                        eq(new BigDecimal("1000.00")),
+                        any(LocalDate.class),
+                        contains("Hizmet alan müşteri"),
+                        eq(PaymentMethod.CASH),
+                        eq("SERVICE_TICKET"),
+                        eq(100L));
         verify(currentAccountRepository, never()).findByCustomerIdAndCompanyId(20L, 10L);
     }
 
@@ -279,7 +300,8 @@ class ServiceTicketCompletionTest {
         when(currentAccountRepository.findByCustomerIdAndCompanyId(20L, 10L)).thenReturn(Optional.of(account));
         when(ticketRepository.save(any(ServiceTicket.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        service.completeService(100L, new BigDecimal("500.00"), PaymentMethod.CURRENT_ACCOUNT, null);
+        service.completeService(
+                100L, new BigDecimal("500.00"), PaymentMethod.CURRENT_ACCOUNT, null);
 
         assertNull(ticket.getInvoiceTotal());
         assertEquals(new BigDecimal("500.00"), ticket.getEffectiveInvoiceTotal());
@@ -299,7 +321,8 @@ class ServiceTicketCompletionTest {
         CurrentAccount account = CurrentAccount.builder()
                 .companyId(10L).customer(customer).balance(BigDecimal.ZERO).build();
         when(ticketRepository.findByIdAndCompanyIdForUpdate(100L, 10L)).thenReturn(Optional.of(ticket));
-        when(usedPartRepository.findByServiceTicketId(100L)).thenReturn(List.of(part("400.00", "500.00")));
+        when(usedPartRepository.findByServiceTicketId(100L))
+                .thenReturn(List.of(part("400.00", "500.00")));
         when(customerRepository.findById(20L)).thenReturn(Optional.of(customer));
         when(currentAccountRepository.findByCustomerIdAndCompanyId(20L, 10L)).thenReturn(Optional.of(account));
         when(ticketRepository.save(any(ServiceTicket.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -318,7 +341,8 @@ class ServiceTicketCompletionTest {
         authenticate(1L, 10L, "COMPANY_ADMIN");
         ServiceTicket ticket = openTicket(100L, 10L, null);
         when(ticketRepository.findByIdAndCompanyIdForUpdate(100L, 10L)).thenReturn(Optional.of(ticket));
-        when(usedPartRepository.findByServiceTicketId(100L)).thenReturn(List.of(part("400.00", "500.00")));
+        when(usedPartRepository.findByServiceTicketId(100L))
+                .thenReturn(List.of(part("400.00", "500.00")));
 
         assertThrows(IllegalArgumentException.class,
                 () -> service.completeService(100L, new BigDecimal("501.00"), BigDecimal.ZERO,
@@ -331,7 +355,8 @@ class ServiceTicketCompletionTest {
         authenticate(7L, 10L, "TECHNICIAN");
         ServiceTicket ticket = openTicket(100L, 10L, 7L);
         when(ticketRepository.findByIdAndCompanyIdForUpdate(100L, 10L)).thenReturn(Optional.of(ticket));
-        when(usedPartRepository.findByServiceTicketId(100L)).thenReturn(List.of(part("400.00", "500.00")));
+        when(usedPartRepository.findByServiceTicketId(100L))
+                .thenReturn(List.of(part("400.00", "500.00")));
         when(ticketRepository.save(any(ServiceTicket.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.completeService(100L, BigDecimal.ZERO, null, PaymentMethod.WARRANTY, null);
@@ -419,7 +444,8 @@ class ServiceTicketCompletionTest {
         assertEquals(ticket.getReopenedAt(), result.getReopenedAt());
         verify(currentAccountRepository).save(account);
         verify(financeService).reconcileClosedDay(10L, completedDate);
-        verify(auditLogService).log(eq("REOPEN"), eq("TICKET"), eq(100L), anyString(), anyString(), anyString());
+        verify(auditLogService)
+                .log(eq("REOPEN"), eq("TICKET"), eq(100L), anyString(), anyString(), anyString());
     }
 
     @Test
@@ -455,8 +481,11 @@ class ServiceTicketCompletionTest {
     void reopenedTicketCannotBeCancelledAndLoseItsHistoricalCollection() {
         authenticate(1L, 10L, "COMPANY_ADMIN");
         ServiceTicket ticket = openTicket(100L, 10L, null);
-        ticket.setReopenedAt(LocalDateTime.now(FIXED_CLOCK.withZone(ZoneId.of("Europe/Istanbul"))).minusMinutes(5));
-        when(ticketRepository.findById(100L)).thenReturn(Optional.of(ticket));
+        ticket.setReopenedAt(
+                LocalDateTime.now(FIXED_CLOCK.withZone(ZoneId.of("Europe/Istanbul")))
+                        .minusMinutes(5));
+        when(ticketRepository.findByIdAndCompanyIdForUpdate(100L, 10L))
+                .thenReturn(Optional.of(ticket));
 
         assertThrows(IllegalStateException.class, () -> service.cancelService(100L));
         verify(ticketRepository, never()).save(any());
@@ -489,12 +518,25 @@ class ServiceTicketCompletionTest {
         authenticate(1L, 10L, "COMPANY_ADMIN");
         ServiceTicket ticket = openTicket(100L, 10L, null); ticket.setCustomerId(20L);
         Customer customer = Customer.builder().id(20L).companyId(10L).name("Müşteri").build();
-        AccountParty organization = AccountParty.builder().id(90L).companyId(10L)
-                .partyType(AccountParty.PartyType.ORGANIZATION).displayName("Kurum").active(true).build();
+        AccountParty organization =
+                AccountParty.builder()
+                        .id(90L)
+                        .companyId(10L)
+                        .partyType(AccountParty.PartyType.ORGANIZATION)
+                        .displayName("Kurum")
+                        .active(true)
+                        .build();
         CurrentAccount institution = CurrentAccount.builder().id(91L).companyId(10L).party(organization).balance(BigDecimal.ZERO).build();
-        CurrentAccount customerAccount = CurrentAccount.builder().id(92L).companyId(10L).customer(customer).balance(new BigDecimal("700.00")).build();
+        CurrentAccount customerAccount =
+                CurrentAccount.builder()
+                        .id(92L)
+                        .companyId(10L)
+                        .customer(customer)
+                        .balance(new BigDecimal("700.00"))
+                        .build();
         when(ticketRepository.findByIdAndCompanyIdForUpdate(100L, 10L)).thenReturn(Optional.of(ticket));
-        when(usedPartRepository.findByServiceTicketId(100L)).thenReturn(List.of(part("1000.00", "3000.00")));
+        when(usedPartRepository.findByServiceTicketId(100L))
+                .thenReturn(List.of(part("1000.00", "3000.00")));
         when(accountPartyService.getEntity(10L, 90L)).thenReturn(organization);
         when(currentAccountRepository.findByPartyIdAndCompanyId(90L, 10L)).thenReturn(Optional.of(institution));
         when(customerRepository.findById(20L)).thenReturn(Optional.of(customer));
@@ -502,8 +544,18 @@ class ServiceTicketCompletionTest {
         when(currentAccountRepository.save(any(CurrentAccount.class))).thenAnswer(call -> call.getArgument(0));
         when(ticketRepository.save(any(ServiceTicket.class))).thenAnswer(call -> call.getArgument(0));
 
-        var result = service.completeService(100L, new BigDecimal("1500.00"), new BigDecimal("2000.00"),
-                PaymentMethod.CASH, null, 90L, "SPLIT", new BigDecimal("2000.00"), "PERCENT", new BigDecimal("10"));
+        var result =
+                service.completeService(
+                        100L,
+                        new BigDecimal("1500.00"),
+                        new BigDecimal("2000.00"),
+                        PaymentMethod.CASH,
+                        null,
+                        90L,
+                        "SPLIT",
+                        new BigDecimal("2000.00"),
+                        "PERCENT",
+                        new BigDecimal("10"));
 
         assertEquals(new BigDecimal("4500.00"), ticket.getInvoiceTotal());
         assertEquals(new BigDecimal("500.00"), result.getDiscountAmount());
@@ -518,7 +570,8 @@ class ServiceTicketCompletionTest {
         authenticate(1L, 10L, "COMPANY_ADMIN");
         ServiceTicket ticket = openTicket(100L, 10L, null);
         when(ticketRepository.findByIdAndCompanyIdForUpdate(100L, 10L)).thenReturn(Optional.of(ticket));
-        when(usedPartRepository.findByServiceTicketId(100L)).thenReturn(List.of(part("400.00", "500.00")));
+        when(usedPartRepository.findByServiceTicketId(100L))
+                .thenReturn(List.of(part("400.00", "500.00")));
         when(ticketRepository.save(any(ServiceTicket.class))).thenAnswer(call -> call.getArgument(0));
         service.completeService(100L, BigDecimal.ZERO, BigDecimal.ZERO, PaymentMethod.CASH, null,
                 null, null, null, "PERCENT", new BigDecimal("100"));
@@ -534,11 +587,36 @@ class ServiceTicketCompletionTest {
         authenticate(1L, 10L, "COMPANY_ADMIN");
         ServiceTicket ticket = openTicket(100L, 10L, null);
         when(ticketRepository.findByIdAndCompanyIdForUpdate(100L, 10L)).thenReturn(Optional.of(ticket));
-        when(usedPartRepository.findByServiceTicketId(100L)).thenReturn(List.of(part("400.00", "500.00")));
-        assertThrows(IllegalArgumentException.class, () -> service.completeService(100L, new BigDecimal("500"),
-                BigDecimal.ZERO, PaymentMethod.CASH, null, null, null, null, "AMOUNT", new BigDecimal("100")));
-        assertThrows(IllegalArgumentException.class, () -> service.completeService(100L, BigDecimal.ZERO,
-                BigDecimal.ZERO, PaymentMethod.WARRANTY, null, null, null, null, "AMOUNT", new BigDecimal("100")));
+        when(usedPartRepository.findByServiceTicketId(100L))
+                .thenReturn(List.of(part("400.00", "500.00")));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        service.completeService(
+                                100L,
+                                new BigDecimal("500"),
+                                BigDecimal.ZERO,
+                                PaymentMethod.CASH,
+                                null,
+                                null,
+                                null,
+                                null,
+                                "AMOUNT",
+                                new BigDecimal("100")));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        service.completeService(
+                                100L,
+                                BigDecimal.ZERO,
+                                BigDecimal.ZERO,
+                                PaymentMethod.WARRANTY,
+                                null,
+                                null,
+                                null,
+                                null,
+                                "AMOUNT",
+                                new BigDecimal("100")));
         verify(ticketRepository, never()).save(any());
     }
 
@@ -548,9 +626,17 @@ class ServiceTicketCompletionTest {
         ServiceTicket ticket = openTicket(100L, 10L, null);
         when(ticketRepository.findByIdAndCompanyIdForUpdate(100L, 10L)).thenReturn(Optional.of(ticket));
         when(ticketRepository.save(any(ServiceTicket.class))).thenAnswer(call -> call.getArgument(0));
-        service.completeService(100L, new BigDecimal("100.00"), new BigDecimal("100.00"), PaymentMethod.CASH, null);
-        assertThrows(IllegalStateException.class, () -> service.completeService(100L, new BigDecimal("100.00"),
-                new BigDecimal("100.00"), PaymentMethod.CASH, null));
+        service.completeService(
+                100L, new BigDecimal("100.00"), new BigDecimal("100.00"), PaymentMethod.CASH, null);
+        assertThrows(
+                IllegalStateException.class,
+                () ->
+                        service.completeService(
+                                100L,
+                                new BigDecimal("100.00"),
+                                new BigDecimal("100.00"),
+                                PaymentMethod.CASH,
+                                null));
         verify(ticketRepository, times(1)).save(any());
         verify(financeService, times(1)).reconcileClosedDay(any(), any());
     }
@@ -560,9 +646,23 @@ class ServiceTicketCompletionTest {
         authenticate(1L, 10L, "COMPANY_ADMIN");
         ServiceTicket ticket = openTicket(100L, 10L, null);
         when(ticketRepository.findByIdAndCompanyIdForUpdate(100L, 10L)).thenReturn(Optional.of(ticket));
-        when(usedPartRepository.findByServiceTicketId(100L)).thenReturn(List.of(part("400.00", "500.00")));
-        assertThrows(IllegalArgumentException.class, () -> service.completeService(100L, new BigDecimal("400.00"),
-                BigDecimal.ZERO, PaymentMethod.CASH, null, null, null, null, "AMOUNT", BigDecimal.ZERO, new BigDecimal("400.00")));
+        when(usedPartRepository.findByServiceTicketId(100L))
+                .thenReturn(List.of(part("400.00", "500.00")));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        service.completeService(
+                                100L,
+                                new BigDecimal("400.00"),
+                                BigDecimal.ZERO,
+                                PaymentMethod.CASH,
+                                null,
+                                null,
+                                null,
+                                null,
+                                "AMOUNT",
+                                BigDecimal.ZERO,
+                                new BigDecimal("400.00")));
         verify(ticketRepository, never()).save(any()); verify(currentAccountRepository, never()).save(any());
     }
 

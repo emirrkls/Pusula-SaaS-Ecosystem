@@ -150,6 +150,7 @@
                                           <Button fx:id="btnAddPart" mnemonicParsing="false" onAction="#handleAddPart" styleClass="btn-success" text="%ticket.add.part" />
                                        </children>
                                     </HBox>
+                                    <VBox fx:id="quoteLinePane" spacing="6"/>
                                     <TableView fx:id="partsTable" minHeight="100.0" prefHeight="120.0" styleClass="premium-table, bordered-table">
                                        <columns>
                                           <TableColumn fx:id="colPartName" prefWidth="250.0" text="%ticket.part.name" />

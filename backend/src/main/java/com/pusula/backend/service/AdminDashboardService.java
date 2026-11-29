@@ -12,7 +12,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -36,16 +35,17 @@ public class AdminDashboardService {
     private final CompanyRepository companyRepository;
     private final FeatureService featureService;
 
-    public AdminDashboardService(ServiceTicketRepository ticketRepository,
-                                  CurrentAccountRepository currentAccountRepository,
-                                  ExpenseRepository expenseRepository,
-                                  UserRepository userRepository,
-                                  InventoryRepository inventoryRepository,
-                                  ServiceUsedPartRepository usedPartRepository,
-                                  CustomerRepository customerRepository,
-                                  CompanyRepository companyRepository,
-                                  FeatureService featureService,
-                                  @Value("${app.business.timezone:Europe/Istanbul}") String businessTimezone) {
+    public AdminDashboardService(
+            ServiceTicketRepository ticketRepository,
+            CurrentAccountRepository currentAccountRepository,
+            ExpenseRepository expenseRepository,
+            UserRepository userRepository,
+            InventoryRepository inventoryRepository,
+            ServiceUsedPartRepository usedPartRepository,
+            CustomerRepository customerRepository,
+            CompanyRepository companyRepository,
+            FeatureService featureService,
+            @Value("${app.business.timezone:Europe/Istanbul}") String businessTimezone) {
         this.ticketRepository = ticketRepository;
         this.currentAccountRepository = currentAccountRepository;
         this.expenseRepository = expenseRepository;
@@ -318,16 +318,24 @@ public class AdminDashboardService {
 
     private BigDecimal calculateTicketPartsCost(ServiceTicket ticket) {
         return usedPartRepository.findByServiceTicketId(ticket.getId()).stream()
-                .map(part -> {
-                    BigDecimal unitCost = part.getBuyingPriceSnapshot();
-                    if (unitCost == null && part.getInventory() != null) {
-                        unitCost = part.getInventory().getBuyPrice();
-                    }
-                    BigDecimal quantity = part.getQuantityUsed() != null ? part.getQuantityUsed() : BigDecimal.ZERO;
-                    return (unitCost != null ? unitCost : BigDecimal.ZERO)
-                            .multiply(quantity);
-                })
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .map(
+                        part -> {
+                            BigDecimal unitCost = part.getBuyingPriceSnapshot();
+                            if (unitCost == null && part.getInventory() != null) {
+                                unitCost = part.getInventory().getBuyPrice();
+                            }
+                            BigDecimal quantity =
+                                    part.getQuantityUsed() != null
+                                            ? part.getQuantityUsed()
+                                            : BigDecimal.ZERO;
+                            return (unitCost != null ? unitCost : BigDecimal.ZERO)
+                                    .multiply(quantity);
+                        })
+                .reduce(
+                        ticket.getQuotePlan() == null
+                                ? BigDecimal.ZERO
+                                : ticket.getQuotePlan().cost(),
+                        BigDecimal::add);
     }
 
     public ProfitAnalysis getProfitAnalysis(Long companyId) {
@@ -342,6 +350,38 @@ public class AdminDashboardService {
         Map<Long, PartProfitAccumulator> partProfits = new HashMap<>();
 
         for (ServiceTicket ticket : completedTickets) {
+            var plan = ticket.getQuotePlan();
+            if (plan != null) {
+                BigDecimal gross = plan.total(false).add(plan.total(true));
+                for (var l : plan.lines()) {
+                    if ("LABOR".equals(l.kind()) || l.used() == null || l.used() == 0) continue;
+                    BigDecimal qty = BigDecimal.valueOf(l.used());
+                    BigDecimal cost = l.unitCost().multiply(qty);
+                    BigDecimal revenue = plan.amount(l.key());
+                    if (ticket.getPaymentMethod()
+                                    == com.pusula.backend.entity.PaymentMethod.WARRANTY
+                            && ticket.getBillingParty() == null) revenue = BigDecimal.ZERO;
+                    else if (gross.signum() > 0)
+                        revenue =
+                                revenue.subtract(
+                                                plan.effectiveDiscount()
+                                                        .multiply(revenue)
+                                                        .divide(gross, 2, RoundingMode.HALF_UP))
+                                        .max(BigDecimal.ZERO);
+                    totalCOGS = totalCOGS.add(cost);
+                    totalRevenue = totalRevenue.add(revenue);
+                    // Keep the device and spare-part catalog ID spaces distinct.
+                    long catalogKey = "DEVICE".equals(l.kind()) ? -l.sourceId() : l.sourceId();
+                    var unitSell = revenue.divide(qty, 4, RoundingMode.HALF_UP);
+                    partProfits
+                            .computeIfAbsent(
+                                    catalogKey,
+                                    k ->
+                                            new PartProfitAccumulator(
+                                                    l.description(), l.unitCost(), unitSell))
+                            .addSale(qty, revenue.subtract(cost));
+                }
+            }
             List<ServiceUsedPart> parts = usedPartRepository.findByServiceTicketId(ticket.getId());
             for (ServiceUsedPart part : parts) {
                 Inventory inv = part.getInventory();
@@ -439,16 +479,37 @@ public class AdminDashboardService {
 
     public QuotaStatus getQuotaStatus(Long companyId) {
         QuotaDTO quota = featureService.getQuota(companyId);
-        List<QuotaItemDTO> quotas = List.of(
-                quotaItem("COMPANY_ADMINS", quota.getCurrentCompanyAdmins(), quota.getMaxCompanyAdmins()),
-                quotaItem("TECHNICIANS", quota.getCurrentTechnicians(), quota.getMaxTechnicians()),
-                quotaItem("CUSTOMERS", quota.getCurrentCustomers(), quota.getMaxCustomers()),
-                quotaItem("TICKETS", quota.getCurrentMonthlyTickets(), quota.getMaxMonthlyTickets()),
-                quotaItem("PROPOSALS", quota.getCurrentMonthlyProposals(), quota.getMaxMonthlyProposals()),
-                quotaItem("INVENTORY", quota.getCurrentInventoryItems(), quota.getMaxInventoryItems()),
-                quotaItem("VEHICLES", quota.getCurrentVehicles(), quota.getMaxVehicles()),
-                quotaItem("COMMERCIAL_DEVICES", quota.getCurrentCommercialDevices(), quota.getMaxCommercialDevices()),
-                quotaItem("STORAGE", quota.getCurrentStorageMb(), quota.getStorageLimitMb()));
+        List<QuotaItemDTO> quotas =
+                List.of(
+                        quotaItem(
+                                "COMPANY_ADMINS",
+                                quota.getCurrentCompanyAdmins(),
+                                quota.getMaxCompanyAdmins()),
+                        quotaItem(
+                                "TECHNICIANS",
+                                quota.getCurrentTechnicians(),
+                                quota.getMaxTechnicians()),
+                        quotaItem(
+                                "CUSTOMERS", quota.getCurrentCustomers(), quota.getMaxCustomers()),
+                        quotaItem(
+                                "TICKETS",
+                                quota.getCurrentMonthlyTickets(),
+                                quota.getMaxMonthlyTickets()),
+                        quotaItem(
+                                "PROPOSALS",
+                                quota.getCurrentMonthlyProposals(),
+                                quota.getMaxMonthlyProposals()),
+                        quotaItem(
+                                "INVENTORY",
+                                quota.getCurrentInventoryItems(),
+                                quota.getMaxInventoryItems()),
+                        quotaItem("VEHICLES", quota.getCurrentVehicles(), quota.getMaxVehicles()),
+                        quotaItem(
+                                "COMMERCIAL_DEVICES",
+                                quota.getCurrentCommercialDevices(),
+                                quota.getMaxCommercialDevices()),
+                        quotaItem(
+                                "STORAGE", quota.getCurrentStorageMb(), quota.getStorageLimitMb()));
         String planName = companyRepository.findById(companyId)
                 .map(company -> company.getPlanType().name())
                 .orElse("UNKNOWN");

@@ -95,7 +95,7 @@ public final class ServiceCollectionDialog {
                 hint("İşletme garantisinde satış oluşmaz. Kurum garantisinde fişin tamamı kuruma aktarılmalıdır."));
         if (SessionManager.isAdmin()) extras.getChildren().add(field("Kapanış tarihi", date));
         TitledPane extraPane = new TitledPane("Kapanış notu, tarih ve garanti", extras); extraPane.setExpanded(false);
-        form.getChildren().setAll(section("1. Ücret Bilgileri"), line("Parça toplamı", partsDisplay),
+        form.getChildren().setAll(section("1. Ücret Bilgileri"), line(ticket.getQuoteLines().stream().anyMatch(l->"DEVICE".equals(l.kind()))?"Cihaz / parça toplamı":"Parça toplamı", partsDisplay),
                 field("Servis / işçilik bedeli", labor), discountEnabled, discountFields, line("Fiş toplamı", net),
                 new Separator(), section("2. Ödemeyi Üstlenen"), organizationEnabled, organizationFields, line("Müşteriye düşen", share),
                 new Separator(), section("3. Tahsilat"), paymentInput, collectedInput, warrantyInfo,

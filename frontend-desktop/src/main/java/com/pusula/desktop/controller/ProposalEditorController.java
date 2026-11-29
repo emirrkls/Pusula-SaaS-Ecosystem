@@ -61,6 +61,8 @@ public class ProposalEditorController {
 
     @FXML
     private ComboBox<String> sourceTypeComboBox;
+    @FXML private TextField warrantyMonths;
+    @FXML private ComboBox<String> warrantyProvider;
     @FXML
     private ComboBox<Object> sourceItemComboBox;
     @FXML
@@ -137,8 +139,12 @@ public class ProposalEditorController {
     private void setupTable() {
         colItemDesc.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getDescription()));
         colItemQty.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().getQuantity())));
-        colItemCost.setCellValueFactory(d -> new SimpleStringProperty(
-                d.getValue().getUnitCost() != null ? String.format("%.2f ₺", d.getValue().getUnitCost()) : "-"));
+        colItemCost.setCellValueFactory(
+                d ->
+                        new SimpleStringProperty(
+                                d.getValue().getUnitCost() != null
+                                        ? String.format("%.2f ₺", d.getValue().getUnitCost())
+                                        : "-"));
         colItemPrice.setCellValueFactory(d -> new SimpleStringProperty(
                 String.format("%.2f ₺", d.getValue().getUnitPrice())));
         colItemTotal.setCellValueFactory(d -> new SimpleStringProperty(
@@ -214,7 +220,10 @@ public class ProposalEditorController {
 
         validUntilPicker.setValue(LocalDate.now().plusDays(30));
 
-        sourceTypeComboBox.setItems(FXCollections.observableArrayList("Yedek Parça", "Cihaz", "Hizmet"));
+        sourceTypeComboBox.setItems(
+                FXCollections.observableArrayList("Yedek Parça", "Cihaz", "Hizmet"));
+        warrantyProvider.getItems().setAll("Servis", "Üretici");
+        warrantyProvider.setValue("Servis");
         sourceTypeComboBox.setOnAction(e -> loadSourceItems());
         sourceTypeComboBox.setValue("Hizmet");
         sourceItemComboBox.valueProperty().addListener((obs, oldValue, newValue) -> populateSourcePricing(newValue));
@@ -373,51 +382,102 @@ public class ProposalEditorController {
         sourceItemComboBox.getEditor().clear();
 
         if ("Yedek Parça".equals(sourceType)) {
-            inventoryApi.getAllInventory().enqueue(new Callback<>() {
-                @Override
-                public void onResponse(Call<List<InventoryDTO>> call, Response<List<InventoryDTO>> response) {
-                    Platform.runLater(() -> {
-                        if (response.isSuccessful() && response.body() != null) {
-                            inventoryItems = response.body();
-                            configureSelectableSourceItems(new ArrayList<>(inventoryItems), value -> {
-                                InventoryDTO item = (InventoryDTO) value;
-                                return item.getPartName();
-                            });
-                            selectPendingInventoryItem();
-                        } else {
-                            showError("Yedek parçalar yüklenemedi.");
-                        }
-                    });
-                }
+            inventoryApi
+                    .getAllInventory()
+                    .enqueue(
+                            new Callback<>() {
+                                @Override
+                                public void onResponse(
+                                        Call<List<InventoryDTO>> call,
+                                        Response<List<InventoryDTO>> response) {
+                                    Platform.runLater(
+                                            () -> {
+                                                if (response.isSuccessful()
+                                                        && response.body() != null) {
+                                                    inventoryItems = response.body();
+                                                    configureSelectableSourceItems(
+                                                            new ArrayList<>(inventoryItems),
+                                                            value -> {
+                                                                InventoryDTO item =
+                                                                        (InventoryDTO) value;
+                                                                return item.getPartName();
+                                                            });
+                                                    selectPendingInventoryItem();
+                                                } else {
+                                                    showError("Yedek parçalar yüklenemedi.");
+                                                }
+                                            });
+                                }
 
-                @Override
-                public void onFailure(Call<List<InventoryDTO>> call, Throwable t) {
-                    Platform.runLater(() -> showError("Yedek parçalar yüklenemedi: " + t.getMessage()));
-                }
-            });
+                                @Override
+                                public void onFailure(Call<List<InventoryDTO>> call, Throwable t) {
+                                    Platform.runLater(
+                                            () ->
+                                                    showError(
+                                                            "Yedek parçalar yüklenemedi: "
+                                                                    + t.getMessage()));
+                                }
+                            });
         } else if ("Cihaz".equals(sourceType)) {
-            deviceApi.getAll().enqueue(new Callback<>() {
-                @Override
-                public void onResponse(Call<List<CommercialDeviceDTO>> call,
-                        Response<List<CommercialDeviceDTO>> response) {
-                    Platform.runLater(() -> {
-                        if (response.isSuccessful() && response.body() != null) {
-                            devices = response.body();
-                            configureSelectableSourceItems(new ArrayList<>(devices), value -> {
-                                CommercialDeviceDTO device = (CommercialDeviceDTO) value;
-                                return device.getBrand() + " " + device.getModel();
-                            });
-                        } else {
-                            showError("Cihazlar yüklenemedi.");
-                        }
-                    });
-                }
+            deviceApi
+                    .getAll()
+                    .enqueue(
+                            new Callback<>() {
+                                @Override
+                                public void onResponse(
+                                        Call<List<CommercialDeviceDTO>> call,
+                                        Response<List<CommercialDeviceDTO>> response) {
+                                    Platform.runLater(
+                                            () -> {
+                                                if (response.isSuccessful()
+                                                        && response.body() != null) {
+                                                    devices = response.body();
+                                                    configureSelectableSourceItems(
+                                                            new ArrayList<>(devices),
+                                                            value -> {
+                                                                CommercialDeviceDTO device =
+                                                                        (CommercialDeviceDTO) value;
+                                                                return device.getBrand()
+                                                                        + " "
+                                                                        + device.getModel();
+                                                            });
+                                                    if (editingItem != null
+                                                            && editingItem.getDeviceId() != null) {
+                                                        devices.stream()
+                                                                .filter(
+                                                                        v ->
+                                                                                editingItem
+                                                                                        .getDeviceId()
+                                                                                        .equals(
+                                                                                                v
+                                                                                                        .getId()))
+                                                                .findFirst()
+                                                                .ifPresent(
+                                                                        v -> {
+                                                                            sourceItemComboBox
+                                                                                    .setValue(v);
+                                                                            itemPriceField
+                                                                                    .setRawValue(
+                                                                                            editingItem
+                                                                                                    .getUnitPrice());
+                                                                        });
+                                                    }
+                                                } else {
+                                                    showError("Cihazlar yüklenemedi.");
+                                                }
+                                            });
+                                }
 
-                @Override
-                public void onFailure(Call<List<CommercialDeviceDTO>> call, Throwable t) {
-                    Platform.runLater(() -> showError("Cihazlar yüklenemedi: " + t.getMessage()));
-                }
-            });
+                                @Override
+                                public void onFailure(
+                                        Call<List<CommercialDeviceDTO>> call, Throwable t) {
+                                    Platform.runLater(
+                                            () ->
+                                                    showError(
+                                                            "Cihazlar yüklenemedi: "
+                                                                    + t.getMessage()));
+                                }
+                            });
         } else {
             sourceItemComboBox.setItems(FXCollections.observableArrayList());
             sourceItemComboBox.setConverter(new StringConverter<>() {
@@ -431,6 +491,27 @@ public class ProposalEditorController {
                     return s;
                 }
             });
+            proposalApi
+                    .recentServices()
+                    .enqueue(
+                            new Callback<>() {
+                                public void onResponse(
+                                        Call<List<String>> c, Response<List<String>> r) {
+                                    if (r.isSuccessful() && r.body() != null)
+                                        Platform.runLater(
+                                                () -> {
+                                                    if ("Hizmet"
+                                                            .equals(sourceTypeComboBox.getValue()))
+                                                        sourceItemComboBox
+                                                                .getItems()
+                                                                .setAll(r.body());
+                                                });
+                                }
+
+                                public void onFailure(Call<List<String>> c, Throwable t) {
+                                    /* Manual entry remains available. */
+                                }
+                            });
             itemCostField.setText("0");
             itemPriceField.setText("");
         }
@@ -456,27 +537,44 @@ public class ProposalEditorController {
                         .orElse(null);
             }
         });
-        sourceItemComboBox.getEditor().setOnKeyReleased(event -> {
-            if (event.getCode() == KeyCode.UP || event.getCode() == KeyCode.DOWN
-                    || event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.TAB
-                    || event.getCode() == KeyCode.ESCAPE) {
-                return;
-            }
-            String query = sourceItemComboBox.getEditor().getText();
-            Object selected = sourceItemComboBox.getSelectionModel().getSelectedItem();
-            if (selected != null && !displayText.apply(selected).equals(query)) {
-                sourceItemComboBox.getSelectionModel().clearSelection();
-                sourceItemComboBox.setValue(null);
-                sourceItemComboBox.getEditor().setText(query);
-                sourceItemComboBox.getEditor().positionCaret(query.length());
-            }
-            String normalized = query == null ? "" : query.trim().toLowerCase(Locale.forLanguageTag("tr-TR"));
-            sourceItemComboBox.setItems(allItems.filtered(value ->
-                    displayText.apply(value).toLowerCase(Locale.forLanguageTag("tr-TR")).contains(normalized)));
-            if (!sourceItemComboBox.getItems().isEmpty() && !sourceItemComboBox.isShowing()) {
-                sourceItemComboBox.show();
-            }
-        });
+        sourceItemComboBox
+                .getEditor()
+                .setOnKeyReleased(
+                        event -> {
+                            if (event.getCode() == KeyCode.UP
+                                    || event.getCode() == KeyCode.DOWN
+                                    || event.getCode() == KeyCode.ENTER
+                                    || event.getCode() == KeyCode.TAB
+                                    || event.getCode() == KeyCode.ESCAPE) {
+                                return;
+                            }
+                            String query = sourceItemComboBox.getEditor().getText();
+                            Object selected =
+                                    sourceItemComboBox.getSelectionModel().getSelectedItem();
+                            if (selected != null && !displayText.apply(selected).equals(query)) {
+                                sourceItemComboBox.getSelectionModel().clearSelection();
+                                sourceItemComboBox.setValue(null);
+                                sourceItemComboBox.getEditor().setText(query);
+                                sourceItemComboBox.getEditor().positionCaret(query.length());
+                            }
+                            String normalized =
+                                    query == null
+                                            ? ""
+                                            : query.trim()
+                                                    .toLowerCase(Locale.forLanguageTag("tr-TR"));
+                            sourceItemComboBox.setItems(
+                                    allItems.filtered(
+                                            value ->
+                                                    displayText
+                                                            .apply(value)
+                                                            .toLowerCase(
+                                                                    Locale.forLanguageTag("tr-TR"))
+                                                            .contains(normalized)));
+                            if (!sourceItemComboBox.getItems().isEmpty()
+                                    && !sourceItemComboBox.isShowing()) {
+                                sourceItemComboBox.show();
+                            }
+                        });
     }
 
     private void populateSourcePricing(Object selected) {
@@ -503,6 +601,7 @@ public class ProposalEditorController {
 
             Object selected = sourceItemComboBox.getValue();
             String sourceType = sourceTypeComboBox.getValue();
+            if(sourceType==null){showError("Eski satır için açıkça cihaz, parça veya hizmet seçin.");return;}
 
             if ("Yedek Parça".equals(sourceType) && selected instanceof InventoryDTO inventory) {
                 description = inventory.getPartName();
@@ -536,7 +635,26 @@ public class ProposalEditorController {
             }
 
             ProposalItemDTO item = editingItem != null ? editingItem : new ProposalItemDTO();
-            item.setInventoryId(selected instanceof InventoryDTO inventory ? inventory.getId() : null);
+            boolean part = "Yedek Parça".equals(sourceType), device = "Cihaz".equals(sourceType);
+            if ((part && !(selected instanceof InventoryDTO))
+                    || (device && !(selected instanceof CommercialDeviceDTO))) {
+                showError("Katalogdan bir ürün seçin.");
+                return;
+            }
+            int months =
+                    warrantyMonths.getText().isBlank()
+                            ? 0
+                            : Integer.parseInt(warrantyMonths.getText().trim());
+            if (months < 0 || months > 600) {
+                showError("Garanti ayı 0–600 arasında olmalı.");
+                return;
+            }
+            item.setLineKind(part ? "PART" : device ? "DEVICE" : "LABOR");
+            item.setDeviceId(device ? ((CommercialDeviceDTO) selected).getId() : null);
+            item.setWarrantyMonths(months);
+            item.setWarrantyProvider(
+                    "Üretici".equals(warrantyProvider.getValue()) ? "MANUFACTURER" : "SERVICE");
+            item.setInventoryId(part ? ((InventoryDTO) selected).getId() : null);
             item.setDescription(description);
             item.setQuantity(quantity);
             item.setUnitCost(unitCost);
@@ -563,6 +681,8 @@ public class ProposalEditorController {
     private void clearItemFields() {
         editingItem = null;
         pendingInventorySelectionId = null;
+        warrantyMonths.clear();
+        warrantyProvider.setValue("Servis");
         addItemButton.setText("+ Ekle");
         sourceItemComboBox.setValue(null);
         sourceItemComboBox.getEditor().clear();
@@ -576,6 +696,10 @@ public class ProposalEditorController {
             return;
         }
         editingItem = item;
+        warrantyMonths.setText(
+                item.getWarrantyMonths() == null ? "" : item.getWarrantyMonths().toString());
+        warrantyProvider.setValue(
+                "MANUFACTURER".equals(item.getWarrantyProvider()) ? "Üretici" : "Servis");
         if (item.getInventoryId() != null) {
             pendingInventorySelectionId = item.getInventoryId();
             if ("Yedek Parça".equals(sourceTypeComboBox.getValue())) {
@@ -584,8 +708,13 @@ public class ProposalEditorController {
                 sourceTypeComboBox.setValue("Yedek Parça");
             }
         } else {
-            sourceTypeComboBox.setValue("Hizmet");
-            sourceItemComboBox.getEditor().setText(item.getDescription());
+            if (item.getDeviceId() != null) {
+                if ("Cihaz".equals(sourceTypeComboBox.getValue())) loadSourceItems();
+                else sourceTypeComboBox.setValue("Cihaz");
+            } else {
+                sourceTypeComboBox.setValue(item.getLineKind()==null?null:"Hizmet");
+                sourceItemComboBox.getEditor().setText(item.getDescription());
+            }
         }
         itemQtyField.setText(String.valueOf(item.getQuantity()));
         itemCostField.setRawValue(item.getUnitCost() != null ? item.getUnitCost() : BigDecimal.ZERO);
@@ -634,7 +763,8 @@ public class ProposalEditorController {
         } catch (Exception ignored) {
         }
 
-        BigDecimal taxAmount = subtotal.multiply(taxRate).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+        BigDecimal taxAmount =
+                subtotal.multiply(taxRate).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
         BigDecimal total = subtotal.add(taxAmount).subtract(discount);
 
         subtotalLabel.setText(String.format("%.2f ₺", subtotal));
@@ -665,7 +795,8 @@ public class ProposalEditorController {
             configureAllowedStatuses(proposal.getStatus(), false);
             validUntilPicker.setValue(proposal.getValidUntil());
             noteArea.setText(proposal.getNote());
-            taxRateField.setRawValue(proposal.getTaxRate() != null ? proposal.getTaxRate() : new BigDecimal("20"));
+            taxRateField.setRawValue(
+                    proposal.getTaxRate() != null ? proposal.getTaxRate() : new BigDecimal("20"));
             discountField.setRawValue(proposal.getDiscount() != null ? proposal.getDiscount() : BigDecimal.ZERO);
 
             if (proposal.getItems() != null) {
@@ -768,7 +899,8 @@ public class ProposalEditorController {
         try {
             BigDecimal taxRate = taxRateField.getRawValue();
             BigDecimal discount = discountField.getRawValue();
-            if (taxRate.compareTo(BigDecimal.ZERO) < 0 || taxRate.compareTo(new BigDecimal("100")) > 0) {
+            if (taxRate.compareTo(BigDecimal.ZERO) < 0
+                    || taxRate.compareTo(new BigDecimal("100")) > 0) {
                 showError("KDV oranı 0 ile 100 arasında olmalıdır.");
                 return;
             }
@@ -833,7 +965,8 @@ public class ProposalEditorController {
     }
 
     private void showError(String msg) {
-        AlertHelper.showAlert(Alert.AlertType.ERROR, titleLabel.getScene().getWindow(), "Hata", msg);
+        AlertHelper.showAlert(
+                Alert.AlertType.ERROR, titleLabel.getScene().getWindow(), "Hata", msg);
     }
 
     private void showInfo(String msg) {

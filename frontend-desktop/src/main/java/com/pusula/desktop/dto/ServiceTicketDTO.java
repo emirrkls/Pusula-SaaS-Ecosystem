@@ -7,6 +7,29 @@ import java.time.LocalDateTime;
 public class ServiceTicketDTO {
     private Long id;
     private Long companyId;
+    private java.util.List<QuoteLine> quoteLines;
+    private BigDecimal quotePartsTotal;
+
+    public java.util.List<QuoteLine> getQuoteLines() {
+        return quoteLines == null ? java.util.List.of() : quoteLines;
+    }
+
+    public BigDecimal getQuotePartsTotal() {
+        return quotePartsTotal == null ? BigDecimal.ZERO : quotePartsTotal;
+    }
+
+    private java.util.List<RecordedWarranty> recordedWarranties;
+
+    public java.util.List<RecordedWarranty> getRecordedWarranties() {
+        return recordedWarranties == null ? java.util.List.of() : recordedWarranties;
+    }
+
+    private java.util.List<WarrantyCard> warrantyCards;
+
+    public java.util.List<WarrantyCard> getWarrantyCards() {
+        return warrantyCards == null ? java.util.List.of() : warrantyCards;
+    }
+
     private Long customerId;
     private Long assignedTechnicianId;
     private String status;

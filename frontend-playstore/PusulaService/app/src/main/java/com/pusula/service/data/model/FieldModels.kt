@@ -7,6 +7,8 @@ data class FieldTicketDTO(
     val customerPhone: String? = null,
     val customerAddress: String? = null,
     val customerCoordinates: String? = null,
+    val quoteUsageLocked:Boolean?=null,
+    val quoteLines:List<QuoteLine>?=null,val quotePartsTotal:Double?=null,val recordedWarranties:List<RecordedWarranty>?=null,
     val customerBalance: Double? = null,
     val assignedTechnicianId: Long? = null,
     val assignedTechnicianName: String? = null,

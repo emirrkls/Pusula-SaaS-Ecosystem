@@ -57,6 +57,7 @@ public class CustomerDetailController {
 
     @FXML
     private VBox whatsappConsentPane;
+    @FXML private VBox warrantyPane;
 
     @FXML
     private Label whatsappConsentStatusLabel;
@@ -100,7 +101,8 @@ public class CustomerDetailController {
     private java.util.Map<Long, String> technicianMap = new java.util.HashMap<>();
     private CustomerWhatsAppConsentDTO whatsappConsent;
     private boolean whatsappConsentBusy;
-    private static final DateTimeFormatter CONSENT_DATE_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+    private static final DateTimeFormatter CONSENT_DATE_FORMAT =
+            DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     @FXML
     public void initialize() {
@@ -119,12 +121,23 @@ public class CustomerDetailController {
         whatsappConsentPane.setManaged(admin);
         if (!admin) return;
 
-        whatsappConsentSourceCombo.setItems(FXCollections.observableArrayList(
-                sourceOption(WhatsAppConsentSource.WRITTEN_FORM, "customer.whatsapp_consent.source.written"),
-                sourceOption(WhatsAppConsentSource.VERBAL_CONFIRMATION, "customer.whatsapp_consent.source.verbal"),
-                sourceOption(WhatsAppConsentSource.DIGITAL_FORM, "customer.whatsapp_consent.source.digital"),
-                sourceOption(WhatsAppConsentSource.WHATSAPP_CONVERSATION, "customer.whatsapp_consent.source.whatsapp"),
-                sourceOption(WhatsAppConsentSource.OTHER, "customer.whatsapp_consent.source.other")));
+        whatsappConsentSourceCombo.setItems(
+                FXCollections.observableArrayList(
+                        sourceOption(
+                                WhatsAppConsentSource.WRITTEN_FORM,
+                                "customer.whatsapp_consent.source.written"),
+                        sourceOption(
+                                WhatsAppConsentSource.VERBAL_CONFIRMATION,
+                                "customer.whatsapp_consent.source.verbal"),
+                        sourceOption(
+                                WhatsAppConsentSource.DIGITAL_FORM,
+                                "customer.whatsapp_consent.source.digital"),
+                        sourceOption(
+                                WhatsAppConsentSource.WHATSAPP_CONVERSATION,
+                                "customer.whatsapp_consent.source.whatsapp"),
+                        sourceOption(
+                                WhatsAppConsentSource.OTHER,
+                                "customer.whatsapp_consent.source.other")));
         whatsappConsentSourceCombo.valueProperty().addListener((observable, oldValue, newValue) ->
                 updateWhatsAppConsentActions());
         setWhatsAppConsentBusy(false);
@@ -236,6 +249,8 @@ public class CustomerDetailController {
 
     public void setCustomer(CustomerDTO customer) {
         this.currentCustomer = customer;
+        warrantyPane.getChildren().clear();
+        historyTable.getItems().clear();
         if (customer != null) {
             nameField.setText(customer.getName());
             phoneField.setText(customer.getPhone());
@@ -278,21 +293,27 @@ public class CustomerDetailController {
                 "status-badge-pending", "status-badge-completed", "status-badge-cancelled");
 
         if (consent == null) {
-            whatsappConsentStatusLabel.setText(resourceBundle.getString("customer.whatsapp_consent.status.not_granted"));
+            whatsappConsentStatusLabel.setText(
+                    resourceBundle.getString("customer.whatsapp_consent.status.not_granted"));
             whatsappConsentStatusLabel.getStyleClass().add("status-badge-pending");
-            whatsappConsentDetailLabel.setText(resourceBundle.getString("customer.whatsapp_consent.not_granted_hint"));
+            whatsappConsentDetailLabel.setText(
+                    resourceBundle.getString("customer.whatsapp_consent.not_granted_hint"));
         } else if (consent.optedIn()) {
-            whatsappConsentStatusLabel.setText(resourceBundle.getString("customer.whatsapp_consent.status.granted"));
+            whatsappConsentStatusLabel.setText(
+                    resourceBundle.getString("customer.whatsapp_consent.status.granted"));
             whatsappConsentStatusLabel.getStyleClass().add("status-badge-completed");
             whatsappConsentDetailLabel.setText(consentDetail(consent));
         } else if (consent.optedOutAt() != null) {
-            whatsappConsentStatusLabel.setText(resourceBundle.getString("customer.whatsapp_consent.status.revoked"));
+            whatsappConsentStatusLabel.setText(
+                    resourceBundle.getString("customer.whatsapp_consent.status.revoked"));
             whatsappConsentStatusLabel.getStyleClass().add("status-badge-cancelled");
             whatsappConsentDetailLabel.setText(consentDetail(consent));
         } else {
-            whatsappConsentStatusLabel.setText(resourceBundle.getString("customer.whatsapp_consent.status.not_granted"));
+            whatsappConsentStatusLabel.setText(
+                    resourceBundle.getString("customer.whatsapp_consent.status.not_granted"));
             whatsappConsentStatusLabel.getStyleClass().add("status-badge-pending");
-            whatsappConsentDetailLabel.setText(resourceBundle.getString("customer.whatsapp_consent.not_granted_hint"));
+            whatsappConsentDetailLabel.setText(
+                    resourceBundle.getString("customer.whatsapp_consent.not_granted_hint"));
         }
         updateWhatsAppConsentActions();
     }
@@ -302,15 +323,20 @@ public class CustomerDetailController {
         whatsappConsentStatusLabel.getStyleClass().removeAll(
                 "status-badge-pending", "status-badge-completed", "status-badge-cancelled");
         whatsappConsentStatusLabel.getStyleClass().add("status-badge-cancelled");
-        whatsappConsentStatusLabel.setText(resourceBundle.getString("customer.whatsapp_consent.status.unavailable"));
-        whatsappConsentDetailLabel.setText(resourceBundle.getString("customer.whatsapp_consent.load_failed"));
+        whatsappConsentStatusLabel.setText(
+                resourceBundle.getString("customer.whatsapp_consent.status.unavailable"));
+        whatsappConsentDetailLabel.setText(
+                resourceBundle.getString("customer.whatsapp_consent.load_failed"));
         updateWhatsAppConsentActions();
     }
 
     private String consentDetail(CustomerWhatsAppConsentDTO consent) {
         java.util.List<String> details = new java.util.ArrayList<>();
         if (consent.source() != null) {
-            details.add(format("customer.whatsapp_consent.source_detail", sourceLabel(consent.source())));
+            details.add(
+                    format(
+                            "customer.whatsapp_consent.source_detail",
+                            sourceLabel(consent.source())));
         }
         if (consent.optedInAt() != null) {
             details.add(format("customer.whatsapp_consent.granted_at",
@@ -325,10 +351,14 @@ public class CustomerDetailController {
 
     private String sourceLabel(WhatsAppConsentSource source) {
         return switch (source) {
-            case WRITTEN_FORM -> resourceBundle.getString("customer.whatsapp_consent.source.written");
-            case VERBAL_CONFIRMATION -> resourceBundle.getString("customer.whatsapp_consent.source.verbal");
-            case DIGITAL_FORM -> resourceBundle.getString("customer.whatsapp_consent.source.digital");
-            case WHATSAPP_CONVERSATION -> resourceBundle.getString("customer.whatsapp_consent.source.whatsapp");
+            case WRITTEN_FORM ->
+                    resourceBundle.getString("customer.whatsapp_consent.source.written");
+            case VERBAL_CONFIRMATION ->
+                    resourceBundle.getString("customer.whatsapp_consent.source.verbal");
+            case DIGITAL_FORM ->
+                    resourceBundle.getString("customer.whatsapp_consent.source.digital");
+            case WHATSAPP_CONVERSATION ->
+                    resourceBundle.getString("customer.whatsapp_consent.source.whatsapp");
             case OTHER -> resourceBundle.getString("customer.whatsapp_consent.source.other");
         };
     }
@@ -380,35 +410,50 @@ public class CustomerDetailController {
     private void updateWhatsAppConsent(UpdateCustomerWhatsAppConsentRequest request, boolean granting) {
         setWhatsAppConsentBusy(true);
         CustomerApi api = RetrofitClient.getClient().create(CustomerApi.class);
-        api.updateWhatsAppConsent(currentCustomer.getId(), request).enqueue(new Callback<>() {
-            @Override
-            public void onResponse(Call<CustomerWhatsAppConsentDTO> call,
-                    Response<CustomerWhatsAppConsentDTO> response) {
-                Platform.runLater(() -> {
-                    setWhatsAppConsentBusy(false);
-                    if (response.isSuccessful() && response.body() != null) {
-                        renderWhatsAppConsent(response.body());
-                        AlertHelper.showSuccess(nameField.getScene().getWindow(),
-                                resourceBundle.getString("customer.whatsapp_consent.success_title"),
-                                resourceBundle.getString(granting
-                                        ? "customer.whatsapp_consent.grant_success"
-                                        : "customer.whatsapp_consent.revoke_success"));
-                    } else {
-                        String message = ApiErrorHelper.message(response,
-                                resourceBundle.getString("customer.whatsapp_consent.update_failed"));
-                        showWhatsAppConsentError(message);
-                    }
-                });
-            }
+        api.updateWhatsAppConsent(currentCustomer.getId(), request)
+                .enqueue(
+                        new Callback<>() {
+                            @Override
+                            public void onResponse(
+                                    Call<CustomerWhatsAppConsentDTO> call,
+                                    Response<CustomerWhatsAppConsentDTO> response) {
+                                Platform.runLater(
+                                        () -> {
+                                            setWhatsAppConsentBusy(false);
+                                            if (response.isSuccessful()
+                                                    && response.body() != null) {
+                                                renderWhatsAppConsent(response.body());
+                                                AlertHelper.showSuccess(
+                                                        nameField.getScene().getWindow(),
+                                                        resourceBundle.getString(
+                                                                "customer.whatsapp_consent.success_title"),
+                                                        resourceBundle.getString(
+                                                                granting
+                                                                        ? "customer.whatsapp_consent.grant_success"
+                                                                        : "customer.whatsapp_consent.revoke_success"));
+                                            } else {
+                                                String message =
+                                                        ApiErrorHelper.message(
+                                                                response,
+                                                                resourceBundle.getString(
+                                                                        "customer.whatsapp_consent.update_failed"));
+                                                showWhatsAppConsentError(message);
+                                            }
+                                        });
+                            }
 
-            @Override
-            public void onFailure(Call<CustomerWhatsAppConsentDTO> call, Throwable throwable) {
-                Platform.runLater(() -> {
-                    setWhatsAppConsentBusy(false);
-                    showWhatsAppConsentError(resourceBundle.getString("customer.whatsapp_consent.update_failed"));
-                });
-            }
-        });
+                            @Override
+                            public void onFailure(
+                                    Call<CustomerWhatsAppConsentDTO> call, Throwable throwable) {
+                                Platform.runLater(
+                                        () -> {
+                                            setWhatsAppConsentBusy(false);
+                                            showWhatsAppConsentError(
+                                                    resourceBundle.getString(
+                                                            "customer.whatsapp_consent.update_failed"));
+                                        });
+                            }
+                        });
     }
 
     private void showWhatsAppConsentError(String message) {
@@ -429,24 +474,244 @@ public class CustomerDetailController {
 
     private void loadServiceHistory(Long customerId) {
         ServiceTicketApi api = RetrofitClient.getClient().create(ServiceTicketApi.class);
-        api.getCustomerTickets(customerId).enqueue(new Callback<>() {
-            @Override
-            public void onResponse(Call<List<ServiceTicketDTO>> call, Response<List<ServiceTicketDTO>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    List<ServiceTicketDTO> history = response.body();
-                    Platform.runLater(() -> historyTable.setItems(FXCollections.observableArrayList(history)));
-                } else {
-                    Platform.runLater(() -> historyTable.setPlaceholder(
-                            new javafx.scene.control.Label("İşlem geçmişi yüklenemedi: " + response.code())));
-                }
-            }
+        api.getCustomerTickets(customerId)
+                .enqueue(
+                        new Callback<>() {
+                            @Override
+                            public void onResponse(
+                                    Call<List<ServiceTicketDTO>> call,
+                                    Response<List<ServiceTicketDTO>> response) {
+                                if (response.isSuccessful() && response.body() != null) {
+                                    List<ServiceTicketDTO> history = response.body();
+                                    Platform.runLater(
+                                            () -> {
+                                                if (currentCustomer == null
+                                                        || !customerId.equals(
+                                                                currentCustomer.getId())) return;
+                                                historyTable.setItems(
+                                                        FXCollections.observableArrayList(history));
+                                                warrantyPane
+                                                        .getChildren()
+                                                        .setAll(
+                                                                new javafx.scene.control.Label(
+                                                                        "Cihaz ve parça"
+                                                                            + " garantileri"));
+                                                history.forEach(
+                                                        t ->
+                                                                t.getWarrantyCards()
+                                                                        .forEach(
+                                                                                w -> {
+                                                                                    var label =
+                                                                                            new javafx
+                                                                                                    .scene
+                                                                                                    .control
+                                                                                                    .Label(
+                                                                                                    "#"
+                                                                                                            + t
+                                                                                                                    .getId()
+                                                                                                            + " · "
+                                                                                                            + w
+                                                                                                                    .description()
+                                                                                                            + " · "
+                                                                                                            + (w
+                                                                                                                            .active()
+                                                                                                                    ? "Aktif"
+                                                                                                                    : "Süresi"
+                                                                                                                          + " dışında")
+                                                                                                            + " · "
+                                                                                                            + ("MANUFACTURER"
+                                                                                                                            .equals(
+                                                                                                                                    w
+                                                                                                                                            .provider())
+                                                                                                                    ? "Üretici"
+                                                                                                                    : "Servis")
+                                                                                                            + " · "
+                                                                                                            + w
+                                                                                                                    .startDate()
+                                                                                                            + " → "
+                                                                                                            + w
+                                                                                                                    .endDate()
+                                                                                                            + " "
+                                                                                                            + w
+                                                                                                                    .serial()
+                                                                                                            + " "
+                                                                                                            + java
+                                                                                                                    .util
+                                                                                                                    .Objects
+                                                                                                                    .toString(
+                                                                                                                            w
+                                                                                                                                    .location(),
+                                                                                                                            ""));
+                                                                                    label
+                                                                                            .setWrapText(
+                                                                                                    true);
+                                                                                    warrantyPane
+                                                                                            .getChildren()
+                                                                                            .add(
+                                                                                                    label);
+                                                                                    if (w.active()
+                                                                                            && "COMPLETED"
+                                                                                                    .equals(
+                                                                                                            t
+                                                                                                                    .getStatus())
+                                                                                            && com
+                                                                                                    .pusula
+                                                                                                    .desktop
+                                                                                                    .util
+                                                                                                    .SessionManager
+                                                                                                    .isAdmin()) {
+                                                                                        var button =
+                                                                                                new javafx
+                                                                                                        .scene
+                                                                                                        .control
+                                                                                                        .Button(
+                                                                                                        "Garanti"
+                                                                                                            + " servisi"
+                                                                                                            + " aç");
+                                                                                        var key =
+                                                                                                java.util
+                                                                                                        .UUID
+                                                                                                        .randomUUID()
+                                                                                                        .toString();
+                                                                                        button
+                                                                                                .setOnAction(
+                                                                                                        ev -> {
+                                                                                                            if (!AlertHelper
+                                                                                                                    .showConfirmation(
+                                                                                                                            nameField
+                                                                                                                                    .getScene()
+                                                                                                                                    .getWindow(),
+                                                                                                                            "Garanti"
+                                                                                                                                + " servisi",
+                                                                                                                            w
+                                                                                                                                            .description()
+                                                                                                                                    + " için"
+                                                                                                                                    + " servis"
+                                                                                                                                    + " fişi"
+                                                                                                                                    + " açılsın"
+                                                                                                                                    + " mı?"))
+                                                                                                                return;
+                                                                                                            button
+                                                                                                                    .setDisable(
+                                                                                                                            true);
+                                                                                                            api.openWarrantyClaim(
+                                                                                                                            t
+                                                                                                                                    .getId(),
+                                                                                                                            w
+                                                                                                                                    .ref(),
+                                                                                                                            key)
+                                                                                                                    .enqueue(
+                                                                                                                            new Callback<>() {
+                                                                                                                                public
+                                                                                                                                void
+                                                                                                                                        onResponse(
+                                                                                                                                                Call<
+                                                                                                                                                                ServiceTicketDTO>
+                                                                                                                                                        c,
+                                                                                                                                                Response<
+                                                                                                                                                                ServiceTicketDTO>
+                                                                                                                                                        r) {
+                                                                                                                                    Platform
+                                                                                                                                            .runLater(
+                                                                                                                                                    () -> {
+                                                                                                                                                        button
+                                                                                                                                                                .setDisable(
+                                                                                                                                                                        false);
+                                                                                                                                                        if (r
+                                                                                                                                                                        .isSuccessful()
+                                                                                                                                                                && r
+                                                                                                                                                                                .body()
+                                                                                                                                                                        != null) {
+                                                                                                                                                            openTicketDetails(
+                                                                                                                                                                    r
+                                                                                                                                                                            .body());
+                                                                                                                                                            loadServiceHistory(
+                                                                                                                                                                    customerId);
+                                                                                                                                                        } else
+                                                                                                                                                            AlertHelper
+                                                                                                                                                                    .showAlert(
+                                                                                                                                                                            Alert
+                                                                                                                                                                                    .AlertType
+                                                                                                                                                                                    .WARNING,
+                                                                                                                                                                            nameField
+                                                                                                                                                                                    .getScene()
+                                                                                                                                                                                    .getWindow(),
+                                                                                                                                                                            "Garanti",
+                                                                                                                                                                            "Servis"
+                                                                                                                                                                                + " açılamadı."
+                                                                                                                                                                                + " Garantiyi"
+                                                                                                                                                                                + " ve yetkiyi"
+                                                                                                                                                                                + " kontrol"
+                                                                                                                                                                                + " edin.");
+                                                                                                                                                    });
+                                                                                                                                }
 
-            @Override
-            public void onFailure(Call<List<ServiceTicketDTO>> call, Throwable t) {
-                Platform.runLater(() -> historyTable.setPlaceholder(
-                        new javafx.scene.control.Label("İşlem geçmişi yüklenemedi.")));
-            }
-        });
+                                                                                                                                public
+                                                                                                                                void
+                                                                                                                                        onFailure(
+                                                                                                                                                Call<
+                                                                                                                                                                ServiceTicketDTO>
+                                                                                                                                                        c,
+                                                                                                                                                Throwable
+                                                                                                                                                        cause) {
+                                                                                                                                    Platform
+                                                                                                                                            .runLater(
+                                                                                                                                                    () -> {
+                                                                                                                                                        button
+                                                                                                                                                                .setDisable(
+                                                                                                                                                                        false);
+                                                                                                                                                        AlertHelper
+                                                                                                                                                                .showAlert(
+                                                                                                                                                                        Alert
+                                                                                                                                                                                .AlertType
+                                                                                                                                                                                .WARNING,
+                                                                                                                                                                        nameField
+                                                                                                                                                                                .getScene()
+                                                                                                                                                                                .getWindow(),
+                                                                                                                                                                        "Garanti",
+                                                                                                                                                                        "Bağlantı"
+                                                                                                                                                                            + " kurulamadı;"
+                                                                                                                                                                            + " aynı"
+                                                                                                                                                                            + " işlem"
+                                                                                                                                                                            + " yeniden"
+                                                                                                                                                                            + " denenebilir.");
+                                                                                                                                                    });
+                                                                                                                                }
+                                                                                                                            });
+                                                                                                        });
+                                                                                        warrantyPane
+                                                                                                .getChildren()
+                                                                                                .add(
+                                                                                                        button);
+                                                                                    }
+                                                                                }));
+                                                if (warrantyPane.getChildren().size() == 1)
+                                                    warrantyPane
+                                                            .getChildren()
+                                                            .add(
+                                                                    new javafx.scene.control.Label(
+                                                                            "Kayıtlı garanti"
+                                                                                + " yok."));
+                                            });
+                                } else {
+                                    Platform.runLater(
+                                            () ->
+                                                    historyTable.setPlaceholder(
+                                                            new javafx.scene.control.Label(
+                                                                    "İşlem geçmişi yüklenemedi: "
+                                                                            + response.code())));
+                                }
+                            }
+
+                            @Override
+                            public void onFailure(Call<List<ServiceTicketDTO>> call, Throwable t) {
+                                Platform.runLater(
+                                        () ->
+                                                historyTable.setPlaceholder(
+                                                        new javafx.scene.control.Label(
+                                                                "İşlem geçmişi yüklenemedi.")));
+                            }
+                        });
     }
 
     private void openTicketDetails(ServiceTicketDTO ticket) {
@@ -481,27 +746,40 @@ public class CustomerDetailController {
         currentCustomer.setAddress(addressField.getText());
 
         CustomerApi api = RetrofitClient.getClient().create(CustomerApi.class);
-        api.updateCustomer(currentCustomer.getId(), currentCustomer).enqueue(new Callback<>() {
-            @Override
-            public void onResponse(Call<CustomerDTO> call, Response<CustomerDTO> response) {
-                if (response.isSuccessful()) {
-                    Platform.runLater(() -> {
-                        if (onSaveSuccess != null)
-                            onSaveSuccess.run();
-                        closeDialog();
-                    });
-                } else {
-                    Platform.runLater(() -> AlertHelper.showAlert(Alert.AlertType.ERROR,
-                            nameField.getScene().getWindow(), "Hata", "Müşteri bilgileri kaydedilemedi."));
-                }
-            }
+        api.updateCustomer(currentCustomer.getId(), currentCustomer)
+                .enqueue(
+                        new Callback<>() {
+                            @Override
+                            public void onResponse(
+                                    Call<CustomerDTO> call, Response<CustomerDTO> response) {
+                                if (response.isSuccessful()) {
+                                    Platform.runLater(
+                                            () -> {
+                                                if (onSaveSuccess != null) onSaveSuccess.run();
+                                                closeDialog();
+                                            });
+                                } else {
+                                    Platform.runLater(
+                                            () ->
+                                                    AlertHelper.showAlert(
+                                                            Alert.AlertType.ERROR,
+                                                            nameField.getScene().getWindow(),
+                                                            "Hata",
+                                                            "Müşteri bilgileri kaydedilemedi."));
+                                }
+                            }
 
-            @Override
-            public void onFailure(Call<CustomerDTO> call, Throwable t) {
-                Platform.runLater(() -> AlertHelper.showAlert(Alert.AlertType.ERROR, nameField.getScene().getWindow(),
-                        "Bağlantı Hatası", "Sunucuya bağlanılamadı."));
-            }
-        });
+                            @Override
+                            public void onFailure(Call<CustomerDTO> call, Throwable t) {
+                                Platform.runLater(
+                                        () ->
+                                                AlertHelper.showAlert(
+                                                        Alert.AlertType.ERROR,
+                                                        nameField.getScene().getWindow(),
+                                                        "Bağlantı Hatası",
+                                                        "Sunucuya bağlanılamadı."));
+                            }
+                        });
     }
 
     @FXML

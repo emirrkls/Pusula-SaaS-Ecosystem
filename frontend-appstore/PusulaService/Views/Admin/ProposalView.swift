@@ -348,6 +348,12 @@ struct ProposalEditorSheet: View {
     @State private var selectedCustomerId: Int?
     @State private var customerSearch = ""
     @State private var itemDescription = ""
+    @State private var kind = "LABOR"
+    @State private var months = ""
+    @State private var provider = "SERVICE"
+    @State private var sourceId: Int?
+    @State private var catalogue: [QuoteChoice] = []
+    @State private var recentServices: [String] = []
     @State private var quantity = "1"
     @State private var unitPrice = ""
     @State private var items: [ProposalItemDraft] = []
@@ -471,7 +477,31 @@ struct ProposalEditorSheet: View {
                 }
                 TextField("Not", text: $note, axis: .vertical)
                 Section(editingItemId == nil ? "Yeni Kalem" : "Kalemi Düzenle") {
-                    TextField("Açıklama", text: $itemDescription)
+                    Picker("Kalem türü", selection: Binding(get:{kind},set:{kind=$0;sourceId=nil;itemDescription="";unitPrice="";catalogue=[]})){
+                        if kind=="UNKNOWN"{Text("Tür seçin").tag("UNKNOWN")}
+                        Text("İşçilik / hizmet").tag("LABOR"); Text("Parça").tag("PART"); Text("Cihaz").tag("DEVICE")
+                    }
+                    if kind=="LABOR" {
+                        Menu("Önceki hizmetlerden seç"){ForEach(recentServices,id:\.self){name in Button(name){itemDescription=name}}}.disabled(recentServices.isEmpty)
+                            .task {recentServices=(try? await NetworkManager.shared.get("/api/proposals/labor-catalog")) ?? []}
+                    }
+                    if kind == "PART" || kind == "DEVICE" {
+                        Menu(itemDescription.isEmpty ? "Katalogdan seç" : itemDescription) {
+                            ForEach(catalogue) { choice in Button(choice.name){sourceId=choice.id;itemDescription=choice.name;unitPrice=String(choice.price)} }
+                        }
+                        .task(id:kind) {
+                            let requested=kind
+                            do {
+                                let choices:[QuoteChoice]
+                                if requested=="PART" {choices=try await TicketService.getInventory().map{QuoteChoice(id:$0.id,name:$0.partName,price:$0.sellPrice ?? 0)}}
+                                else {let devices:[QuoteDevice]=try await NetworkManager.shared.get("/api/commercial-devices");choices=devices.map{QuoteChoice(id:$0.id,name:$0.brand+" "+$0.model,price:$0.sellingPrice ?? 0)}}
+                                if !Task.isCancelled && kind==requested {catalogue=choices}
+                            } catch {if !Task.isCancelled {errorMessage=error.localizedDescription}}
+                        }
+                    }
+                    TextField("Garanti süresi (ay, isteğe bağlı)",text:$months).keyboardType(.numberPad)
+                    if (Int(months) ?? 0)>0 {Picker("Garanti sağlayıcısı",selection:$provider){Text("Servis").tag("SERVICE");Text("Üretici").tag("MANUFACTURER")}}
+                    TextField("Açıklama", text: $itemDescription).disabled(kind != "LABOR")
                     TextField("Adet", text: $quantity).keyboardType(.numberPad)
                     TextField("Birim Fiyat", text: $unitPrice).keyboardType(.decimalPad)
 
@@ -557,6 +587,7 @@ struct ProposalEditorSheet: View {
     private func addOrUpdateItem() {
         PusulaKeyboard.dismiss()
         let description = itemDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (kind=="LABOR" || sourceId != nil), let term=Int(months.isEmpty ? "0":months),(0...600).contains(term) else {errorMessage="Katalog seçimini ve garanti süresini kontrol edin.";return}
         guard !description.isEmpty else {
             errorMessage = "Kalem açıklaması boş bırakılamaz."
             return
@@ -575,6 +606,7 @@ struct ProposalEditorSheet: View {
             items[index].description = description
             items[index].quantity = qty
             items[index].unitPrice = price
+            items[index].kind=kind;items[index].sourceId=sourceId;items[index].months=term;items[index].provider=provider
         } else {
             items.append(
                 ProposalItemDraft(
@@ -582,7 +614,7 @@ struct ProposalEditorSheet: View {
                     description: description,
                     quantity: qty,
                     unitCost: nil,
-                    unitPrice: price
+                    unitPrice: price,kind:kind,sourceId:sourceId,months:term,provider:provider
                 )
             )
         }
@@ -591,6 +623,7 @@ struct ProposalEditorSheet: View {
 
     private func beginEditing(_ item: ProposalItemDraft) {
         editingItemId = item.id
+        kind=item.kind ?? (item.sourceId==nil ? "UNKNOWN":"PART");sourceId=item.sourceId;months=String(item.months ?? 0);provider=item.provider ?? "SERVICE"
         itemDescription = item.description
         quantity = String(item.quantity)
         unitPrice = item.unitPrice.formatted(.number.precision(.fractionLength(0...2)))
@@ -598,6 +631,7 @@ struct ProposalEditorSheet: View {
 
     private func resetItemEditor() {
         editingItemId = nil
+        kind="LABOR";sourceId=nil;months="";provider="SERVICE"
         itemDescription = ""
         quantity = "1"
         unitPrice = ""
@@ -656,7 +690,10 @@ struct ProposalEditorSheet: View {
     }
 }
 
+private struct QuoteChoice: Identifiable {let id:Int;let name:String;let price:Double}
+private struct QuoteDevice: Decodable {let id:Int;let brand:String;let model:String;let sellingPrice:Double?}
 private struct ProposalItemDraft: Identifiable {
+    var kind:String?,sourceId:Int?,months:Int?,provider:String?
     let id: UUID
     let proposalItemId: Int?
     var description: String
@@ -674,8 +711,9 @@ private struct ProposalItemDraft: Identifiable {
         description: String,
         quantity: Int,
         unitCost: Double?,
-        unitPrice: Double
+        unitPrice: Double, kind:String?=nil,sourceId:Int?=nil,months:Int?=nil,provider:String?=nil
     ) {
+        self.kind=kind;self.sourceId=sourceId;self.months=months;self.provider=provider
         self.id = id
         self.proposalItemId = proposalItemId
         self.description = description
@@ -690,7 +728,7 @@ private struct ProposalItemDraft: Identifiable {
             description: item.description,
             quantity: item.quantity,
             unitCost: item.unitCost,
-            unitPrice: item.unitPrice
+            unitPrice: item.unitPrice,kind:item.lineKind,sourceId:item.deviceId ?? item.inventoryId,months:item.warrantyMonths,provider:item.warrantyProvider
         )
     }
 
@@ -701,7 +739,7 @@ private struct ProposalItemDraft: Identifiable {
             quantity: quantity,
             unitCost: unitCost,
             unitPrice: unitPrice,
-            totalPrice: totalPrice
+            totalPrice: totalPrice,lineKind:kind,inventoryId:kind=="PART" || kind==nil ? sourceId:nil,deviceId:kind=="DEVICE" ? sourceId:nil,warrantyMonths:months,warrantyProvider:provider
         )
     }
 }

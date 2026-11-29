@@ -130,10 +130,16 @@ class ServiceTicketUsedPartsTest {
         authenticate(1L, 10L, "COMPANY_ADMIN");
         ServiceTicket ticket = ticket(100L, 10L, null);
         ticket.setStatus(ServiceTicket.TicketStatus.IN_PROGRESS);
-        Inventory inventory = Inventory.builder()
-                .id(50L).companyId(10L).partName("Kondansatör").quantity(5)
-                .buyPrice(new BigDecimal("50.00")).sellPrice(new BigDecimal("200.00")).criticalLevel(1)
-                .build();
+        Inventory inventory =
+                Inventory.builder()
+                        .id(50L)
+                        .companyId(10L)
+                        .partName("Kondansatör")
+                        .quantity(5)
+                        .buyPrice(new BigDecimal("50.00"))
+                        .sellPrice(new BigDecimal("200.00"))
+                        .criticalLevel(1)
+                        .build();
         when(ticketRepository.findById(100L)).thenReturn(Optional.of(ticket));
         when(usedPartRepository.findByCompanyIdAndClientRequestId(10L, "request-1"))
                 .thenReturn(Optional.empty());
@@ -299,7 +305,8 @@ class ServiceTicketUsedPartsTest {
         when(part.getSourceVehicleId()).thenReturn(null);
         when(part.getQuantityUsed()).thenReturn(BigDecimal.ONE);
 
-        when(ticketRepository.findById(75L)).thenReturn(Optional.of(ticket));
+        when(ticketRepository.findByIdAndCompanyIdForUpdate(75L, 10L))
+                .thenReturn(Optional.of(ticket));
         when(usedPartRepository.findByServiceTicketId(75L)).thenReturn(List.of(part));
         when(inventoryRepository.findIncludingDeletedByIdAndCompanyIdForUpdate(93L, 10L))
                 .thenReturn(Optional.of(deletedInventory));
@@ -320,7 +327,8 @@ class ServiceTicketUsedPartsTest {
         ServiceTicket ticket = ticket(75L, 10L, 7L);
         ticket.setStatus(ServiceTicket.TicketStatus.IN_PROGRESS);
         ticket.setDescription("Kombi arızası");
-        when(ticketRepository.findById(75L)).thenReturn(Optional.of(ticket));
+        when(ticketRepository.findByIdAndCompanyIdForUpdate(75L, 10L))
+                .thenReturn(Optional.of(ticket));
         when(usedPartRepository.findByServiceTicketId(75L)).thenReturn(List.of());
         when(ticketRepository.save(ticket)).thenReturn(ticket);
 
@@ -353,7 +361,8 @@ class ServiceTicketUsedPartsTest {
         when(part.getSourceVehicleId()).thenReturn(null);
         when(part.getQuantityUsed()).thenReturn(BigDecimal.ONE);
 
-        when(ticketRepository.findById(75L)).thenReturn(Optional.of(ticket));
+        when(ticketRepository.findByIdAndCompanyIdForUpdate(75L, 10L))
+                .thenReturn(Optional.of(ticket));
         when(usedPartRepository.findByServiceTicketId(75L)).thenReturn(List.of(part));
         when(inventoryRepository.findIncludingDeletedByIdAndCompanyIdForUpdate(93L, 10L))
                 .thenReturn(Optional.of(deletedInventory));

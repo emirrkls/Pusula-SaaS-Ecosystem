@@ -177,7 +177,7 @@ struct CollectionView: View {
     private var feesCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("1. Ücret Bilgileri").font(.headline)
-            row("Parça toplamı", parts)
+            row((ticket.quoteLines ?? []).contains(where:{$0.kind=="DEVICE"}) ? "Cihaz / parça toplamı" : "Parça toplamı", parts)
             moneyField("Servis / işçilik bedeli", text: $laborFee).disabled(internalWarranty)
             if !warranty {
                 Toggle("İskonto ekle", isOn: $discountEnabled)

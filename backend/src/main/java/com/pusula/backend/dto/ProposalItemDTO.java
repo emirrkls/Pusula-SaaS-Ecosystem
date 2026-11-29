@@ -12,6 +12,10 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ProposalItemDTO {
+    @lombok.Getter @lombok.Setter private String lineKind;
+    @lombok.Getter @lombok.Setter private Long deviceId;
+    @lombok.Getter @lombok.Setter private Integer warrantyMonths;
+    @lombok.Getter @lombok.Setter private String warrantyProvider;
     private Long id;
     private Long inventoryId;
     private String description;

@@ -121,7 +121,7 @@ fun TicketDetailScreen(
             return@Scaffold
         }
 
-        val totalAmount = uiState.usedParts.sumOf { it.sellingPriceSnapshot * it.quantityUsed }
+        val totalAmount = (ticket.quotePartsTotal ?: 0.0) + uiState.usedParts.sumOf { it.sellingPriceSnapshot * it.quantityUsed }
 
         LazyColumn(
             state=guideList,
@@ -291,13 +291,17 @@ fun TicketDetailScreen(
                 ) {
                     if (uiState.usedParts.isEmpty()) {
                         AppEmptyState(
-                            title = "Henüz parça eklenmemiş",
+                            title = if(ticket.quoteLines.isNullOrEmpty()) "Henüz parça eklenmemiş" else "Teklif dışında parça eklenmemiş",
                             subtitle = "Barkod taratarak parça ekleyebilirsiniz.",
                             icon = Icons.Outlined.Inventory2,
                             tint = AccentPurple
                         )
                     }
                 }
+            }
+            if(ticket.status=="COMPLETED") item{if(!session.isReadOnly && !LocalGuideTour.current && session.role in listOf("COMPANY_ADMIN","SUPER_ADMIN")) com.pusula.service.ui.proposal.ManualWarranty(ticket,viewModel::acceptQuoteUpdate)}
+            items(ticket.quoteLines.orEmpty(),key={"quote-"+it.key}){line->
+                if(!session.isReadOnly && !LocalGuideTour.current)com.pusula.service.ui.proposal.QuoteUseEditor(ticket,line,viewModel::acceptQuoteUpdate) else Text(line.description+" × "+line.planned)
             }
             items(uiState.usedParts, key = { it.id ?: it.inventoryId }) { part ->
                 AppGhostCard {

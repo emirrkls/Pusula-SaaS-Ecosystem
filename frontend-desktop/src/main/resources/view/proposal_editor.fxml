@@ -74,6 +74,8 @@
                         <ComboBox fx:id="sourceItemComboBox" editable="true" prefWidth="250"
                                   promptText="Parça, cihaz veya açıklama"/>
                         <TextField fx:id="itemQtyField" prefWidth="70" promptText="Adet"/>
+                        <TextField fx:id="warrantyMonths" prefWidth="110" promptText="Garanti (ay)"/>
+                        <ComboBox fx:id="warrantyProvider" prefWidth="135" promptText="Garanti sağlayıcısı"/>
                         <CurrencyTextField fx:id="itemCostField" prefWidth="95" promptText="Maliyet"/>
                         <CurrencyTextField fx:id="itemPriceField" prefWidth="95" promptText="Fiyat"/>
                         <Button fx:id="addItemButton" onAction="#handleAddItem" styleClass="btn-success" text="+ Ekle"/>

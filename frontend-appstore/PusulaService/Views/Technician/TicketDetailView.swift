@@ -1,5 +1,69 @@
 import SwiftUI
 
+private struct ManualWarrantyRow:View {
+    let ticketId:Int;let saved:(FieldTicketDTO) async -> Void
+    @State private var show = false
+    @State private var busy = false
+    @State private var kind = "DEVICE"
+    @State private var name = ""
+    @State private var serial = ""
+    @State private var provider = "SERVICE"
+    @State private var months = ""
+    @State private var error = ""
+    @State private var key=UUID()
+    var body:some View {
+        Button("Teslim edilen ürün için garanti kaydet"){show=true}
+            .sheet(isPresented:$show){
+                NavigationStack {Form{
+                    Text("Bu kayıt stok, tahsilat veya cari bakiyeyi değiştirmez. Garanti fişin tamamlanma tarihinden başlar.")
+                    Picker("Tür",selection:$kind){Text("Cihaz").tag("DEVICE");Text("Parça").tag("PART")}
+                    TextField("Ürün / model",text:$name);TextField("Seri numarası (isteğe bağlı)",text:$serial)
+                    Picker("Sağlayıcı",selection:$provider){Text("Servis").tag("SERVICE");Text("Üretici").tag("MANUFACTURER")}
+                    TextField("Garanti (ay)",text:$months).keyboardType(.numberPad)
+                    if !error.isEmpty{Text(error)}
+                    Button(busy ? "Kaydediliyor…" : "Garantiyi kaydet"){
+                        guard let n=Int(months),(1...600).contains(n),!name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{error="Ürün adı ve 1–600 ay arasında süre girin.";return}
+                        busy=true;Task{defer{busy=false};do{
+                            let t:FieldTicketDTO=try await NetworkManager.shared.put("/api/tickets/\(ticketId)/warranties/\(key.uuidString)",body:WarrantyRequest(kind:kind,description:name,serial:serial,provider:provider,months:n))
+                            await saved(t);show=false;name="";serial="";months="";error="";key=UUID()
+                        }catch{error=error.localizedDescription}}
+                    }.disabled(busy)
+                }.navigationTitle("Garanti kaydı").toolbar{Button("Kapat"){show=false}.disabled(busy)}}
+            }
+    }
+}
+
+private struct QuoteUseRow: View {
+    let line:TicketQuoteLine; let editable:Bool
+    let save:(Int,String,Bool) async throws -> Void
+    @State private var editing = false
+    @State private var busy = false
+    @State private var free = false
+    @State private var count = ""
+    @State private var serial = ""
+    @State private var failure = ""
+    var body:some View {
+        VStack(alignment:.leading,spacing:5) {
+            Text((line.kind=="DEVICE" ? "Cihaz" : line.kind=="PART" ? "Parça" : "İşçilik")+" · "+line.description).font(.headline)
+            if line.used != nil {Text(line.amount,format:.currency(code:"TRY")).font(.caption)}
+            Text("Planlanan: \(line.planned) · Kullanılan: \(line.used.map(String.init) ?? "Onay bekliyor")").font(.caption)
+            if editable {Button("Kullanımı doğrula"){count=String(line.used ?? line.planned);serial=line.serials ?? "";free=line.covered;editing=true}}
+        }.sheet(isPresented:$editing){
+            NavigationStack {Form{
+                Text(line.description)
+                TextField("Kullanılan adet",text:$count).keyboardType(.numberPad)
+                if line.kind=="DEVICE"{TextField("Seri numaraları (virgülle, isteğe bağlı)",text:$serial)}
+                Toggle("Garanti kapsamında ücretsiz",isOn:$free)
+                if !failure.isEmpty{Text(failure).foregroundStyle(.red)}
+                Button(busy ? "Kaydediliyor…" : "Onayla"){
+                    guard let n=Int(count),(0...line.planned).contains(n) else{failure="Kullanılan adet geçersiz.";return}
+                    busy=true;Task {defer{busy=false};do{try await save(n,serial,free);editing=false;failure=""}catch{failure=error.localizedDescription}}
+                }.disabled(busy)
+            }.navigationTitle("Kullanım onayı").toolbar{Button("Kapat"){editing=false}.disabled(busy)}}
+        }
+    }
+}
+
 @MainActor
 struct TicketDetailView: View {
     let ticket: FieldTicketDTO
@@ -85,7 +149,7 @@ struct TicketDetailView: View {
     }
     
     var totalPartsValue: Double {
-        usedParts.reduce(0) { $0 + $1.totalPrice }
+        usedParts.reduce(NSDecimalNumber(decimal: currentTicket.quotePartsTotal ?? 0).doubleValue) { $0 + $1.totalPrice }
     }
     
     var body: some View {
@@ -129,6 +193,20 @@ struct TicketDetailView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 
+                if let lines=currentTicket.quoteLines, !lines.isEmpty {
+                    VStack(alignment:.leading,spacing:12) {
+                        Text("Tekliften aktarılan kalemler").font(.headline)
+                        ForEach(lines){ line in
+                            QuoteUseRow(line:line, editable:isEditable && !SessionManager.shared.isReadOnly && currentTicket.quoteUsageLocked != true) { qty, serials, covered in
+                                let updated:FieldTicketDTO = try await NetworkManager.shared.put("/api/tickets/\(ticket.id)/quote-lines/\(line.key)",body:LineUseRequest(used:qty,serials:serials,covered:covered))
+                                currentTicket=updated
+                            }
+                        }
+                    }.padding()
+                }
+                if isAdmin && currentTicket.statusEnum == .completed && !SessionManager.shared.isReadOnly {
+                    ManualWarrantyRow(ticketId:ticket.id) { updated in currentTicket=updated;await onComplete() }
+                }
                 partsSection.guideTourTarget("ticket-parts")
                 if currentTicket.statusEnum == .completed { financialSummarySection }
                 technicianNotesSection.guideTourTarget("ticket-notes")
@@ -241,7 +319,7 @@ struct TicketDetailView: View {
     private var collectionView: CollectionView {
         var view = CollectionView(
             ticket: currentTicket,
-            partsTotal: CollectionPricing.round(usedParts.reduce(Decimal.zero) { sum, part in
+            partsTotal: CollectionPricing.round(usedParts.reduce(currentTicket.quotePartsTotal ?? Decimal.zero) { sum, part in
                 sum + (Decimal(string: String(part.quantityUsed)) ?? 0)
                     * (Decimal(string: String(part.sellingPriceSnapshot)) ?? 0)
             }),
@@ -461,7 +539,7 @@ struct TicketDetailView: View {
                 Task { await loadParts() }
             }
             if partsState.showsEmpty {
-                Text("ticket.detail.parts.empty")
+                Text((currentTicket.quoteLines ?? []).isEmpty ? LocalizedStringKey("ticket.detail.parts.empty") : LocalizedStringKey("Teklif dışında eklenmiş parça yok."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .padding(.vertical, 8)

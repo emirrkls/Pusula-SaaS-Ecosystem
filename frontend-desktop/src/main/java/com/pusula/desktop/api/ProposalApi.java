@@ -8,6 +8,9 @@ import retrofit2.http.*;
 import java.util.List;
 
 public interface ProposalApi {
+    @GET("api/proposals/labor-catalog")
+    Call<List<String>> recentServices();
+
     @GET("api/proposals")
     Call<List<ProposalDTO>> getAllProposals();
 

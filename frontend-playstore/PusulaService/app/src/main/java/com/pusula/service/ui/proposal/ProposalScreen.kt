@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -438,7 +439,10 @@ private fun ProposalFormDialog(
     var expandedStatus by remember(initial?.id) { mutableStateOf(false) }
     var expandedCustomer by remember(initial?.id) { mutableStateOf(false) }
 
+    var editingLine by remember(initial?.id){mutableStateOf<ProposalItemDTO?>(null)}
     var itemDescription by remember(initial?.id) { mutableStateOf("") }
+    var kind by remember { mutableStateOf("LABOR") };var source by remember {mutableStateOf<Long?>(null)}
+    var months by remember { mutableStateOf("") };var manufacturer by remember {mutableStateOf(false)}
     var itemQtyText by remember(initial?.id) { mutableStateOf("1") }
     var itemUnitPriceText by remember(initial?.id) { mutableStateOf("") }
     var items by remember(initial?.id) { mutableStateOf(initial?.items ?: emptyList()) }
@@ -580,9 +584,15 @@ private fun ProposalFormDialog(
                 }
 
                 Text("Kalemler", fontWeight = FontWeight.SemiBold)
+                Row { listOf("LABOR" to "İşçilik","PART" to "Parça","DEVICE" to "Cihaz").forEach{ (value,title)->
+                    FilterChip(selected=value==kind,onClick={kind=value;source=null;itemDescription="";itemUnitPriceText=""},label={Text(title)})
+                } }
+                if(kind=="PART" || kind=="DEVICE"){CatalogChoice(kind,itemDescription,{source=it.id;itemDescription=it.name;itemUnitPriceText=it.price.toString()})} else if(kind=="LABOR")LaborChoice({itemDescription=it}) else Text("Eski satır için kalem türünü seçin.")
+                OutlinedTextField(months,{months=it},label={Text("Garanti süresi (ay, isteğe bağlı)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+                if((months.toIntOrNull()?:0)>0)Row{androidx.compose.material3.Checkbox(manufacturer,{manufacturer=it});Text(if(manufacturer)"Üretici garantisi" else "Servis garantisi")}
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = itemDescription,
+                        value = itemDescription, readOnly = kind!="LABOR",
                         onValueChange = { itemDescription = it },
                         label = { Text("Açıklama") },
                         modifier = Modifier.weight(1.8f)
@@ -606,20 +616,22 @@ private fun ProposalFormDialog(
                     modifier = Modifier.readOnlyProtected(readOnly),
                     onClick = {
                         val qty = itemQtyText.toIntOrNull() ?: 0
-                        val unitPrice = itemUnitPriceText.toDoubleOrNull() ?: 0.0
-                        if (itemDescription.isNotBlank() && qty > 0 && unitPrice > 0.0) {
-                            items = items + ProposalItemDTO(
+                        val unitPrice = itemUnitPriceText.replace(',','.').toDoubleOrNull() ?: -1.0
+                        val term=if(months.isBlank())0 else months.toIntOrNull()?:-1
+                        if (itemDescription.isNotBlank() && qty > 0 && unitPrice >= 0.0 && term in 0..600 && (kind=="LABOR" || source!=null)) {
+                            val updated = ProposalItemDTO(id=editingLine?.id,unitCost=editingLine?.unitCost,
                                 description = itemDescription.trim(),
                                 quantity = qty,
                                 unitPrice = unitPrice,
-                                totalPrice = qty * unitPrice
+                                totalPrice = qty * unitPrice,lineKind=kind,inventoryId=source.takeIf{kind=="PART"},deviceId=source.takeIf{kind=="DEVICE"},warrantyMonths=term,warrantyProvider=if(manufacturer)"MANUFACTURER" else "SERVICE"
                             )
-                            itemDescription = ""
+                            items=if(editingLine==null)items+updated else items.map{if(it===editingLine)updated else it}
+                            editingLine=null;kind="LABOR";source=null; months="";manufacturer=false;itemDescription = ""
                             itemQtyText = "1"
                             itemUnitPriceText = ""
                         }
                     }
-                ) { Text("Kalem Ekle") }
+                ) { Text(if(editingLine==null)"Kalem Ekle" else "Kalemi güncelle") }
 
                 items.forEachIndexed { index, item ->
                     Row(
@@ -627,12 +639,14 @@ private fun ProposalFormDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("${item.description} x${item.quantity}")
+                        Text("${item.description} x${item.quantity}",modifier=Modifier.weight(1f))
+                        TextButton(enabled=!readOnly,onClick={editingLine=item;kind=item.lineKind ?: if(item.inventoryId!=null)"PART" else "UNKNOWN";source=item.deviceId?:item.inventoryId;itemDescription=item.description;itemQtyText=item.quantity.toString();itemUnitPriceText=item.unitPrice.toString();months=(item.warrantyMonths?:0).toString();manufacturer=item.warrantyProvider=="MANUFACTURER"}){Text(if(item.lineKind==null)"Eşleştir" else "Düzenle")}
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("${"%.2f".format(Locale("tr", "TR"), item.totalPrice ?: 0.0)} ₺")
                             TextButton(
                                 modifier = Modifier.readOnlyProtected(readOnly),
                                 onClick = {
+                                    if(editingLine===item){editingLine=null;itemDescription="";source=null;kind="LABOR"}
                                     items = items.filterIndexed { i, _ -> i != index }
                                 }
                             ) { Text("Sil") }
@@ -646,7 +660,7 @@ private fun ProposalFormDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !saving && !readOnly && selectedCustomerId != null && title.isNotBlank() &&
+                enabled = !saving && !readOnly && editingLine==null && selectedCustomerId != null && title.isNotBlank() &&
                     validUntil.isNotBlank() && items.isNotEmpty(),
                 onClick = {
                     onSave(

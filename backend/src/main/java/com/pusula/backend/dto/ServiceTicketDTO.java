@@ -10,6 +10,19 @@ import java.time.LocalDateTime;
 
 public class ServiceTicketDTO {
     private Long id;
+
+    @lombok.Getter @lombok.Setter
+    private java.util.List<com.pusula.backend.entity.TicketPlan.View> quoteLines;
+
+    @lombok.Getter @lombok.Setter private BigDecimal quotePartsTotal;
+
+    @lombok.Getter @lombok.Setter
+    private java.util.List<com.pusula.backend.entity.WarrantyRegister.Entry> recordedWarranties;
+
+    @lombok.Getter @lombok.Setter
+    private java.util.List<com.pusula.backend.entity.WarrantyCard> warrantyCards;
+
+    @lombok.Getter @lombok.Setter private Boolean quoteUsageLocked;
     private Long customerId;
     private Long assignedTechnicianId;
     private TicketStatus status;

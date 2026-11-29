@@ -78,6 +78,7 @@ class TicketViewModel @Inject constructor(
     private val operationTicketUseCase: OperationTicketUseCase,
     val sessionManager: SessionManager
 ) : ViewModel() {
+    fun acceptQuoteUpdate(t:com.pusula.service.data.model.FieldTicketDTO){_uiState.update{if(it.selectedTicket?.id==t.id)it.copy(selectedTicket=t) else it}}
     private val _uiState = MutableStateFlow(TicketUiState())
     val uiState: StateFlow<TicketUiState> = _uiState.asStateFlow()
     private var pendingCollection: Triple<Long, String, com.pusula.service.data.model.CollectionRequest>? = null

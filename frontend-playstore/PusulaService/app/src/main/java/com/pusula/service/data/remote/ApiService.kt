@@ -54,6 +54,12 @@ import okhttp3.ResponseBody
 import okhttp3.MultipartBody
 
 interface ApiService {
+    @PUT("/api/tickets/{id}/warranties/{ref}/claims/{key}") suspend fun openClaim(@Path("id") id:Long,@Path("ref") ref:String,@Path("key") key:String):FieldTicketDTO
+    @GET("/api/proposals/labor-catalog") suspend fun recentServices():List<String>
+    @PUT("/api/tickets/{id}/warranties/{key}") suspend fun recordWarranty(@Path("id") id:Long,@Path("key") key:String,@Body req:com.pusula.service.data.model.WarrantyRequest):FieldTicketDTO
+    @GET("/api/commercial-devices") suspend fun quoteDevices():List<com.pusula.service.data.model.QuoteDevice>
+    @GET("/api/tickets/customer/{id}") suspend fun quoteHistory(@Path("id") id:Long):List<ServiceTicketDTO>
+    @PUT("/api/tickets/{id}/quote-lines/{key}") suspend fun confirmQuote(@Path("id") id:Long,@Path("key") key:Long,@Body use:com.pusula.service.data.model.LineUse):FieldTicketDTO
     @GET("/api/notifications")
     suspend fun notifications(): List<AdminNotificationDTO>
 

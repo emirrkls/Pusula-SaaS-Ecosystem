@@ -30,6 +30,7 @@
          <Label styleClass="field-label" text="%customer.address" />
          <TextField fx:id="addressField" />
       </VBox>
+      <VBox fx:id="warrantyPane" spacing="6" styleClass="form-card"/>
       <VBox fx:id="whatsappConsentPane" spacing="10.0" styleClass="form-card">
          <VBox spacing="5.0">
             <HBox alignment="CENTER_LEFT" spacing="10.0">

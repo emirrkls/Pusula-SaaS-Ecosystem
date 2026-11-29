@@ -26,4 +26,9 @@ struct ProposalItemDTO: Codable, Identifiable {
     let unitCost: Double?
     var unitPrice: Double
     var totalPrice: Double?
+    var lineKind: String? = nil
+    var inventoryId: Int? = nil
+    var deviceId: Int? = nil
+    var warrantyMonths: Int? = nil
+    var warrantyProvider: String? = nil
 }

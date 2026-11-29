@@ -14,6 +14,14 @@ import jakarta.persistence.LockModeType;
 @Repository
 public interface CommercialDeviceRepository extends JpaRepository<CommercialDevice, Long> {
 
+    @Query(
+            value =
+                    "SELECT * FROM commercial_devices WHERE id=:id AND company_id=:company FOR"
+                        + " UPDATE",
+            nativeQuery = true)
+    Optional<CommercialDevice> includingDeletedForReturn(
+            @Param("id") Long id, @Param("company") Long company);
+
     List<CommercialDevice> findByCompanyId(Long companyId);
 
     long countByCompanyId(Long companyId);

@@ -302,6 +302,31 @@ struct CustomerView: View {
 }
 
 @MainActor
+private struct CustomerWarrantyRow:View {
+    let ticketId:Int,card:CustomerWarrantyCard,canOpen:Bool
+    let refresh:() async -> Void
+    @State private var confirm = false
+    @State private var busy = false
+    @State private var key = UUID()
+    @State private var message = ""
+    var body:some View {
+        VStack(alignment:.leading,spacing:5){
+            Text(card.description).font(.headline)
+            Text("#\(ticketId) · \(card.active ? "Aktif":"Süresi dışında") · \(card.provider=="MANUFACTURER" ? "Üretici":"Servis")")
+            Text("\(card.startDate) → \(card.endDate)");if !card.serial.isEmpty{Text("Seri: "+card.serial)}
+            if let site=card.location,!site.isEmpty{Text(site)}
+            if canOpen && card.active {Button("Garanti servisi aç"){confirm=true}.disabled(busy)}
+            if !message.isEmpty{Text(message)}
+        }.font(.caption).confirmationDialog("Bu ürün için garanti servisi açılsın mı?",isPresented:$confirm){
+            Button("Servis fişini aç"){busy=true;Task{defer{busy=false};do{
+                let t:FieldTicketDTO=try await NetworkManager.shared.put("/api/tickets/\(ticketId)/warranties/\(card.ref)/claims/\(key.uuidString)",body:[String:String]())
+                message="Garanti servis fişi: #\(t.id)";await refresh()
+            }catch{message=error.localizedDescription}}}
+        }
+    }
+}
+
+@MainActor
 struct CustomerDetailSheet: View {
     let customer: CustomerDTO
 #if DEBUG
@@ -356,6 +381,16 @@ struct CustomerDetailSheet: View {
                     }
                 }
 
+                if hasLoaded {
+                    Section("Cihaz ve parça garantileri") {
+                        if !tickets.contains(where:{!($0.warrantyCards ?? []).isEmpty}){Text("Kayıtlı garanti yok.").foregroundStyle(.secondary)}
+                        ForEach(tickets) { t in
+                            ForEach(t.warrantyCards ?? []) { card in
+                                CustomerWarrantyRow(ticketId:t.id,card:card,canOpen:session.isAdmin && !session.isReadOnly && !isReadFixture && t.statusEnum == .completed){await loadHistory()}
+                            }
+                        }
+                    }
+                }
                 Section("İşlem Geçmişi") {
                     if let loadError {
                         CustomerReadFailureView(

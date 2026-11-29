@@ -1,5 +1,7 @@
 package com.pusula.service.ui.customer
 
+import com.pusula.service.ui.guide.LocalGuideTour
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -218,6 +220,7 @@ fun CustomerScreen(
                         selectedCustomer?.let { customer ->
                             item {
                                 AppDashboardSection(title = "Müşteri Detayı",modifier=Modifier.guideTourTarget("customer-contact")) {
+                                    if(tourCustomer==null && !LocalGuideTour.current) customer.id?.let{ com.pusula.service.ui.proposal.WarrantyHistory(it) }
                                     AppGhostCard {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),

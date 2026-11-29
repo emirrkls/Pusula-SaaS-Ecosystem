@@ -76,6 +76,12 @@ data class QuotaDTO(
     val currentCommercialDevices: Int = 0
 )
 
+data class QuoteLine(val key:Long,val kind:String,val description:String,val planned:Int,val used:Int?,val serials:String?,val covered:Boolean,val warrantyMonths:Int,val provider:String?,val startDate:String?,val endDate:String?,val amount:Double)
+data class QuoteDevice(val id:Long,val brand:String,val model:String,val sellingPrice:Double?)
+data class WarrantyCard(val ref:String,val kind:String,val description:String,val serial:String,val provider:String,val startDate:String,val endDate:String,val location:String?,val active:Boolean)
+data class LineUse(val used:Int,val serials:String,val covered:Boolean)
+data class RecordedWarranty(val key:String,val kind:String,val description:String,val serial:String,val provider:String,val startDate:String,val endDate:String,val months:Int)
+data class WarrantyRequest(val kind:String,val description:String,val serial:String,val provider:String,val months:Int)
 data class ServiceTicketDTO(
     val id: Long,
     val customerId: Long? = null,
@@ -93,6 +99,7 @@ data class ServiceTicketDTO(
     val paymentMethod: String? = null,
     val isWarrantyCall: Boolean? = null,
     val parentTicketId: Long? = null,
+    val quoteLines:List<QuoteLine>?=null,val quotePartsTotal:Double?=null,val recordedWarranties:List<RecordedWarranty>?=null,val warrantyCards:List<WarrantyCard>?=null,
     val completedAt: String? = null,
     val partsTotal: Double? = null,
     val laborFee: Double? = null,

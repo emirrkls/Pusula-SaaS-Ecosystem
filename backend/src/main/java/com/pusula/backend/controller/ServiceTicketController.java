@@ -58,6 +58,40 @@ public class ServiceTicketController {
         this.noteService = noteService;
     }
 
+    public record ConfirmLine(
+            @jakarta.validation.constraints.NotNull Integer used,
+            String serials,
+            boolean covered) {}
+
+    @PutMapping("/{id}/quote-lines/{key}")
+    @PreAuthorize("hasAnyRole('COMPANY_ADMIN','SUPER_ADMIN','TECHNICIAN')")
+    public ServiceTicketDTO confirmLine(
+            @PathVariable Long id,
+            @PathVariable long key,
+            @jakarta.validation.Valid @RequestBody ConfirmLine body) {
+        return service.confirmLine(id, key, body.used(), body.serials(), body.covered());
+    }
+
+    public record WarrantyRequest(
+            String kind, String description, String serial, String provider, int months) {}
+
+    @PutMapping("/{id}/warranties/{key}")
+    @PreAuthorize("hasAnyRole('COMPANY_ADMIN','SUPER_ADMIN')")
+    public ServiceTicketDTO recordWarranty(
+            @PathVariable Long id,
+            @PathVariable java.util.UUID key,
+            @RequestBody WarrantyRequest req) {
+        return service.recordWarranty(
+                id, key, req.kind(), req.description(), req.serial(), req.provider(), req.months());
+    }
+
+    @PutMapping("/{id}/warranties/{ref}/claims/{key}")
+    @PreAuthorize("hasAnyRole('COMPANY_ADMIN','SUPER_ADMIN')")
+    public ServiceTicketDTO openWarrantyClaim(
+            @PathVariable Long id, @PathVariable String ref, @PathVariable java.util.UUID key) {
+        return service.openWarrantyClaim(id, ref, key);
+    }
+
     private User getCurrentUser() {
         return (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     }
@@ -233,8 +267,12 @@ public class ServiceTicketController {
     public ResponseEntity<List<ServicePhotoDTO>> getCompanyServicePhotos(
             @RequestParam(value = "type", required = false) ServicePhoto.PhotoType type,
             @RequestParam(value = "ticketId", required = false) Long ticketId,
-            @RequestParam(value = "startDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam(value = "endDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(value = "startDate", required = false)
+                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate startDate,
+            @RequestParam(value = "endDate", required = false)
+                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate endDate,
             @RequestParam(value = "query", required = false) String query,
             @RequestParam(value = "limit", required = false) Integer limit) {
         return ResponseEntity.ok(service.getCompanyServicePhotos(type, ticketId, startDate, endDate, query, limit));
@@ -245,8 +283,12 @@ public class ServiceTicketController {
     public ResponseEntity<ServicePhotoPageDTO> getCompanyServicePhotoPage(
             @RequestParam(value = "type", required = false) ServicePhoto.PhotoType type,
             @RequestParam(value = "ticketId", required = false) Long ticketId,
-            @RequestParam(value = "startDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam(value = "endDate", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(value = "startDate", required = false)
+                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate startDate,
+            @RequestParam(value = "endDate", required = false)
+                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate endDate,
             @RequestParam(value = "query", required = false) String query,
             @RequestParam(value = "page", defaultValue = "0") Integer page,
             @RequestParam(value = "size", defaultValue = "24") Integer size) {

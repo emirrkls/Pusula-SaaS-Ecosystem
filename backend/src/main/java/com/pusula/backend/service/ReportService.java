@@ -30,7 +30,7 @@ public class ReportService {
         private final ServiceTicketNoteRepository serviceTicketNoteRepository;
         private final FinancialTransactionRepository financialTransactionRepository;
 
-        private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
         // Modern color palette (matches frontend app design)
         private static final Color BRAND_COLOR = new Color(2, 10, 85); // Dark blue
@@ -59,8 +59,8 @@ public class ReportService {
                 try (InputStream in = ReportService.class.getResourceAsStream("/fonts/Inter.ttf")) {
                         if (in != null) {
                                 byte[] fontBytes = in.readAllBytes();
-                                return BaseFont.createFont("Inter.ttf", BaseFont.IDENTITY_H, BaseFont.EMBEDDED, true,
-                                                fontBytes, null);
+                return BaseFont.createFont(
+                        "Inter.ttf", BaseFont.IDENTITY_H, BaseFont.EMBEDDED, true, fontBytes, null);
                         }
                 }
                 return BaseFont.createFont(BaseFont.HELVETICA, "Cp1254", BaseFont.NOT_EMBEDDED);
@@ -116,8 +116,10 @@ public class ReportService {
          */
         @Transactional(readOnly = true)
         public byte[] generateServiceReport(Long ticketId) {
-                ServiceTicket ticket = ticketRepository.findById(ticketId)
-                                .orElseThrow(() -> new RuntimeException("Ticket not found: " + ticketId));
+        ServiceTicket ticket =
+                ticketRepository
+                        .findById(ticketId)
+                        .orElseThrow(() -> new RuntimeException("Ticket not found: " + ticketId));
 
                 Customer customer = customerRepository.findById(ticket.getCustomerId())
                                 .orElseThrow(() -> new RuntimeException("Customer not found"));
@@ -158,8 +160,8 @@ public class ReportService {
                         // 6. SIGNATURES (Left: Tech, Right: Customer)
                         addSignatureSection(document, technician, customer, ticket);
 
-                        // 7. FOOTER (Warranty Info)
-                        addFooterSection(document);
+            // 7. FOOTER (Warranty Info)
+            addFooterSection(document, ticket);
 
                         document.close();
                         return baos.toByteArray();
@@ -185,7 +187,7 @@ public class ReportService {
                 boolean placedLogo = false;
                 if (company.getLogoPath() != null && !company.getLogoPath().isEmpty()) {
                         try {
-                                java.nio.file.Path path = java.nio.file.Paths.get("uploads", company.getLogoPath());
+                java.nio.file.Path path = java.nio.file.Paths.get("uploads", company.getLogoPath());
                                 if (java.nio.file.Files.exists(path)) {
                                         Image logo = Image.getInstance(path.toAbsolutePath().toString());
                                         logo.scaleToFit(120, 60);
@@ -212,16 +214,18 @@ public class ReportService {
                 nameP.setAlignment(Element.ALIGN_RIGHT);
                 infoCell.addElement(nameP);
 
-                Paragraph addressP = new Paragraph(company.getAddress() != null ? company.getAddress() : "",
-                                SMALL_FONT);
+        Paragraph addressP =
+                new Paragraph(company.getAddress() != null ? company.getAddress() : "", SMALL_FONT);
                 addressP.setAlignment(Element.ALIGN_RIGHT);
                 infoCell.addElement(addressP);
 
-                Paragraph phoneP = new Paragraph(company.getPhone() != null ? company.getPhone() : "", SMALL_FONT);
+        Paragraph phoneP =
+                new Paragraph(company.getPhone() != null ? company.getPhone() : "", SMALL_FONT);
                 phoneP.setAlignment(Element.ALIGN_RIGHT);
                 infoCell.addElement(phoneP);
 
-                Paragraph emailP = new Paragraph(company.getEmail() != null ? company.getEmail() : "", SMALL_FONT);
+        Paragraph emailP =
+                new Paragraph(company.getEmail() != null ? company.getEmail() : "", SMALL_FONT);
                 emailP.setAlignment(Element.ALIGN_RIGHT);
                 infoCell.addElement(emailP);
 
@@ -245,9 +249,10 @@ public class ReportService {
                 custTitle.setSpacingAfter(5);
                 customerCell.addElement(custTitle);
 
-                customerCell.addElement(new Paragraph("Ad Soyad: " + safePdfText(customer.getName()), NORMAL_FONT));
+        customerCell.addElement(
+                new Paragraph("Ad Soyad: " + safePdfText(customer.getName()), NORMAL_FONT));
                 if (customer.getAddress() != null && !customer.getAddress().isEmpty()) {
-                        customerCell.addElement(new Paragraph("Adres: " + customer.getAddress(), SMALL_FONT));
+            customerCell.addElement(new Paragraph("Adres: " + customer.getAddress(), SMALL_FONT));
                 }
                 String phone = customer.getPhone() != null ? customer.getPhone() : "-";
                 customerCell.addElement(new Paragraph("Telefon: " + phone, SMALL_FONT));
@@ -260,12 +265,13 @@ public class ReportService {
                 dateCell.setVerticalAlignment(Element.ALIGN_TOP);
 
                 DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-                // The application date is the business date selected when the service
-                // ticket is opened. createdAt only describes when the row was persisted,
-                // which can be today for a historical ticket entered later.
-                String startDate = ticket.getScheduledDate() != null
-                                ? ticket.getScheduledDate().format(fmt)
-                                : ticket.getCreatedAt() != null ? ticket.getCreatedAt().format(fmt) : "-";
+        // The application date is the business date selected when the service
+        // ticket is opened. createdAt only describes when the row was persisted,
+        // which can be today for a historical ticket entered later.
+        String startDate =
+                ticket.getScheduledDate() != null
+                        ? ticket.getScheduledDate().format(fmt)
+                        : ticket.getCreatedAt() != null ? ticket.getCreatedAt().format(fmt) : "-";
                 String endDate = "-";
                 if (ticket.getStatus() == ServiceTicket.TicketStatus.COMPLETED
                                 && ticket.getEffectiveCompletedAt() != null) {
@@ -297,12 +303,24 @@ public class ReportService {
                 if (ticket.getNotes() != null && !ticket.getNotes().isBlank()) {
                         noteLines.add(ticket.getNotes());
                 }
-                serviceTicketNoteRepository
-                                .findByServiceTicketIdAndCompanyIdOrderByCreatedAtAsc(ticket.getId(), ticket.getCompanyId())
-                                .forEach(note -> noteLines.add(String.format("%s - %s: %s",
-                                                note.getCreatedAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")),
-                                                note.getAuthorName(), note.getContent())));
-                PdfPCell cell = new PdfPCell(new Paragraph(noteLines.isEmpty() ? "-" : String.join("\n\n", noteLines),
+        serviceTicketNoteRepository
+                .findByServiceTicketIdAndCompanyIdOrderByCreatedAtAsc(
+                        ticket.getId(), ticket.getCompanyId())
+                .forEach(
+                        note ->
+                                noteLines.add(
+                                        String.format(
+                                                "%s - %s: %s",
+                                                note.getCreatedAt()
+                                                        .format(
+                                                                DateTimeFormatter.ofPattern(
+                                                                        "dd/MM/yyyy HH:mm")),
+                                                note.getAuthorName(),
+                                                note.getContent())));
+        PdfPCell cell =
+                new PdfPCell(
+                        new Paragraph(
+                                noteLines.isEmpty() ? "-" : String.join("\n\n", noteLines),
                                 NORMAL_FONT));
                 cell.setPadding(8);
                 cell.setBorderColor(Color.LIGHT_GRAY);
@@ -342,9 +360,36 @@ public class ReportService {
                         String desc = String.format("%s (%s %s)", partName, formatQuantity(qty),
                                         unitLabel(part.getUnitOfMeasure()));
                         addCellToTable(table, desc, false, Element.ALIGN_LEFT);
-                        addCellToTable(table, String.format("%.2f ₺", price), false, Element.ALIGN_RIGHT);
+            addCellToTable(table, String.format("%.2f ₺", price), false, Element.ALIGN_RIGHT);
                 }
 
+        var plan = ticket.getQuotePlan();
+        if (plan != null)
+            for (var line : plan.view()) {
+                if (line.used() == null || line.used() == 0) continue;
+                var amount = warranty ? BigDecimal.ZERO : line.amount();
+                String info =
+                        ("DEVICE".equals(line.kind()) ? "Cihaz" : "PART".equals(line.kind()) ? "Parça" : "İşçilik") + " · " + line.description()
+                                + " × "
+                                + line.used()
+                                + (line.covered() ? " (garanti kapsamında)" : "")
+                                + (line.serials() == null || line.serials().isBlank()
+                                        ? ""
+                                        : " · Seri: " + line.serials());
+                if (line.endDate() != null)
+                    info +=
+                            " · "
+                                    + ("MANUFACTURER".equals(line.provider())
+                                            ? "Üretici"
+                                            : "Servis")
+                                    + " garantisi: "
+                                    + line.startDate()
+                                    + " / "
+                                    + line.endDate();
+                addCellToTable(table, info, false, Element.ALIGN_LEFT);
+                addCellToTable(table, String.format("%.2f ₺", amount), false, Element.ALIGN_RIGHT);
+                subTotal = subTotal.add(amount);
+            }
                 // 2. Service Fee (Labor)
                 BigDecimal serviceFee = warranty
                                 ? BigDecimal.ZERO
@@ -354,10 +399,18 @@ public class ReportService {
                                                 // already listed parts so the PDF does not count them twice.
                                                 : ticket.getEffectiveInvoiceTotal().subtract(subTotal)
                                                                 .max(BigDecimal.ZERO);
+        if (plan != null && ticket.getLaborFee() != null && !warranty)
+            serviceFee = serviceFee.subtract(plan.total(true)).max(BigDecimal.ZERO);
                 subTotal = subTotal.add(serviceFee);
 
-                addCellToTable(table, "İşçilik / Servis Hizmet Bedeli", false, Element.ALIGN_LEFT);
-                addCellToTable(table, String.format("%.2f ₺", serviceFee), false, Element.ALIGN_RIGHT);
+        if (plan == null || serviceFee.signum() != 0) {
+            addCellToTable(
+                    table,
+                    plan == null ? "İşçilik / Servis Hizmet Bedeli" : "Ek işçilik / servis",
+                    false,
+                    Element.ALIGN_LEFT);
+            addCellToTable(table, String.format("%.2f ₺", serviceFee), false, Element.ALIGN_RIGHT);
+        }
 
                 // Fill empty rows if list is short
                 int rowsFilled = usedParts.size() + 1;
@@ -387,28 +440,43 @@ public class ReportService {
                                 : invoiceTotal.subtract(collected).max(BigDecimal.ZERO);
 
                 if (ticket.getEffectiveDiscountAmount().signum() > 0) {
-                        addTotalRow(totalsTable, "ARA TOPLAM:", String.format("%.2f ₺", ticket.getEffectiveSubtotal()));
-                        String discountLabel = "PERCENT".equals(ticket.getDiscountType())
-                                        ? "İSKONTO (%" + ticket.getDiscountValue().stripTrailingZeros().toPlainString() + "):"
-                                        : "İSKONTO:";
-                        addTotalRow(totalsTable, discountLabel, String.format("-%.2f ₺", ticket.getEffectiveDiscountAmount()));
+            addTotalRow(
+                    totalsTable,
+                    "ARA TOPLAM:",
+                    String.format("%.2f ₺", ticket.getEffectiveSubtotal()));
+            String discountLabel =
+                    "PERCENT".equals(ticket.getDiscountType())
+                            ? "İSKONTO (%"
+                                    + ticket.getDiscountValue().stripTrailingZeros().toPlainString()
+                                    + "):"
+                            : "İSKONTO:";
+            addTotalRow(
+                    totalsTable,
+                    discountLabel,
+                    String.format("-%.2f ₺", ticket.getEffectiveDiscountAmount()));
                 }
                 addTotalRow(totalsTable, "FİŞ TOPLAMI:", String.format("%.2f ₺", invoiceTotal));
                 addTotalRow(totalsTable, "TAHSİL EDİLEN:", String.format("%.2f ₺", collected));
                 BigDecimal organizationAmount = ticket.getBillingPartyAmount() == null
                                 ? BigDecimal.ZERO : ticket.getBillingPartyAmount();
                 if (organizationAmount.signum() > 0) {
-                        addTotalRow(totalsTable, "KURUM CARİSİ:", String.format("%.2f ₺", organizationAmount));
-                        addTotalRow(totalsTable, "MÜŞTERİ CARİSİ:",
-                                        String.format("%.2f ₺", outstanding.subtract(organizationAmount).max(BigDecimal.ZERO)));
+            addTotalRow(totalsTable, "KURUM CARİSİ:", String.format("%.2f ₺", organizationAmount));
+            addTotalRow(
+                    totalsTable,
+                    "MÜŞTERİ CARİSİ:",
+                    String.format(
+                            "%.2f ₺",
+                            outstanding.subtract(organizationAmount).max(BigDecimal.ZERO)));
                 } else {
-                        addTotalRow(totalsTable, "KALAN / CARİ:", String.format("%.2f ₺", outstanding));
+            addTotalRow(totalsTable, "KALAN / CARİ:", String.format("%.2f ₺", outstanding));
                 }
                 if (warranty) {
                         addTotalRow(totalsTable, "KAPANIŞ ŞEKLİ:", "GARANTİ KAPSAMINDA");
                 } else if (ticket.getBillingParty() != null) {
-                        addTotalRow(totalsTable, "ÖDEME SORUMLUSU:",
-                                        ticket.getBillingParty().getDisplayName() + " (CARİYE AKTARILDI)");
+            addTotalRow(
+                    totalsTable,
+                    "ÖDEME SORUMLUSU:",
+                    ticket.getBillingParty().getDisplayName() + " (CARİYE AKTARILDI)");
                 }
 
                 document.add(totalsTable);
@@ -503,11 +571,15 @@ public class ReportService {
                 boolean customerSignatureLoaded = false;
                 if (ticket != null && ticket.getCompanyId() != null) {
                         try {
-                                java.nio.file.Path customerSigPath = ticket.getCustomerSignaturePath() != null
-                                                ? java.nio.file.Paths.get("uploads", ticket.getCustomerSignaturePath())
-                                                : java.nio.file.Paths.get("uploads", "signatures",
-                                                                ticket.getCompanyId().toString(),
-                                                                ticket.getId() + ".png");
+                java.nio.file.Path customerSigPath =
+                        ticket.getCustomerSignaturePath() != null
+                                ? java.nio.file.Paths.get(
+                                        "uploads", ticket.getCustomerSignaturePath())
+                                : java.nio.file.Paths.get(
+                                        "uploads",
+                                        "signatures",
+                                        ticket.getCompanyId().toString(),
+                                        ticket.getId() + ".png");
                                 if (java.nio.file.Files.exists(customerSigPath)) {
                                         Image customerSigImg = Image.getInstance(
                                                         customerSigPath.toAbsolutePath().toString());
@@ -521,7 +593,7 @@ public class ReportService {
                         }
                 }
 
-                String custName = customer != null && customer.getName() != null ? customer.getName() : "";
+        String custName = customer != null && customer.getName() != null ? customer.getName() : "";
                 if (!customerSignatureLoaded) {
                         Paragraph pCust = new Paragraph(custName, NORMAL_FONT);
                         pCust.setAlignment(Element.ALIGN_RIGHT);
@@ -547,24 +619,55 @@ public class ReportService {
                 document.add(table);
         }
 
-        private void addFooterSection(Document document) throws DocumentException {
+    private void addFooterSection(Document document, ServiceTicket ticket)
+            throws DocumentException {
                 Paragraph footer = new Paragraph();
                 footer.setSpacingBefore(25);
                 footer.setAlignment(Element.ALIGN_LEFT);
 
                 footer.add(new Chunk("GARANTİ VE BİLGİLENDİRME\n\n", SMALL_BOLD_FONT));
+        if (ticket.getWarrantyRegister() != null)
+            for (var w : ticket.getWarrantyRegister().entries()) {
+                footer.add(
+                        new Chunk(
+                                w.description()
+                                        + " · "
+                                        + ("MANUFACTURER".equals(w.provider())
+                                                ? "Üretici"
+                                                : "Servis")
+                                        + " · "
+                                        + w.startDate()
+                                        + " / "
+                                        + w.endDate()
+                                        + (w.serial().isEmpty() ? "" : " · Seri: " + w.serial())
+                                        + "\n",
+                                SMALL_BOLD_FONT));
+            }
 
                 Font bulletFont = new Font(interBaseFont, 7, Font.NORMAL, Color.DARK_GRAY);
 
-                footer.add(new Chunk(
-                                "• Değişen yedek parça 6 (altı) ay, işçilik 1 (bir) yıl garantilidir. Değiştirilen arızalı parça servis tarafından iade alınır.\n",
-                                bulletFont));
-                footer.add(new Chunk("• Garantinin geçerli olabilmesi için bu belgenin ibrazı şarttır.\n", bulletFont));
-                footer.add(new Chunk("• 45 gün içinde alınmayan ürünlerden servisimiz sorumlu değildir.\n",
-                                bulletFont));
-                footer.add(new Chunk(
-                                "• Mamülün yanlış kullanıldığı veya servisimiz dışında kimseler tarafından müdahale edilmesi halinde garanti geçerli değildir. Yapılan işlem müşterinin isteği ve onayı ile yapılmıştır.\n",
-                                bulletFont));
+        footer.add(
+                new Chunk(
+                        Boolean.TRUE.equals(ticket.getItemizedWarrantyTerms())
+                                ? "• Kaydedilmiş garanti bilgileri bu fişte gösterilir.\n"
+                                : "• Değişen yedek parça 6 (altı) ay, işçilik 1 (bir) yıl"
+                                      + " garantilidir. Değiştirilen arızalı parça servis"
+                                      + " tarafından iade alınır.\n",
+                        bulletFont));
+        footer.add(
+                new Chunk(
+                        "• Garantinin geçerli olabilmesi için bu belgenin ibrazı şarttır.\n",
+                        bulletFont));
+        footer.add(
+                new Chunk(
+                        "• 45 gün içinde alınmayan ürünlerden servisimiz sorumlu değildir.\n",
+                        bulletFont));
+        footer.add(
+                new Chunk(
+                        "• Mamülün yanlış kullanıldığı veya servisimiz dışında kimseler tarafından"
+                            + " müdahale edilmesi halinde garanti geçerli değildir. Yapılan işlem"
+                            + " müşterinin isteği ve onayı ile yapılmıştır.\n",
+                        bulletFont));
                 footer.add(new Chunk("• Bu belge fatura, fiş vs. yerine geçmez.", bulletFont));
 
                 document.add(footer);
@@ -575,14 +678,21 @@ public class ReportService {
          */
         public byte[] generateProposalForm(Long proposalId, Long companyId) {
                 try {
-                        Proposal proposal = proposalRepository.findByIdAndCompanyId(proposalId, companyId)
-                                        .orElseThrow(() -> new RuntimeException("Teklif bulunamadı: " + proposalId));
+            Proposal proposal =
+                    proposalRepository
+                            .findByIdAndCompanyId(proposalId, companyId)
+                            .orElseThrow(
+                                    () -> new RuntimeException("Teklif bulunamadı: " + proposalId));
 
-                        Customer customer = customerRepository.findById(proposal.getCustomerId())
-                                        .orElseThrow(() -> new RuntimeException("Müşteri bulunamadı"));
+            Customer customer =
+                    customerRepository
+                            .findById(proposal.getCustomerId())
+                            .orElseThrow(() -> new RuntimeException("Müşteri bulunamadı"));
 
-                        Company company = companyRepository.findById(proposal.getCompanyId())
-                                        .orElseThrow(() -> new RuntimeException("Şirket bulunamadı"));
+            Company company =
+                    companyRepository
+                            .findById(proposal.getCompanyId())
+                            .orElseThrow(() -> new RuntimeException("Şirket bulunamadı"));
 
                         User preparedBy = null;
                         if (proposal.getPreparedById() != null) {
@@ -647,7 +757,7 @@ public class ReportService {
 
                 if (company.getLogoPath() != null && !company.getLogoPath().isEmpty()) {
                         try {
-                                java.nio.file.Path path = java.nio.file.Paths.get("uploads", company.getLogoPath());
+                java.nio.file.Path path = java.nio.file.Paths.get("uploads", company.getLogoPath());
                                 if (java.nio.file.Files.exists(path)) {
                                         Image logo = Image.getInstance(path.toAbsolutePath().toString());
                                         logo.scaleToFit(120, 60);
@@ -666,7 +776,9 @@ public class ReportService {
                 Paragraph idP = new Paragraph("No: T-" + proposal.getId(), NORMAL_FONT);
                 idP.setAlignment(Element.ALIGN_RIGHT);
                 infoCell.addElement(idP);
-                Paragraph dateP = new Paragraph("Tarih: " + java.time.LocalDate.now().format(DATE_FORMAT), NORMAL_FONT);
+        Paragraph dateP =
+                new Paragraph(
+                        "Tarih: " + java.time.LocalDate.now().format(DATE_FORMAT), NORMAL_FONT);
                 dateP.setAlignment(Element.ALIGN_RIGHT);
                 infoCell.addElement(dateP);
                 headerTable.addCell(infoCell);
@@ -700,7 +812,7 @@ public class ReportService {
                         companyCell.addElement(new Paragraph(company.getAddress(), SMALL_FONT));
                 }
                 if (company.getPhone() != null) {
-                        companyCell.addElement(new Paragraph("Tel: " + company.getPhone(), SMALL_FONT));
+            companyCell.addElement(new Paragraph("Tel: " + company.getPhone(), SMALL_FONT));
                 }
                 if (company.getEmail() != null) {
                         companyCell.addElement(new Paragraph(company.getEmail(), SMALL_FONT));
@@ -723,7 +835,7 @@ public class ReportService {
                         customerCell.addElement(custAddr);
                 }
                 if (customer.getPhone() != null) {
-                        Paragraph custPhone = new Paragraph("Tel: " + customer.getPhone(), SMALL_FONT);
+            Paragraph custPhone = new Paragraph("Tel: " + customer.getPhone(), SMALL_FONT);
                         custPhone.setAlignment(Element.ALIGN_RIGHT);
                         customerCell.addElement(custPhone);
                 }
@@ -803,12 +915,13 @@ public class ReportService {
                                 : new java.math.BigDecimal("20");
                 java.math.BigDecimal discount = proposal.getDiscount() != null ? proposal.getDiscount()
                                 : java.math.BigDecimal.ZERO;
-                java.math.BigDecimal taxAmount = subtotal.multiply(taxRate).divide(new java.math.BigDecimal("100"), 2,
-                                java.math.RoundingMode.HALF_UP);
+        java.math.BigDecimal taxAmount =
+                subtotal.multiply(taxRate)
+                        .divide(new java.math.BigDecimal("100"), 2, java.math.RoundingMode.HALF_UP);
                 java.math.BigDecimal total = subtotal.add(taxAmount).subtract(discount);
 
                 addProposalTotalRow(table, "Ara Toplam:", formatCurrency(subtotal));
-                addProposalTotalRow(table, "KDV (%" + taxRate.intValue() + "):", formatCurrency(taxAmount));
+        addProposalTotalRow(table, "KDV (%" + taxRate.intValue() + "):", formatCurrency(taxAmount));
                 if (discount.compareTo(java.math.BigDecimal.ZERO) > 0) {
                         addProposalTotalRow(table, "İndirim:", "-" + formatCurrency(discount));
                 }
@@ -887,7 +1000,7 @@ public class ReportService {
                 custCell.setMinimumHeight(80f);
                 custCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
 
-                String custName = customer != null && customer.getName() != null ? customer.getName() : "";
+        String custName = customer != null && customer.getName() != null ? customer.getName() : "";
                 Paragraph custNameP = new Paragraph(custName, NORMAL_FONT);
                 custNameP.setAlignment(Element.ALIGN_RIGHT);
                 custCell.addElement(custNameP);
@@ -929,17 +1042,25 @@ public class ReportService {
         }
 
         private BigDecimal calculateTicketPartsCost(ServiceTicket ticket) {
-                return serviceUsedPartRepository.findByServiceTicketId(ticket.getId()).stream()
-                                .map(part -> {
-                                        BigDecimal unitCost = part.getBuyingPriceSnapshot();
-                                        if (unitCost == null && part.getInventory() != null) {
-                                                unitCost = part.getInventory().getBuyPrice();
-                                        }
-                                        BigDecimal quantity = part.getQuantityUsed() != null ? part.getQuantityUsed() : BigDecimal.ZERO;
-                                        return (unitCost != null ? unitCost : BigDecimal.ZERO)
-                                                        .multiply(quantity);
-                                })
-                                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return serviceUsedPartRepository.findByServiceTicketId(ticket.getId()).stream()
+                .map(
+                        part -> {
+                            BigDecimal unitCost = part.getBuyingPriceSnapshot();
+                            if (unitCost == null && part.getInventory() != null) {
+                                unitCost = part.getInventory().getBuyPrice();
+                            }
+                            BigDecimal quantity =
+                                    part.getQuantityUsed() != null
+                                            ? part.getQuantityUsed()
+                                            : BigDecimal.ZERO;
+                            return (unitCost != null ? unitCost : BigDecimal.ZERO)
+                                    .multiply(quantity);
+                        })
+                .reduce(
+                        ticket.getQuotePlan() == null
+                                ? BigDecimal.ZERO
+                                : ticket.getQuotePlan().cost(),
+                        BigDecimal::add);
         }
 
         private BigDecimal calculateCurrentAccountTransfer(ServiceTicket ticket) {
@@ -1009,7 +1130,8 @@ public class ReportService {
                 allMonths.addAll(currentAccountCollectionsByMonth.keySet());
                 allMonths.addAll(expensesByMonth.keySet());
 
-                DateTimeFormatter turkishFormat = DateTimeFormatter.ofPattern("MMMM yyyy", new Locale("tr", "TR"));
+        DateTimeFormatter turkishFormat =
+                DateTimeFormatter.ofPattern("MMMM yyyy", new Locale("tr", "TR"));
 
                 List<com.pusula.backend.dto.MonthlySummaryDTO> summaries = new ArrayList<>();
 
@@ -1164,7 +1286,8 @@ public class ReportService {
                 PdfWriter.getInstance(document, baos);
                 document.open();
 
-                DateTimeFormatter turkishFormat = DateTimeFormatter.ofPattern("MMMM yyyy", new Locale("tr", "TR"));
+        DateTimeFormatter turkishFormat =
+                DateTimeFormatter.ofPattern("MMMM yyyy", new Locale("tr", "TR"));
                 String displayPeriod = period.atDay(1).format(turkishFormat);
 
                 Paragraph title = new Paragraph("AYLIK FİNANSAL RAPOR", HEADER_FONT);
@@ -1250,12 +1373,17 @@ public class ReportService {
 
                                 boolean warranty = ticket.getPaymentMethod() == PaymentMethod.WARRANTY
                                                 && ticket.getBillingParty() == null;
-                                String saleLine = warranty
-                                                ? String.format("   Garanti Kapsamında: #%d - %s - %s → 0,00 ₺",
-                                                                ticket.getId(), customerName, serviceDesc)
-                                                : String.format("   Satış / Ciro: #%d - %s - %s → %s ₺",
-                                                                ticket.getId(), customerName, serviceDesc,
-                                                                currencyFormat.format(amount));
+                String saleLine =
+                        warranty
+                                ? String.format(
+                                        "   Garanti Kapsamında: #%d - %s - %s → 0,00 ₺",
+                                        ticket.getId(), customerName, serviceDesc)
+                                : String.format(
+                                        "   Satış / Ciro: #%d - %s - %s → %s ₺",
+                                        ticket.getId(),
+                                        customerName,
+                                        serviceDesc,
+                                        currencyFormat.format(amount));
                                 Paragraph saleParagraph = new Paragraph(saleLine,
                                                 new Font(interBaseFont, 10, Font.BOLD,
                                                                 warranty ? ACCENT_ORANGE : ACCENT_GREEN));
@@ -1263,10 +1391,15 @@ public class ReportService {
                                 document.add(saleParagraph);
 
                                 if (ticket.getEffectiveDiscountAmount().signum() > 0) {
-                                        Paragraph discountLine = new Paragraph("   Ara toplam: "
-                                                        + currencyFormat.format(ticket.getEffectiveSubtotal())
-                                                        + " ₺ | İskonto: -" + currencyFormat.format(ticket.getEffectiveDiscountAmount())
-                                                        + " ₺ (yukarıdaki net satıştan düşülmüştür)", SMALL_FONT);
+                    Paragraph discountLine =
+                            new Paragraph(
+                                    "   Ara toplam: "
+                                            + currencyFormat.format(ticket.getEffectiveSubtotal())
+                                            + " ₺ | İskonto: -"
+                                            + currencyFormat.format(
+                                                    ticket.getEffectiveDiscountAmount())
+                                            + " ₺ (yukarıdaki net satıştan düşülmüştür)",
+                                    SMALL_FONT);
                                         discountLine.setIndentationLeft(10);
                                         document.add(discountLine);
                                 }
@@ -1275,9 +1408,12 @@ public class ReportService {
                                 if (currentAccountTransfer.signum() > 0) {
                                         String payerName = ticket.getBillingParty() != null
                                                         ? ticket.getBillingParty().getDisplayName() : customerName;
-                                        String line = String.format("   Cariye Aktarıldı: %s - %s → %s ₺",
-                                                        payerName, serviceDesc,
-                                                        currencyFormat.format(currentAccountTransfer));
+                    String line =
+                            String.format(
+                                    "   Cariye Aktarıldı: %s - %s → %s ₺",
+                                    payerName,
+                                    serviceDesc,
+                                    currencyFormat.format(currentAccountTransfer));
                                         Paragraph accountLine = new Paragraph(line,
                                                         new Font(interBaseFont, 10, Font.BOLD, ACCENT_ORANGE));
                                         accountLine.setIndentationLeft(10);
@@ -1288,8 +1424,10 @@ public class ReportService {
                                         BigDecimal ticketPartsCost = calculateTicketPartsCost(ticket);
                                         if (ticketPartsCost.signum() > 0) {
                                                 dailyProfitExpense = dailyProfitExpense.add(ticketPartsCost);
-                                                String costLine = String.format("   Satılan parça maliyeti: #%d → %s ₺",
-                                                                ticket.getId(), currencyFormat.format(ticketPartsCost));
+                        String costLine =
+                                String.format(
+                                        "   Satılan parça maliyeti: #%d → %s ₺",
+                                        ticket.getId(), currencyFormat.format(ticketPartsCost));
                                                 Font costFont = new Font(interBaseFont, 10, Font.NORMAL,
                                                                 new Color(192, 0, 0));
                                                 Paragraph costParagraph = new Paragraph(costLine, costFont);
@@ -1305,8 +1443,10 @@ public class ReportService {
                                 if (ExpenseCategory.DEVICE_SALE.equals(expense.getCategory())) {
                                         BigDecimal saleAmount = expense.getAmount().negate();
                                         dailyIncome = dailyIncome.add(saleAmount);
-                                        String line = String.format("   Cihaz Satışı / Gelir: %s → %s ₺",
-                                                        expense.getDescription(), currencyFormat.format(saleAmount));
+                    String line =
+                            String.format(
+                                    "   Cihaz Satışı / Gelir: %s → %s ₺",
+                                    expense.getDescription(), currencyFormat.format(saleAmount));
                                         Paragraph deviceSaleLine = new Paragraph(line,
                                                         new Font(interBaseFont, 10, Font.BOLD, ACCENT_GREEN));
                                         deviceSaleLine.setIndentationLeft(10);
@@ -1317,14 +1457,19 @@ public class ReportService {
                                 ExpenseTreatment treatment = expenseTreatmentOf(expense);
                                 dailyProfitExpense = dailyProfitExpense.add(expense.getAmount());
 
-                                String treatmentLabel = switch (treatment) {
-                                        case SERVICE_DIRECT_EXPENSE -> "Servis Doğrudan Gideri";
-                                        case CASH_ONLY -> "Gider"; // Filtered out from profitability reports.
-                                        case OPERATING_EXPENSE -> "Faaliyet Gideri";
-                                };
-                                String line = String.format("   %s: %s - %s → %s ₺", treatmentLabel, categoryName,
-                                                expense.getDescription(),
-                                                currencyFormat.format(expense.getAmount()));
+                String treatmentLabel =
+                        switch (treatment) {
+                            case SERVICE_DIRECT_EXPENSE -> "Servis Doğrudan Gideri";
+                            case CASH_ONLY -> "Gider"; // Filtered out from profitability reports.
+                            case OPERATING_EXPENSE -> "Faaliyet Gideri";
+                        };
+                String line =
+                        String.format(
+                                "   %s: %s - %s → %s ₺",
+                                treatmentLabel,
+                                categoryName,
+                                expense.getDescription(),
+                                currencyFormat.format(expense.getAmount()));
                                 Font redFont = new Font(interBaseFont, 10, Font.NORMAL, new Color(192, 0, 0));
                                 Paragraph expenseLine = new Paragraph(line, redFont);
                                 expenseLine.setIndentationLeft(10);
@@ -1332,8 +1477,10 @@ public class ReportService {
                         }
 
                         BigDecimal dailyNet = dailyIncome.subtract(dailyProfitExpense);
-                        String netLabel = dailyNet.compareTo(BigDecimal.ZERO) >= 0 ? "Günlük Net Kâr"
-                                        : "Günlük Net Zarar";
+            String netLabel =
+                    dailyNet.compareTo(BigDecimal.ZERO) >= 0
+                            ? "Günlük Net Kâr"
+                            : "Günlük Net Zarar";
 
                         PdfPTable netTable = new PdfPTable(2);
                         netTable.setWidthPercentage(100);
@@ -1343,16 +1490,18 @@ public class ReportService {
 
                         Color dailyNetColor = dailyNet.signum() >= 0 ? ACCENT_GREEN : ACCENT_RED;
                         Font dailyNetFont = new Font(interBaseFont, 8, Font.BOLD, dailyNetColor);
-                        PdfPCell labelCell = new PdfPCell(new Paragraph(netLabel + ":", dailyNetFont));
+            PdfPCell labelCell = new PdfPCell(new Paragraph(netLabel + ":", dailyNetFont));
                         labelCell.setBorder(Rectangle.TOP);
                         labelCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
                         labelCell.setBackgroundColor(new Color(240, 248, 255));
                         labelCell.setPadding(5);
 
                         String netSign = dailyNet.compareTo(BigDecimal.ZERO) >= 0 ? "+" : "";
-                        PdfPCell amountCell = new PdfPCell(
-                                        new Paragraph(netSign + currencyFormat.format(dailyNet) + " ₺",
-                                                        dailyNetFont));
+            PdfPCell amountCell =
+                    new PdfPCell(
+                            new Paragraph(
+                                    netSign + currencyFormat.format(dailyNet) + " ₺",
+                                    dailyNetFont));
                         amountCell.setBorder(Rectangle.TOP);
                         amountCell.setBackgroundColor(new Color(240, 248, 255));
                         amountCell.setPadding(5);
@@ -1397,10 +1546,13 @@ public class ReportService {
                 totalPara.setSpacingAfter(20);
                 document.add(totalPara);
 
-                // Footer
-                Paragraph footer = new Paragraph("Rapor Oluşturma Tarihi: "
-                                + java.time.LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy")),
-                                SMALL_FONT);
+        // Footer
+        Paragraph footer =
+                new Paragraph(
+                        "Rapor Oluşturma Tarihi: "
+                                + java.time.LocalDate.now()
+                                        .format(DateTimeFormatter.ofPattern("dd.MM.yyyy")),
+                        SMALL_FONT);
                 footer.setAlignment(Element.ALIGN_RIGHT);
                 footer.setSpacingBefore(30);
                 document.add(footer);
@@ -1444,16 +1596,39 @@ public class ReportService {
                 table.setSpacingAfter(20);
 
                 addFinancialSection(table, "ÖZET");
-                addFinancialRow(table, "Geçmiş Dönem Birikimli Kâr / Zarar:", money(summary.getCarryOver()),
-                                financialResultColor(summary.getCarryOver()));
-                addFinancialRow(table, "Satış / Ciro:", money(summary.getTotalIncome()), ACCENT_GREEN);
+        addFinancialRow(
+                table,
+                "Geçmiş Dönem Birikimli Kâr / Zarar:",
+                money(summary.getCarryOver()),
+                financialResultColor(summary.getCarryOver()));
+        addFinancialRow(table, "Satış / Ciro:", money(summary.getTotalIncome()), ACCENT_GREEN);
                 if (summary.getTotalDiscounts() != null && summary.getTotalDiscounts().signum() > 0) {
-                        addFinancialRow(table, "İskonto (cirodan düşülmüş):", money(summary.getTotalDiscounts()), ACCENT_ORANGE);
+            addFinancialRow(
+                    table,
+                    "İskonto (cirodan düşülmüş):",
+                    money(summary.getTotalDiscounts()),
+                    ACCENT_ORANGE);
                 }
-                addFinancialRow(table, "Cariye Aktarılan:", money(summary.getCurrentAccountTransferred()), ACCENT_ORANGE);
-                addFinancialRow(table, "Servis Doğrudan Maliyeti:", money(summary.getServiceDirectCost()), ACCENT_RED);
-                addFinancialRow(table, "Diğer Faaliyet Giderleri:", money(summary.getOtherOperatingExpenses()), ACCENT_RED);
-                addFinancialRow(table, "Toplam Kârlılık Gideri:", money(summary.getTotalProfitExpenses()), ACCENT_RED);
+        addFinancialRow(
+                table,
+                "Cariye Aktarılan:",
+                money(summary.getCurrentAccountTransferred()),
+                ACCENT_ORANGE);
+        addFinancialRow(
+                table,
+                "Servis Doğrudan Maliyeti:",
+                money(summary.getServiceDirectCost()),
+                ACCENT_RED);
+        addFinancialRow(
+                table,
+                "Diğer Faaliyet Giderleri:",
+                money(summary.getOtherOperatingExpenses()),
+                ACCENT_RED);
+        addFinancialRow(
+                table,
+                "Toplam Kârlılık Gideri:",
+                money(summary.getTotalProfitExpenses()),
+                ACCENT_RED);
                 addFinancialRow(table, "Aylık Faaliyet Kâr / Zarar:", money(summary.getNetProfit()),
                                 financialResultColor(summary.getNetProfit()));
                 addFinancialRow(table, "Dönem Sonu Birikimli Kâr / Zarar:",

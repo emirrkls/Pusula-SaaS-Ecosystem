@@ -91,6 +91,7 @@ public class ServiceTicketService {
     private final CustomerRepository customerRepository;
     private final UserRepository userRepository;
     private final InventoryRepository inventoryRepository;
+    @org.springframework.beans.factory.annotation.Autowired private QuoteStockService quoteStock;
     private final ServiceUsedPartRepository serviceUsedPartRepository;
     private final AuditLogService auditLogService;
     private final CurrentAccountRepository currentAccountRepository;
@@ -213,7 +214,8 @@ public class ServiceTicketService {
 
         if ("TECHNICIAN".equals(user.getRole())) {
             if (ticket.getAssignedTechnicianId() == null || !ticket.getAssignedTechnicianId().equals(user.getId())) {
-                throw new RuntimeException("Access Denied: You can only view tickets assigned to you.");
+                throw new RuntimeException(
+                        "Access Denied: You can only view tickets assigned to you.");
             }
         }
         return mapToDTO(ticket);
@@ -227,8 +229,12 @@ public class ServiceTicketService {
         if (dto.getCustomerId() == null) {
             throw new IllegalArgumentException("Müşteri seçimi zorunludur.");
         }
-        customerRepository.findByIdAndCompanyId(dto.getCustomerId(), user.getCompanyId())
-                .orElseThrow(() -> new IllegalArgumentException("Müşteri bulunamadı veya erişim reddedildi."));
+        customerRepository
+                .findByIdAndCompanyId(dto.getCustomerId(), user.getCompanyId())
+                .orElseThrow(
+                        () ->
+                                new IllegalArgumentException(
+                                        "Müşteri bulunamadı veya erişim reddedildi."));
         if (dto.getStatus() == ServiceTicket.TicketStatus.COMPLETED
                 || dto.getStatus() == ServiceTicket.TicketStatus.CANCELLED) {
             throw new IllegalArgumentException("Yeni servis kaydı kapalı durumla oluşturulamaz.");
@@ -294,13 +300,15 @@ public class ServiceTicketService {
         if (ticket.getStatus() == ServiceTicket.TicketStatus.COMPLETED
                 || ticket.getStatus() == ServiceTicket.TicketStatus.CANCELLED) {
             throw new IllegalStateException(
-                    "Kapanmış servis genel güncelleme ile değiştirilemez. Önce güvenli yeniden açma işlemini kullanın.");
+                    "Kapanmış servis genel güncelleme ile değiştirilemez. Önce güvenli yeniden açma"
+                        + " işlemini kullanın.");
         }
 
         // RBAC: If user is TECHNICIAN, they can only update if assigned to them
         if ("TECHNICIAN".equals(user.getRole())) {
             if (ticket.getAssignedTechnicianId() == null || !ticket.getAssignedTechnicianId().equals(user.getId())) {
-                throw new RuntimeException("Access Denied: You can only update tickets assigned to you.");
+                throw new RuntimeException(
+                        "Access Denied: You can only update tickets assigned to you.");
             }
             // Prevent Technician from re-assigning the ticket
             if (dto.getAssignedTechnicianId() != null
@@ -310,12 +318,14 @@ public class ServiceTicketService {
             if (dto.getScheduledDate() != null
                     && (!Objects.equals(dto.getScheduledDate(), ticket.getScheduledDate())
                         || !Objects.equals(dto.getScheduledEndDate(), ticket.getScheduledEndDate()))) {
-                throw new AccessDeniedException("Randevu değişikliği için gerekçeli yeniden planlama işlemini kullanın.");
+                throw new AccessDeniedException(
+                        "Randevu değişikliği için gerekçeli yeniden planlama işlemini kullanın.");
             }
             if (dto.getStatus() != null && dto.getStatus() != ticket.getStatus()
                     && !(ticket.getStatus() == ServiceTicket.TicketStatus.ASSIGNED
                         && dto.getStatus() == ServiceTicket.TicketStatus.IN_PROGRESS)) {
-                throw new AccessDeniedException("Teknisyen yalnızca atanmış işi İşlemde durumuna alabilir.");
+                throw new AccessDeniedException(
+                        "Teknisyen yalnızca atanmış işi İşlemde durumuna alabilir.");
             }
         }
 
@@ -328,10 +338,12 @@ public class ServiceTicketService {
         // Apply updates
         if (dto.getStatus() != null && !dto.getStatus().equals(ticket.getStatus())) {
             if (dto.getStatus() == ServiceTicket.TicketStatus.COMPLETED) {
-                throw new IllegalArgumentException("Servis kapatma işlemi tahsilat bilgileriyle yapılmalıdır.");
+                throw new IllegalArgumentException(
+                        "Servis kapatma işlemi tahsilat bilgileriyle yapılmalıdır.");
             }
             if (dto.getStatus() == ServiceTicket.TicketStatus.CANCELLED) {
-                throw new IllegalArgumentException("Servis iptali parça iade akışıyla yapılmalıdır.");
+                throw new IllegalArgumentException(
+                        "Servis iptali parça iade akışıyla yapılmalıdır.");
             }
             String newStatus = getStatusInTurkish(dto.getStatus());
             auditLogService.log(
@@ -367,7 +379,8 @@ public class ServiceTicketService {
         if (dto.getTechnicianPrivateNote() != null) {
             String requestedPrivateNote = normalizePrivateNote(dto.getTechnicianPrivateNote());
             if (!isAdmin(user) && !Objects.equals(requestedPrivateNote, ticket.getTechnicianPrivateNote())) {
-                throw new AccessDeniedException("Teknisyene özel notu yalnızca işletme yöneticisi değiştirebilir.");
+                throw new AccessDeniedException(
+                        "Teknisyene özel notu yalnızca işletme yöneticisi değiştirebilir.");
             }
             if (isAdmin(user)) {
                 ticket.setTechnicianPrivateNote(requestedPrivateNote);
@@ -434,7 +447,10 @@ public class ServiceTicketService {
                 "CREATE",
                 "TICKET",
                 saved.getId(),
-                "Web formundan servis talebi: " + dto.getCustomerName() + " - " + dto.getDeviceType());
+                "Web formundan servis talebi: "
+                        + dto.getCustomerName()
+                        + " - "
+                        + dto.getDeviceType());
 
         notifyAdmins(saved, "Yeni web servis talebi", ticketSummary(saved),
                 Notification.NotificationType.INFO, Notification.NotificationCategory.NEW_SERVICE, null);
@@ -529,8 +545,13 @@ public class ServiceTicketService {
     @Transactional
     public ServiceTicketDTO rescheduleTicket(Long ticketId, ServiceTicketRescheduleRequest request) {
         User user = getCurrentUser();
-        ServiceTicket ticket = repository.findByIdAndCompanyIdForUpdate(ticketId, user.getCompanyId())
-                .orElseThrow(() -> new IllegalArgumentException("Servis fişi bulunamadı veya erişim reddedildi."));
+        ServiceTicket ticket =
+                repository
+                        .findByIdAndCompanyIdForUpdate(ticketId, user.getCompanyId())
+                        .orElseThrow(
+                                () ->
+                                        new IllegalArgumentException(
+                                                "Servis fişi bulunamadı veya erişim reddedildi."));
         requireOpenAssignedTicketAccess(ticket, user);
         if (request == null || request.getScheduledDate() == null) {
             throw new IllegalArgumentException("Yeni randevu tarihi ve saati zorunludur.");
@@ -544,10 +565,12 @@ public class ServiceTicketService {
         }
         String note = request.getNote() == null ? "" : request.getNote().trim();
         if (note.length() < 5) {
-            throw new IllegalArgumentException("Yeniden planlama açıklaması en az 5 karakter olmalıdır.");
+            throw new IllegalArgumentException(
+                    "Yeniden planlama açıklaması en az 5 karakter olmalıdır.");
         }
         if (note.length() > 1000) {
-            throw new IllegalArgumentException("Yeniden planlama açıklaması 1000 karakterden uzun olamaz.");
+            throw new IllegalArgumentException(
+                    "Yeniden planlama açıklaması 1000 karakterden uzun olamaz.");
         }
         if (Objects.equals(ticket.getScheduledDate(), request.getScheduledDate())
                 && Objects.equals(ticket.getScheduledEndDate(), request.getScheduledEndDate())) {
@@ -583,15 +606,31 @@ public class ServiceTicketService {
 
         String oldValue = formatSchedule(oldStart, oldEnd);
         String newValue = formatSchedule(saved.getScheduledDate(), saved.getScheduledEndDate());
-        auditLogService.log("RESCHEDULE", "TICKET", saved.getId(),
-                "İş yeniden planlandı · " + getProgressReasonInTurkish(request.getReason()) + " · " + note,
-                oldValue, newValue);
+        auditLogService.log(
+                "RESCHEDULE",
+                "TICKET",
+                saved.getId(),
+                "İş yeniden planlandı · "
+                        + getProgressReasonInTurkish(request.getReason())
+                        + " · "
+                        + note,
+                oldValue,
+                newValue);
         publishAssignment(saved, saved.getAssignedTechnicianId());
         if ("TECHNICIAN".equals(user.getRole())) {
-            notifyAdmins(saved, "İş yeniden planlandı",
-                    "#" + saved.getId() + " · " + displayName(user) + " · "
-                            + getProgressReasonInTurkish(request.getReason()) + " · " + formatSchedule(saved.getScheduledDate(), saved.getScheduledEndDate()),
-                    Notification.NotificationType.WARNING, Notification.NotificationCategory.SERVICE_RESCHEDULED,
+            notifyAdmins(
+                    saved,
+                    "İş yeniden planlandı",
+                    "#"
+                            + saved.getId()
+                            + " · "
+                            + displayName(user)
+                            + " · "
+                            + getProgressReasonInTurkish(request.getReason())
+                            + " · "
+                            + formatSchedule(saved.getScheduledDate(), saved.getScheduledEndDate()),
+                    Notification.NotificationType.WARNING,
+                    Notification.NotificationCategory.SERVICE_RESCHEDULED,
                     user.getId());
         }
         return mapToDTO(saved);
@@ -600,18 +639,25 @@ public class ServiceTicketService {
     @Transactional
     public ServiceTicketDTO resumeTicket(Long ticketId) {
         User user = getCurrentUser();
-        ServiceTicket ticket = repository.findByIdAndCompanyIdForUpdate(ticketId, user.getCompanyId())
-                .orElseThrow(() -> new IllegalArgumentException("Servis fişi bulunamadı veya erişim reddedildi."));
+        ServiceTicket ticket =
+                repository
+                        .findByIdAndCompanyIdForUpdate(ticketId, user.getCompanyId())
+                        .orElseThrow(
+                                () ->
+                                        new IllegalArgumentException(
+                                                "Servis fişi bulunamadı veya erişim reddedildi."));
         requireOpenAssignedTicketAccess(ticket, user);
         if (ticket.getWorkProgressReason() == null) {
-            throw new IllegalStateException("Bu iş için aktif bir bekleme/yeniden planlama kaydı bulunmuyor.");
+            throw new IllegalStateException(
+                    "Bu iş için aktif bir bekleme/yeniden planlama kaydı bulunmuyor.");
         }
         String previousReason = getProgressReasonInTurkish(ticket.getWorkProgressReason());
         ticket.setStatus(ServiceTicket.TicketStatus.IN_PROGRESS);
         ticket.setWorkProgressReason(null);
         ticket.setWorkProgressNote(null);
         ServiceTicket saved = saveNetworkAware(ticket);
-        auditLogService.log("RESUME", "TICKET", saved.getId(), "İşe devam edildi", previousReason, "İşlemde");
+        auditLogService.log(
+                "RESUME", "TICKET", saved.getId(), "İşe devam edildi", previousReason, "İşlemde");
         return mapToDTO(saved);
     }
 
@@ -621,18 +667,90 @@ public class ServiceTicketService {
             throw new IllegalStateException("Kapanmış servis yeniden planlanamaz.");
         }
         if (ticket.getAssignedTechnicianId() == null) {
-            throw new IllegalStateException("Yeniden planlama için servise teknisyen atanmış olmalıdır.");
+            throw new IllegalStateException(
+                    "Yeniden planlama için servise teknisyen atanmış olmalıdır.");
         }
         if (!isAdmin(user) && !("TECHNICIAN".equals(user.getRole())
                 && Objects.equals(ticket.getAssignedTechnicianId(), user.getId()))) {
-            throw new AccessDeniedException("Yalnızca atanmış teknisyen veya işletme yöneticisi yeniden planlayabilir.");
+            throw new AccessDeniedException(
+                    "Yalnızca atanmış teknisyen veya işletme yöneticisi yeniden planlayabilir.");
         }
+    }
+
+    @Transactional
+    public ServiceTicketDTO confirmLine(
+            Long id, long key, int used, String serials, boolean covered) {
+        User user = getCurrentUser();
+        var t =
+                repository
+                        .findByIdAndCompanyIdForUpdate(id, user.getCompanyId())
+                        .orElseThrow(() -> new IllegalArgumentException("Fiş bulunamadı."));
+        if (!isAdmin(user)
+                && !("TECHNICIAN".equals(user.getRole())
+                        && Objects.equals(t.getAssignedTechnicianId(), user.getId())))
+            throw new AccessDeniedException("Fişe erişim yok.");
+        if (t.getStatus() == ServiceTicket.TicketStatus.CANCELLED
+                || t.getStatus() == ServiceTicket.TicketStatus.COMPLETED
+                || t.getQuotePlan() == null)
+            throw new IllegalStateException("Kalem değiştirilemez.");
+        t.setQuotePlan(t.getQuotePlan().confirm(key, used, serials, covered));
+        return mapToDTO(repository.save(t));
+    }
+
+    @Transactional
+    public ServiceTicketDTO recordWarranty(
+            Long id,
+            java.util.UUID key,
+            String kind,
+            String description,
+            String serial,
+            String provider,
+            int months) {
+        var user = getCurrentUser();
+        if (!isAdmin(user)) throw new AccessDeniedException("Yönetici yetkisi gerekli.");
+        var ticket =
+                repository
+                        .findByIdAndCompanyIdForUpdate(id, user.getCompanyId())
+                        .orElseThrow(() -> new IllegalArgumentException("Fiş bulunamadı."));
+        if (ticket.getStatus() != ServiceTicket.TicketStatus.COMPLETED
+                || ticket.getEffectiveCompletedAt() == null)
+            throw new IllegalStateException("Teslimi doğrulanmış, tamamlanmış fiş seçin.");
+        var p = ticket.getQuotePlan();
+        if (p != null
+                && serial != null
+                && !serial.isBlank()
+                && p.lines().stream()
+                        .anyMatch(
+                                l ->
+                                        l.serials() != null
+                                                && java.util.Arrays.stream(l.serials().split(", "))
+                                                        .anyMatch(
+                                                                s ->
+                                                                        s.equalsIgnoreCase(
+                                                                                serial.strip()))))
+            throw new IllegalArgumentException("Seri numarası zaten teklif kaleminde kayıtlı.");
+        var reg =
+                ticket.getWarrantyRegister() == null
+                        ? new com.pusula.backend.entity.WarrantyRegister(List.of())
+                        : ticket.getWarrantyRegister();
+        ticket.setWarrantyRegister(
+                reg.record(
+                        key,
+                        kind,
+                        description,
+                        serial,
+                        provider,
+                        months,
+                        ticket.getEffectiveCompletedAt().toLocalDate()));
+        return mapToDTO(repository.save(ticket));
     }
 
     private String formatSchedule(LocalDateTime start, LocalDateTime end) {
         if (start == null) return "Planlanmamış";
         var formatter = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
-        return end == null ? start.format(formatter) : start.format(formatter) + " - " + end.format(formatter);
+        return end == null
+                ? start.format(formatter)
+                : start.format(formatter) + " - " + end.format(formatter);
     }
 
     @Transactional
@@ -642,10 +760,16 @@ public class ServiceTicketService {
             throw new AccessDeniedException("Servisi yalnızca şirket yöneticisi yeniden açabilir.");
         }
 
-        ServiceTicket ticket = repository.findByIdAndCompanyIdForUpdate(ticketId, currentUser.getCompanyId())
-                .orElseThrow(() -> new RuntimeException("Servis fişi bulunamadı veya erişim reddedildi."));
+        ServiceTicket ticket =
+                repository
+                        .findByIdAndCompanyIdForUpdate(ticketId, currentUser.getCompanyId())
+                        .orElseThrow(
+                                () ->
+                                        new RuntimeException(
+                                                "Servis fişi bulunamadı veya erişim reddedildi."));
         if (ticket.getStatus() != ServiceTicket.TicketStatus.COMPLETED || ticket.isCurrentAccountPayment()) {
-            throw new IllegalStateException("Yalnızca tamamlanmış normal servis fişleri yeniden açılabilir.");
+            throw new IllegalStateException(
+                    "Yalnızca tamamlanmış normal servis fişleri yeniden açılabilir.");
         }
 
         Map<Long, BigDecimal> accountDebts = new HashMap<>();
@@ -676,15 +800,23 @@ public class ServiceTicketService {
         for (Map.Entry<Long, BigDecimal> entry : accountDebts.entrySet()) {
             BigDecimal amountToReverse = entry.getValue().max(BigDecimal.ZERO);
             if (amountToReverse.signum() == 0) continue;
-            CurrentAccount account = preloadedAccounts.containsKey(entry.getKey())
-                    ? preloadedAccounts.get(entry.getKey())
-                    : currentAccountRepository.findByIdAndCompanyIdForUpdate(entry.getKey(), ticket.getCompanyId())
-                            .orElseThrow(() -> new IllegalStateException(
-                                    "Fişin oluşturduğu cari borç kartı bulunamadığı için güvenli biçimde yeniden açılamıyor."));
+            CurrentAccount account =
+                    preloadedAccounts.containsKey(entry.getKey())
+                            ? preloadedAccounts.get(entry.getKey())
+                            : currentAccountRepository
+                                    .findByIdAndCompanyIdForUpdate(
+                                            entry.getKey(), ticket.getCompanyId())
+                                    .orElseThrow(
+                                            () ->
+                                                    new IllegalStateException(
+                                                            "Fişin oluşturduğu cari borç kartı"
+                                                                + " bulunamadığı için güvenli"
+                                                                + " biçimde yeniden açılamıyor."));
             BigDecimal balance = valueOrZero(account.getBalance());
             if (balance.compareTo(amountToReverse) < 0) {
                 throw new IllegalStateException(
-                        "Bu fişin cari borcuna ödeme yapılmış. Cari bakiye düzeltilmeden fiş yeniden açılamaz.");
+                        "Bu fişin cari borcuna ödeme yapılmış. Cari bakiye düzeltilmeden fiş"
+                            + " yeniden açılamaz.");
             }
             account.setBalance(balance.subtract(amountToReverse));
             currentAccountRepository.save(account);
@@ -736,7 +868,8 @@ public class ServiceTicketService {
             if (ticket.getAssignedTechnicianId() != null
                     || ticket.getStatus() != ServiceTicket.TicketStatus.PENDING) {
                 throw new IllegalStateException(
-                        "Yalnızca atama bekleyen açık servis fişleri toplu atanabilir: " + ticket.getId());
+                        "Yalnızca atama bekleyen açık servis fişleri toplu atanabilir: "
+                                + ticket.getId());
             }
         }
 
@@ -753,9 +886,13 @@ public class ServiceTicketService {
     }
 
     private User requireTechnician(Long technicianId, Long companyId) {
-        return userRepository.findByIdAndCompanyId(technicianId, companyId)
+        return userRepository
+                .findByIdAndCompanyId(technicianId, companyId)
                 .filter(user -> "TECHNICIAN".equals(user.getRole()))
-                .orElseThrow(() -> new IllegalArgumentException("Technician not found, wrong tenant, or invalid role"));
+                .orElseThrow(
+                        () ->
+                                new IllegalArgumentException(
+                                        "Technician not found, wrong tenant, or invalid role"));
     }
 
     private void publishAssignment(ServiceTicket ticket, Long technicianId) {
@@ -764,10 +901,12 @@ public class ServiceTicketService {
 
     private void validateScheduleWindow(LocalDateTime scheduledDate, LocalDateTime scheduledEndDate) {
         if (scheduledEndDate != null && scheduledDate == null) {
-            throw new IllegalArgumentException("Bitiş saati için planlanan başlangıç zamanı seçilmelidir.");
+            throw new IllegalArgumentException(
+                    "Bitiş saati için planlanan başlangıç zamanı seçilmelidir.");
         }
         if (scheduledEndDate != null && !scheduledEndDate.isAfter(scheduledDate)) {
-            throw new IllegalArgumentException("Planlanan bitiş saati başlangıç saatinden sonra olmalıdır.");
+            throw new IllegalArgumentException(
+                    "Planlanan bitiş saati başlangıç saatinden sonra olmalıdır.");
         }
     }
 
@@ -790,7 +929,8 @@ public class ServiceTicketService {
             if (existing.isPresent()) {
                 com.pusula.backend.entity.ServiceUsedPart part = existing.get();
                 if (!ticketId.equals(part.getServiceTicket().getId())) {
-                    throw new IllegalArgumentException("İstek kimliği başka bir servis fişinde kullanılmış.");
+                    throw new IllegalArgumentException(
+                            "İstek kimliği başka bir servis fişinde kullanılmış.");
                 }
                 return mapUsedPart(part, ticketId);
             }
@@ -888,11 +1028,13 @@ public class ServiceTicketService {
 
     private BigDecimal normalizeSellingPrice(BigDecimal value) {
         if (value == null || value.signum() < 0) {
-            throw new IllegalArgumentException("Parça satış fiyatı sıfır veya daha büyük olmalıdır.");
+            throw new IllegalArgumentException(
+                    "Parça satış fiyatı sıfır veya daha büyük olmalıdır.");
         }
         BigDecimal normalized = value.setScale(2, RoundingMode.HALF_UP);
         if (normalized.compareTo(new BigDecimal("9999999999.99")) > 0) {
-            throw new IllegalArgumentException("Parça satış fiyatı izin verilen üst sınırı aşıyor.");
+            throw new IllegalArgumentException(
+                    "Parça satış fiyatı izin verilen üst sınırı aşıyor.");
         }
         return normalized;
     }
@@ -911,9 +1053,14 @@ public class ServiceTicketService {
     @Transactional
     public ServiceUsedPartDTO updateUsedPart(Long ticketId, Long partId, ServiceUsedPartDTO dto) {
         User currentUser = getCurrentUser();
-        ServiceTicket ticket = repository.findById(ticketId)
-                .filter(t -> t.getCompanyId().equals(currentUser.getCompanyId()))
-                .orElseThrow(() -> new RuntimeException("Servis fişi bulunamadı veya erişim reddedildi."));
+        ServiceTicket ticket =
+                repository
+                        .findById(ticketId)
+                        .filter(t -> t.getCompanyId().equals(currentUser.getCompanyId()))
+                        .orElseThrow(
+                                () ->
+                                        new RuntimeException(
+                                                "Servis fişi bulunamadı veya erişim reddedildi."));
         validatePartMutationAccess(ticket, currentUser);
         if (dto.getQuantityUsed() == null || dto.getQuantityUsed().signum() <= 0) {
             throw new IllegalArgumentException("Parça adedi sıfırdan büyük olmalıdır.");
@@ -941,9 +1088,19 @@ public class ServiceTicketService {
         part.setSellingPriceSnapshot(requestedSellingPrice);
         com.pusula.backend.entity.ServiceUsedPart saved = serviceUsedPartRepository.save(part);
 
-        auditLogService.log("UPDATE", "TICKET", ticketId,
-                "Parça adedi güncellendi: " + partDisplayName(saved) + " x" + oldQuantity + " → x"
-                        + saved.getQuantityUsed() + ", birim satış fiyatı " + oldSellingPrice + " → "
+        auditLogService.log(
+                "UPDATE",
+                "TICKET",
+                ticketId,
+                "Parça adedi güncellendi: "
+                        + partDisplayName(saved)
+                        + " x"
+                        + oldQuantity
+                        + " → x"
+                        + saved.getQuantityUsed()
+                        + ", birim satış fiyatı "
+                        + oldSellingPrice
+                        + " → "
                         + requestedSellingPrice);
         if (delta.signum() > 0 && stockAdjustment != null) {
             notifyCriticalStockCrossing(stockAdjustment.inventory(), stockAdjustment.previousQuantity(),
@@ -955,9 +1112,14 @@ public class ServiceTicketService {
     @Transactional
     public void deleteUsedPart(Long ticketId, Long partId) {
         User currentUser = getCurrentUser();
-        ServiceTicket ticket = repository.findById(ticketId)
-                .filter(t -> t.getCompanyId().equals(currentUser.getCompanyId()))
-                .orElseThrow(() -> new RuntimeException("Servis fişi bulunamadı veya erişim reddedildi."));
+        ServiceTicket ticket =
+                repository
+                        .findById(ticketId)
+                        .filter(t -> t.getCompanyId().equals(currentUser.getCompanyId()))
+                        .orElseThrow(
+                                () ->
+                                        new RuntimeException(
+                                                "Servis fişi bulunamadı veya erişim reddedildi."));
         validatePartMutationAccess(ticket, currentUser);
 
         com.pusula.backend.entity.ServiceUsedPart part = serviceUsedPartRepository
@@ -976,11 +1138,13 @@ public class ServiceTicketService {
         if (!isAdmin(currentUser)
                 && (ticket.getAssignedTechnicianId() == null
                         || !ticket.getAssignedTechnicianId().equals(currentUser.getId()))) {
-            throw new AccessDeniedException("Yalnızca size atanmış servisin parçalarını değiştirebilirsiniz.");
+            throw new AccessDeniedException(
+                    "Yalnızca size atanmış servisin parçalarını değiştirebilirsiniz.");
         }
         if (ticket.getStatus() == ServiceTicket.TicketStatus.COMPLETED
                 || ticket.getStatus() == ServiceTicket.TicketStatus.CANCELLED) {
-            throw new IllegalStateException("Kapanmış veya iptal edilmiş servisin parçaları değiştirilemez.");
+            throw new IllegalStateException(
+                    "Kapanmış veya iptal edilmiş servisin parçaları değiştirilemez.");
         }
     }
 
@@ -991,21 +1155,31 @@ public class ServiceTicketService {
         Inventory linkedInventory = part.getInventory();
         Inventory inventory;
         if (linkedInventory != null && companyId.equals(linkedInventory.getCompanyId())) {
-            inventory = inventoryRepository
-                    .findByIdAndCompanyIdForUpdate(linkedInventory.getId(), companyId)
-                    .orElseThrow(() -> new IllegalStateException("Parçanın envanter kaydı bulunamadı."));
+            inventory =
+                    inventoryRepository
+                            .findByIdAndCompanyIdForUpdate(linkedInventory.getId(), companyId)
+                            .orElseThrow(
+                                    () ->
+                                            new IllegalStateException(
+                                                    "Parçanın envanter kaydı bulunamadı."));
         } else {
             Long historicalInventoryId = part.getInventoryId();
             if (historicalInventoryId == null) {
                 throw new IllegalStateException("Parçanın bağlı olduğu envanter kaydı bulunamadı.");
             }
-            inventory = inventoryRepository
-                    .findIncludingDeletedByIdAndCompanyIdForUpdate(historicalInventoryId, companyId)
-                    .orElseThrow(() -> new IllegalStateException("Parçanın envanter kaydı bulunamadı."));
+            inventory =
+                    inventoryRepository
+                            .findIncludingDeletedByIdAndCompanyIdForUpdate(
+                                    historicalInventoryId, companyId)
+                            .orElseThrow(
+                                    () ->
+                                            new IllegalStateException(
+                                                    "Parçanın envanter kaydı bulunamadı."));
         }
 
         if (delta.signum() > 0 && inventory.isDeleted()) {
-            throw new IllegalStateException("Silinmiş bir envanter kaleminden yeni parça kullanılamaz.");
+            throw new IllegalStateException(
+                    "Silinmiş bir envanter kaleminden yeni parça kullanılamaz.");
         }
         Inventory stockOrigin = inventory;
         boolean mergedIntoReplacement = false;
@@ -1038,10 +1212,14 @@ public class ServiceTicketService {
 
         VehicleStock vehicleStock = null;
         if (part.getSourceVehicleId() != null) {
-            vehicleStock = vehicleStockRepository
-                    .findForUpdate(
-                            part.getSourceVehicleId(), stockOrigin.getId(), companyId)
-                    .orElseThrow(() -> new IllegalStateException("Aracın parça stok kaydı bulunamadı."));
+            vehicleStock =
+                    vehicleStockRepository
+                            .findForUpdate(
+                                    part.getSourceVehicleId(), stockOrigin.getId(), companyId)
+                            .orElseThrow(
+                                    () ->
+                                            new IllegalStateException(
+                                                    "Aracın parça stok kaydı bulunamadı."));
             BigDecimal currentVehicleStock = vehicleStock.getQuantity() != null ? vehicleStock.getQuantity() : BigDecimal.ZERO;
             if (delta.signum() > 0 && currentVehicleStock.compareTo(delta) < 0) {
                 throw new IllegalStateException("Araçta yeterli parça stoğu yok.");
@@ -1104,7 +1282,8 @@ public class ServiceTicketService {
         if ("TECHNICIAN".equals(currentUser.getRole())
                 && (ticket.getAssignedTechnicianId() == null
                         || !ticket.getAssignedTechnicianId().equals(currentUser.getId()))) {
-            throw new RuntimeException("Access Denied: You can only view parts for tickets assigned to you.");
+            throw new RuntimeException(
+                    "Access Denied: You can only view parts for tickets assigned to you.");
         }
 
         return serviceUsedPartRepository.findByServiceTicketId(ticketId).stream()
@@ -1135,8 +1314,12 @@ public class ServiceTicketService {
 
     public List<ServiceTicketDTO> getCustomerTickets(Long customerId) {
         User user = getCurrentUser();
-        customerRepository.findByIdAndCompanyId(customerId, user.getCompanyId())
-                .orElseThrow(() -> new IllegalArgumentException("Müşteri bulunamadı veya erişim reddedildi."));
+        customerRepository
+                .findByIdAndCompanyId(customerId, user.getCompanyId())
+                .orElseThrow(
+                        () ->
+                                new IllegalArgumentException(
+                                        "Müşteri bulunamadı veya erişim reddedildi."));
         return repository.findByCompanyIdAndCustomerIdOrderByScheduledDateDescCreatedAtDesc(
                         user.getCompanyId(), customerId).stream()
                 .map(this::mapToDTO)
@@ -1212,9 +1395,28 @@ public class ServiceTicketService {
                 })
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        var plan = ticket.getQuotePlan();
+        if (plan != null) {
+            plan.requireConfirmed();
+            partsTotal = partsTotal.add(plan.total(false));
+            if (expectedPartsTotal == null || laborFee == null)
+                throw new IllegalArgumentException(
+                        "Kalemli fişler için güncel tahsilat ekranını kullanın.");
+            if ((paymentMethod != PaymentMethod.WARRANTY || billingPartyId != null)
+                    && laborFee.compareTo(plan.total(true)) < 0)
+                throw new IllegalArgumentException("İşçilik teklif kalemlerinin altında olamaz.");
+            if (paymentMethod != PaymentMethod.WARRANTY
+                    && plan.effectiveDiscount().signum() > 0
+                    && (!"AMOUNT".equals(discountType)
+                            || discountValue == null
+                            || discountValue.compareTo(plan.effectiveDiscount()) < 0))
+                throw new IllegalArgumentException("Teklif iskontosu korunmalıdır.");
+        }
         PaymentMethod effectivePaymentMethod = paymentMethod != null ? paymentMethod : PaymentMethod.CASH;
         if (expectedPartsTotal != null && ServicePricing.money(expectedPartsTotal).compareTo(ServicePricing.money(partsTotal)) != 0) {
-            throw new IllegalArgumentException("Parça toplamı değişmiş. Tahsilat ekranını yeniden açıp güncel tutarı kontrol edin.");
+            throw new IllegalArgumentException(
+                    "Parça toplamı değişmiş. Tahsilat ekranını yeniden açıp güncel tutarı kontrol"
+                        + " edin.");
         }
         BigDecimal effectiveLaborFee;
         BigDecimal invoiceTotal;
@@ -1226,17 +1428,21 @@ public class ServiceTicketService {
                 : accountPartyService.getEntity(ticket.getCompanyId(), billingPartyId);
         if (billingParty != null && (!billingParty.isActive()
                 || billingParty.getPartyType() != AccountParty.PartyType.ORGANIZATION)) {
-            throw new IllegalArgumentException("Ödemeyi üstlenen cari kart aktif bir kurum/firma olmalıdır.");
+            throw new IllegalArgumentException(
+                    "Ödemeyi üstlenen cari kart aktif bir kurum/firma olmalıdır.");
         }
         boolean institutionalWarranty = warrantyCompletion && billingParty != null;
         boolean structuredPricingRequest = laborFee != null || warrantyCompletion;
         if (!structuredPricingRequest && (discountType != null || discountValue != null)) {
-            throw new IllegalArgumentException("İskonto için işçilik/servis bedelini ayrıca belirtin.");
+            throw new IllegalArgumentException(
+                    "İskonto için işçilik/servis bedelini ayrıca belirtin.");
         }
         ServicePricing.Totals pricing = ServicePricing.calculate(partsTotal,
                 laborFee == null ? BigDecimal.ZERO : laborFee, discountType, discountValue);
         if (warrantyCompletion && pricing.discountAmount().signum() != 0) {
-            throw new IllegalArgumentException("Garanti kapanışında iskonto uygulanamaz; ücretsiz işlem için normal kapanışı kullanın.");
+            throw new IllegalArgumentException(
+                    "Garanti kapanışında iskonto uygulanamaz; ücretsiz işlem için normal kapanışı"
+                        + " kullanın.");
         }
         if (structuredPricingRequest) {
             collectedAmount = ServicePricing.money(collectedAmount);
@@ -1245,10 +1451,12 @@ public class ServiceTicketService {
 
         if (institutionalWarranty) {
             if (collectedAmount.signum() != 0) {
-                throw new IllegalArgumentException("Kurum garantisinde müşteriden tahsilat 0 olmalıdır.");
+                throw new IllegalArgumentException(
+                        "Kurum garantisinde müşteriden tahsilat 0 olmalıdır.");
             }
             if (laborFee == null || laborFee.signum() < 0) {
-                throw new IllegalArgumentException("Kurum garantisi için işçilik/servis bedeli zorunludur ve negatif olamaz.");
+                throw new IllegalArgumentException(
+                        "Kurum garantisi için işçilik/servis bedeli zorunludur ve negatif olamaz.");
             }
             effectiveLaborFee = laborFee;
             invoiceTotal = pricing.invoiceTotal();
@@ -1257,10 +1465,12 @@ public class ServiceTicketService {
             outstandingAmount = invoiceTotal;
         } else if (warrantyCompletion) {
             if (collectedAmount.signum() != 0) {
-                throw new IllegalArgumentException("İşletme garantisindeki serviste tahsilat 0 olmalıdır.");
+                throw new IllegalArgumentException(
+                        "İşletme garantisindeki serviste tahsilat 0 olmalıdır.");
             }
             if (laborFee != null && laborFee.signum() != 0) {
-                throw new IllegalArgumentException("İşletme garantisindeki serviste işçilik bedeli 0 olmalıdır.");
+                throw new IllegalArgumentException(
+                        "İşletme garantisindeki serviste işçilik bedeli 0 olmalıdır.");
             }
             effectiveLaborFee = BigDecimal.ZERO;
             invoiceTotal = BigDecimal.ZERO;
@@ -1289,7 +1499,8 @@ public class ServiceTicketService {
 
             if (effectivePaymentMethod == PaymentMethod.CURRENT_ACCOUNT) {
                 if (collectedAmount.signum() != 0) {
-                    throw new IllegalArgumentException("Cari hesapta tahsil edilen tutar 0 olmalıdır.");
+                    throw new IllegalArgumentException(
+                            "Cari hesapta tahsil edilen tutar 0 olmalıdır.");
                 }
                 effectiveCollectedAmount = BigDecimal.ZERO;
             } else {
@@ -1308,17 +1519,21 @@ public class ServiceTicketService {
                     ? ServicePricing.money(requestedBillingPartyAmount)
                     : outstandingAmount;
             if (billingPartyAmount.signum() < 0 || billingPartyAmount.compareTo(invoiceTotal) > 0) {
-                throw new IllegalArgumentException("Kuruma aktarılacak tutar sıfır ile fiş toplamı arasında olmalıdır.");
+                throw new IllegalArgumentException(
+                        "Kuruma aktarılacak tutar sıfır ile fiş toplamı arasında olmalıdır.");
             }
         } else if (requestedBillingPartyAmount != null && requestedBillingPartyAmount.signum() != 0) {
-            throw new IllegalArgumentException("Kuruma tutar aktarabilmek için kurum/firma cari kartı seçilmelidir.");
+            throw new IllegalArgumentException(
+                    "Kuruma tutar aktarabilmek için kurum/firma cari kartı seçilmelidir.");
         }
         BigDecimal customerShare = invoiceTotal.subtract(billingPartyAmount);
         if (institutionalWarranty && billingPartyAmount.compareTo(invoiceTotal) != 0) {
-            throw new IllegalArgumentException("Kurum garantisinde fiş toplamının tamamı kuruma aktarılmalıdır.");
+            throw new IllegalArgumentException(
+                    "Kurum garantisinde fiş toplamının tamamı kuruma aktarılmalıdır.");
         }
         if (effectiveCollectedAmount.compareTo(customerShare) > 0) {
-            throw new IllegalArgumentException("Müşteriden alınan tutar, müşteriye düşen kısmı aşamaz.");
+            throw new IllegalArgumentException(
+                    "Müşteriden alınan tutar, müşteriye düşen kısmı aşamaz.");
         }
         BigDecimal customerOutstanding = customerShare.subtract(effectiveCollectedAmount).max(BigDecimal.ZERO);
         outstandingAmount = billingPartyAmount.add(customerOutstanding);
@@ -1333,7 +1548,8 @@ public class ServiceTicketService {
         LocalDateTime businessNow = LocalDateTime.now(businessClock);
         LocalDate businessToday = businessNow.toLocalDate();
         if (requestedCompletionDate != null && !isAdmin(currentUser)) {
-            throw new AccessDeniedException("Geçmiş kapanış tarihi yalnızca yöneticiler tarafından seçilebilir.");
+            throw new AccessDeniedException(
+                    "Geçmiş kapanış tarihi yalnızca yöneticiler tarafından seçilebilir.");
         }
         LocalDate completionDate = requestedCompletionDate != null ? requestedCompletionDate : businessToday;
         if (completionDate.isAfter(businessToday)) {
@@ -1363,6 +1579,18 @@ public class ServiceTicketService {
         if (warrantyCompletion) {
             ticket.setWarrantyCall(true);
         }
+        if (plan != null) {
+            quoteStock.stock(ticket.getCompanyId(), plan, QuoteStockService.Mode.DELIVER);
+            ticket.setQuotePlan(plan.delivered(completionDate));
+        }
+        if (ticket.getWarrantyLocation() == null
+                && ticket.getReopenedAt() == null
+                && Boolean.TRUE.equals(ticket.getItemizedWarrantyTerms()))
+            ticket.setWarrantyLocation(
+                    customerRepository
+                            .findByIdAndCompanyId(ticket.getCustomerId(), ticket.getCompanyId())
+                            .map(Customer::getAddress)
+                            .orElse(null));
         ticket.setCompletedAt(completionDate.atTime(completionTime));
         ticket.setCollectionDate(effectiveCollectedAmount.signum() > 0 ? completionDate : null);
 
@@ -1433,9 +1661,17 @@ public class ServiceTicketService {
         }
 
         if ("TECHNICIAN".equals(currentUser.getRole())) {
-            notifyAdmins(saved, "Servis tamamlandı",
-                    "#" + saved.getId() + " · " + displayName(currentUser) + " · " + saved.getDescription(),
-                    Notification.NotificationType.INFO, Notification.NotificationCategory.SERVICE_COMPLETED,
+            notifyAdmins(
+                    saved,
+                    "Servis tamamlandı",
+                    "#"
+                            + saved.getId()
+                            + " · "
+                            + displayName(currentUser)
+                            + " · "
+                            + saved.getDescription(),
+                    Notification.NotificationType.INFO,
+                    Notification.NotificationCategory.SERVICE_COMPLETED,
                     currentUser.getId());
         }
 
@@ -1447,10 +1683,17 @@ public class ServiceTicketService {
         BigDecimal critical = inventory.getCriticalLevel() != null ? inventory.getCriticalLevel() : BigDecimal.ZERO;
         BigDecimal current = inventory.getQuantity() != null ? inventory.getQuantity() : BigDecimal.ZERO;
         if (previousQuantity.compareTo(critical) > 0 && current.compareTo(critical) <= 0) {
-            adminNotificationService.notifyCompanyAdmins(actor.getCompanyId(), "Kritik stok seviyesi",
-                    inventory.getPartName() + " · Kalan " + current.stripTrailingZeros().toPlainString(),
-                    Notification.NotificationType.WARNING, Notification.NotificationCategory.CRITICAL_STOCK,
-                    ticketId != null ? "TICKET" : "INVENTORY", ticketId != null ? ticketId : inventory.getId(), null);
+            adminNotificationService.notifyCompanyAdmins(
+                    actor.getCompanyId(),
+                    "Kritik stok seviyesi",
+                    inventory.getPartName()
+                            + " · Kalan "
+                            + current.stripTrailingZeros().toPlainString(),
+                    Notification.NotificationType.WARNING,
+                    Notification.NotificationCategory.CRITICAL_STOCK,
+                    ticketId != null ? "TICKET" : "INVENTORY",
+                    ticketId != null ? ticketId : inventory.getId(),
+                    null);
         }
     }
 
@@ -1461,7 +1704,10 @@ public class ServiceTicketService {
     }
 
     private String ticketSummary(ServiceTicket ticket) {
-        return "#" + ticket.getId() + " · " + (ticket.getDescription() == null ? "Servis talebi" : ticket.getDescription());
+        return "#"
+                + ticket.getId()
+                + " · "
+                + (ticket.getDescription() == null ? "Servis talebi" : ticket.getDescription());
     }
 
     private String displayName(User user) {
@@ -1476,9 +1722,11 @@ public class ServiceTicketService {
     @Transactional
     public ServiceTicketDTO cancelService(Long ticketId) {
         User currentUser = getCurrentUser();
-        ServiceTicket ticket = repository.findById(ticketId)
-                .filter(t -> t.getCompanyId().equals(currentUser.getCompanyId()))
-                .orElseThrow(() -> new RuntimeException("Ticket not found or access denied"));
+        ServiceTicket ticket =
+                repository
+                        .findByIdAndCompanyIdForUpdate(ticketId, currentUser.getCompanyId())
+                        .orElseThrow(
+                                () -> new RuntimeException("Ticket not found or access denied"));
 
         if (!isAdmin(currentUser)
                 && (ticket.getAssignedTechnicianId() == null
@@ -1491,7 +1739,8 @@ public class ServiceTicketService {
         }
         if (ticket.getReopenedAt() != null) {
             throw new IllegalStateException(
-                    "Yeniden açılmış servis fişi iptal edilemez. Düzeltmeleri tamamlayıp fişi yeniden kapatın.");
+                    "Yeniden açılmış servis fişi iptal edilemez. Düzeltmeleri tamamlayıp fişi"
+                        + " yeniden kapatın.");
         }
 
         // Return all used parts back to inventory. This also safely revives an
@@ -1519,6 +1768,9 @@ public class ServiceTicketService {
             serviceUsedPartRepository.delete(usedPart);
         }
 
+        if (ticket.getQuotePlan() != null)
+            quoteStock.stock(
+                    ticket.getCompanyId(), ticket.getQuotePlan(), QuoteStockService.Mode.CANCEL);
         ticket.setStatus(ServiceTicket.TicketStatus.CANCELLED);
         ticket.setWorkProgressReason(null);
         ticket.setWorkProgressNote(null);
@@ -1532,13 +1784,86 @@ public class ServiceTicketService {
                 "Servis fişi iptal edildi");
 
         if ("TECHNICIAN".equals(currentUser.getRole())) {
-            notifyAdmins(saved, "Servis iptal edildi",
-                    "#" + saved.getId() + " · " + displayName(currentUser) + " · "
-                            + (saved.getDescription() == null ? "Servis talebi" : saved.getDescription()),
-                    Notification.NotificationType.WARNING, Notification.NotificationCategory.GENERAL,
+            notifyAdmins(
+                    saved,
+                    "Servis iptal edildi",
+                    "#"
+                            + saved.getId()
+                            + " · "
+                            + displayName(currentUser)
+                            + " · "
+                            + (saved.getDescription() == null
+                                    ? "Servis talebi"
+                                    : saved.getDescription()),
+                    Notification.NotificationType.WARNING,
+                    Notification.NotificationCategory.GENERAL,
                     currentUser.getId());
         }
 
+        return mapToDTO(saved);
+    }
+
+    @Transactional
+    public ServiceTicketDTO openWarrantyClaim(
+            Long id, String reference, java.util.UUID requestKey) {
+        var user = getCurrentUser();
+        if (!isAdmin(user)) throw new AccessDeniedException("Yönetici yetkisi gerekli.");
+        var original =
+                repository
+                        .findByIdAndCompanyIdForUpdate(id, user.getCompanyId())
+                        .orElseThrow(() -> new IllegalArgumentException("Fiş bulunamadı."));
+        var replay =
+                repository.findByCompanyIdAndWarrantyRequestKey(
+                        user.getCompanyId(), requestKey.toString());
+        if (replay.isPresent()) {
+            var r = replay.get();
+            if (!id.equals(r.getParentTicketId()) || !reference.equals(r.getWarrantyClaimRef()))
+                throw new IllegalStateException("İstek anahtarı başka bir servis için kullanıldı.");
+            return mapToDTO(r);
+        }
+        var open =
+                repository
+                        .findByCompanyIdAndParentTicketIdAndWarrantyClaimRef(
+                                user.getCompanyId(), id, reference)
+                        .stream()
+                        .filter(
+                                t ->
+                                        t.getStatus() != ServiceTicket.TicketStatus.CANCELLED
+                                                && t.getStatus()
+                                                        != ServiceTicket.TicketStatus.COMPLETED)
+                        .findFirst();
+        if (open.isPresent()) return mapToDTO(open.get());
+        if (original.getStatus() != ServiceTicket.TicketStatus.COMPLETED)
+            throw new IllegalStateException("Önce kaynak fişi kapatın.");
+        var card =
+                com.pusula.backend.entity.WarrantyCard.forTicket(
+                                original, LocalDate.now(businessClock.withZone(businessZone)))
+                        .stream()
+                        .filter(c -> c.ref().equals(reference) && c.active())
+                        .findFirst()
+                        .orElseThrow(
+                                () ->
+                                        new IllegalArgumentException(
+                                                "Bu kalem için geçerli garanti bulunamadı."));
+        featureService.checkQuota(user.getCompanyId(), "TICKETS");
+        var t = new ServiceTicket();
+        t.setCompanyId(user.getCompanyId());
+        t.setCustomerId(original.getCustomerId());
+        t.setParentTicketId(id);
+        t.setWarrantyCall(true);
+        t.setWarrantyClaimRef(reference);
+        t.setWarrantyRequestKey(requestKey.toString());
+        t.setStatus(ServiceTicket.TicketStatus.PENDING);
+        t.setScheduledDate(LocalDateTime.now(businessClock.withZone(businessZone)));
+        t.setCollectedAmount(BigDecimal.ZERO);
+        t.setDescription(
+                "Garanti servisi · "
+                        + card.description()
+                        + (card.serial().isBlank() ? "" : " · Seri: " + card.serial())
+                        + " · Fiş #"
+                        + id);
+        var saved = repository.save(t);
+        featureService.incrementUsage(user.getCompanyId(), "TICKETS");
         return mapToDTO(saved);
     }
 
@@ -1546,9 +1871,14 @@ public class ServiceTicketService {
         User currentUser = getCurrentUser();
 
         // Fetch original ticket
-        ServiceTicket originalTicket = repository.findById(originalTicketId)
-                .filter(t -> t.getCompanyId().equals(currentUser.getCompanyId()))
-                .orElseThrow(() -> new RuntimeException("Original ticket not found or access denied"));
+        ServiceTicket originalTicket =
+                repository
+                        .findById(originalTicketId)
+                        .filter(t -> t.getCompanyId().equals(currentUser.getCompanyId()))
+                        .orElseThrow(
+                                () ->
+                                        new RuntimeException(
+                                                "Original ticket not found or access denied"));
 
         // Verify original ticket is COMPLETED
         if (originalTicket.getStatus() != ServiceTicket.TicketStatus.COMPLETED) {
@@ -1565,8 +1895,10 @@ public class ServiceTicketService {
 
         // Check if warranty call (completed less than 30 days ago)
         LocalDateTime thirtyDaysAgo = LocalDateTime.now().minusDays(30);
-        boolean isWarranty = originalTicket.getEffectiveCompletedAt() != null &&
-                originalTicket.getEffectiveCompletedAt().isAfter(thirtyDaysAgo);
+        boolean isWarranty =
+                !Boolean.TRUE.equals(originalTicket.getItemizedWarrantyTerms())
+                        && originalTicket.getEffectiveCompletedAt() != null
+                        && originalTicket.getEffectiveCompletedAt().isAfter(thirtyDaysAgo);
         followUpTicket.setWarrantyCall(isWarranty);
 
         // Save and return
@@ -1656,6 +1988,24 @@ public class ServiceTicketService {
         dto.setDiscountType(ticket.getDiscountType());
         dto.setDiscountValue(ticket.getDiscountValue());
         dto.setDiscountAmount(ticket.getEffectiveDiscountAmount());
+        if (ticket.getWarrantyRegister() != null)
+            dto.setRecordedWarranties(ticket.getWarrantyRegister().entries());
+        if (ticket.getQuotePlan() != null || ticket.getWarrantyRegister() != null)
+            dto.setWarrantyCards(
+                    com.pusula.backend.entity.WarrantyCard.forTicket(
+                            ticket, LocalDate.now(businessClock.withZone(businessZone))));
+        var quote = ticket.getQuotePlan();
+        if (quote != null) {
+            dto.setQuoteUsageLocked(quote.deliveredOn() != null);
+            dto.setQuoteLines(quote.view());
+            dto.setQuotePartsTotal(quote.total(false));
+            if (ticket.getStatus() != ServiceTicket.TicketStatus.COMPLETED) {
+                dto.setLaborFee(quote.total(true));
+                dto.setDiscountType("AMOUNT");
+                dto.setDiscountValue(quote.effectiveDiscount());
+                dto.setDiscountAmount(quote.effectiveDiscount());
+            }
+        }
 
         return dto;
     }
@@ -1676,14 +2026,17 @@ public class ServiceTicketService {
                 ServiceTicket.BillingResponsibility parsed = ServiceTicket.BillingResponsibility.valueOf(
                         requested.trim().toUpperCase(Locale.ROOT));
                 if (parsed == ServiceTicket.BillingResponsibility.ORGANIZATION && billingParty == null) {
-                    throw new IllegalArgumentException("Kurum ödemesi için cari kart seçilmelidir.");
+                    throw new IllegalArgumentException(
+                            "Kurum ödemesi için cari kart seçilmelidir.");
                 }
                 if (parsed != ServiceTicket.BillingResponsibility.ORGANIZATION && billingParty != null) {
-                    throw new IllegalArgumentException("Seçilen cari kart ile ödeme sorumluluğu uyuşmuyor.");
+                    throw new IllegalArgumentException(
+                            "Seçilen cari kart ile ödeme sorumluluğu uyuşmuyor.");
                 }
                 return parsed;
             } catch (IllegalArgumentException exception) {
-                if (exception.getMessage() != null && exception.getMessage().contains("cari kart")) throw exception;
+                if (exception.getMessage() != null && exception.getMessage().contains("cari kart"))
+                    throw exception;
                 throw new IllegalArgumentException("Geçersiz ödeme sorumluluğu.");
             }
         }
@@ -1693,7 +2046,10 @@ public class ServiceTicketService {
 
     private String customerDisplayName(ServiceTicket ticket) {
         if (ticket.getCustomerId() == null) return "-";
-        return customerRepository.findById(ticket.getCustomerId()).map(Customer::getName).orElse("-");
+        return customerRepository
+                .findById(ticket.getCustomerId())
+                .map(Customer::getName)
+                .orElse("-");
     }
 
     private BigDecimal valueOrZero(BigDecimal value) {
@@ -1705,12 +2061,22 @@ public class ServiceTicketService {
         if (accountPartyRepository == null) {
             throw new IllegalStateException("Cari taraf altyapısı kullanılamıyor.");
         }
-        return accountPartyRepository.findByCompanyIdAndCustomerId(customer.getCompanyId(), customer.getId())
-                .orElseGet(() -> accountPartyRepository.save(AccountParty.builder()
-                        .companyId(customer.getCompanyId()).partyType(AccountParty.PartyType.CUSTOMER)
-                        .displayName(customer.getName()).normalizedName("customer-" + customer.getId())
-                        .customerId(customer.getId()).phone(customer.getPhone()).address(customer.getAddress())
-                        .active(true).paymentTermDays(0).build()));
+        return accountPartyRepository
+                .findByCompanyIdAndCustomerId(customer.getCompanyId(), customer.getId())
+                .orElseGet(
+                        () ->
+                                accountPartyRepository.save(
+                                        AccountParty.builder()
+                                                .companyId(customer.getCompanyId())
+                                                .partyType(AccountParty.PartyType.CUSTOMER)
+                                                .displayName(customer.getName())
+                                                .normalizedName("customer-" + customer.getId())
+                                                .customerId(customer.getId())
+                                                .phone(customer.getPhone())
+                                                .address(customer.getAddress())
+                                                .active(true)
+                                                .paymentTermDays(0)
+                                                .build()));
     }
 
     private String normalizePrivateNote(String value) {
@@ -1728,13 +2094,19 @@ public class ServiceTicketService {
         User user = getCurrentUser();
         Long companyId = user.getCompanyId();
 
-        ServiceTicket ticket = repository.findById(ticketId)
-                .filter(t -> companyId.equals(t.getCompanyId()))
-                .orElseThrow(() -> new RuntimeException("Servis fişi bulunamadı veya erişim reddedildi."));
+        ServiceTicket ticket =
+                repository
+                        .findById(ticketId)
+                        .filter(t -> companyId.equals(t.getCompanyId()))
+                        .orElseThrow(
+                                () ->
+                                        new RuntimeException(
+                                                "Servis fişi bulunamadı veya erişim reddedildi."));
         if (!isAdmin(user)
                 && (ticket.getAssignedTechnicianId() == null
                         || !ticket.getAssignedTechnicianId().equals(user.getId()))) {
-            throw new AccessDeniedException("Yalnızca size atanmış servis için imza kaydedebilirsiniz.");
+            throw new AccessDeniedException(
+                    "Yalnızca size atanmış servis için imza kaydedebilirsiniz.");
         }
 
         try {
@@ -1748,7 +2120,8 @@ public class ServiceTicketService {
             try {
                 imageBytes = Base64.getDecoder().decode(signatureBase64);
             } catch (IllegalArgumentException ex) {
-                throw new IllegalArgumentException("İmza verisi geçerli Base64 formatında değil.", ex);
+                throw new IllegalArgumentException(
+                        "İmza verisi geçerli Base64 formatında değil.", ex);
             }
             if (imageBytes.length == 0 || imageBytes.length > 2L * 1024L * 1024L) {
                 throw new IllegalArgumentException("İmza görseli 2 MB'dan büyük olamaz.");
@@ -1855,7 +2228,8 @@ public class ServiceTicketService {
                         .filter(Objects::nonNull)
                         .collect(Collectors.toSet()))
                 .forEach(customer -> customersById.put(customer.getId(), customer));
-        String normalizedQuery = query == null ? "" : query.trim().toLowerCase(Locale.forLanguageTag("tr-TR"));
+        String normalizedQuery =
+                query == null ? "" : query.trim().toLowerCase(Locale.forLanguageTag("tr-TR"));
         List<ServicePhoto> photos = servicePhotoRepository.findByTicketIdInOrderByUploadedAtDesc(companyTicketIds);
         return photos.stream()
                 .filter(photo -> type == null || photo.getType() == type)

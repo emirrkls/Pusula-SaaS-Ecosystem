@@ -39,6 +39,11 @@ struct FieldTicketDTO: Codable, Identifiable, Sendable {
     var discountType: String? = nil
     var discountValue: Double? = nil
     var discountAmount: Double? = nil
+    var warrantyCards:[CustomerWarrantyCard]? = nil
+    var recordedWarranties:[RecordedWarranty]? = nil
+    var quoteLines: [TicketQuoteLine]? = nil
+    var quotePartsTotal: Decimal? = nil
+    var quoteUsageLocked:Bool? = nil
     
     var statusEnum: TicketStatus {
         TicketStatus(rawValue: status ?? "") ?? .pending
@@ -49,6 +54,7 @@ struct FieldTicketDTO: Codable, Identifiable, Sendable {
         return balance > 0
     }
 }
+
 
 // MARK: - Used Part (for barcode scanner cart)
 

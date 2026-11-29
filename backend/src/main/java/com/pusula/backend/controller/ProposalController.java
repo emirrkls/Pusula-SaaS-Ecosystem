@@ -34,6 +34,11 @@ public class ProposalController {
         return proposalService.getAllByCompany(user.getCompanyId());
     }
 
+    @GetMapping("/labor-catalog")
+    public List<String> recentServices() {
+        return proposalService.recentServices(getCurrentUser().getCompanyId());
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ProposalDTO> getById(@PathVariable Long id) {
         User user = getCurrentUser();

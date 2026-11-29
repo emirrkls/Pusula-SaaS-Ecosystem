@@ -50,7 +50,10 @@ fun CollectionScreen(ticketId: Long, onBack: () -> Unit, onDone: () -> Unit,
     val editable = !state.collecting && !state.collectionLocked
     val internalWarranty = warranty && !organizationEnabled
     val noCollection = warranty || method == "CURRENT_ACCOUNT"
-    val actualParts = state.usedParts.fold(BigDecimal.ZERO) { sum, part ->
+    val quoted=state.selectedTicket?.takeIf{it.id==ticketId && !it.quoteLines.isNullOrEmpty()}
+    var quoteInitialized by rememberSaveable(ticketId){mutableStateOf(false)}
+    LaunchedEffect(quoted?.id){ if(quoted!=null && !quoteInitialized){laborText=(quoted.laborFee?:0.0).toString();discountText=(quoted.discountValue?:0.0).toString();discountEnabled=(quoted.discountValue?:0.0)>0;quoteInitialized=true} }
+    val actualParts = state.usedParts.fold(BigDecimal.valueOf(quoted?.quotePartsTotal?:0.0)) { sum, part ->
         sum + BigDecimal.valueOf(part.sellingPriceSnapshot) * BigDecimal.valueOf(part.quantityUsed)
     }
     val parts = if (internalWarranty) BigDecimal.ZERO else actualParts
@@ -62,6 +65,7 @@ fun CollectionScreen(ticketId: Long, onBack: () -> Unit, onDone: () -> Unit,
         discount.getOrThrow(), BigDecimal.ZERO, BigDecimal.ZERO) }
     val totals = runCatching {
         require(state.selectedTicket?.id == ticketId && state.usedPartsLoadedTicketId == ticketId && !state.usedPartsLoading) { "Parça bilgileri henüz yüklenmedi. Yenilemeyi deneyin." }
+        require(quoted?.quoteLines.orEmpty().none{it.used==null}){"Önce teklif kalemlerinin kullanımını onaylayın."}
         val value = CollectionPricing.calculate(parts, labor.getOrThrow(), discountType, discount.getOrThrow(), institution.getOrThrow(), collected.getOrThrow())
         require(!organizationEnabled || (organizationId != null && institution.getOrThrow() > BigDecimal.ZERO)) { "Kurum seçin ve aktarılacak tutarı girin." }
         require(!warranty || !organizationEnabled || institution.getOrThrow().compareTo(value.net) == 0) { "Kurum garantisinde fişin tamamını kuruma aktarın." }
@@ -106,7 +110,7 @@ fun CollectionScreen(ticketId: Long, onBack: () -> Unit, onDone: () -> Unit,
                 AppGhostCard {
                     Column(Modifier.guideTourTarget("collection-fees").guideTourTarget("collection-discount").guideTourTarget("collection-summary"),verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("1. Ücret Bilgileri", fontWeight = FontWeight.Bold)
-                        MoneyRow("Parça toplamı", parts)
+                        MoneyRow(if(quoted?.quoteLines.orEmpty().any{it.kind=="DEVICE"}) "Cihaz / parça toplamı" else "Parça toplamı", parts)
                         MoneyField("Servis / işçilik bedeli", laborText, editable && !internalWarranty) { laborText = it }
                         CheckRow("İskonto ekle", discountEnabled, editable && !warranty) { discountEnabled = it }
                         if (discountEnabled && !warranty) {

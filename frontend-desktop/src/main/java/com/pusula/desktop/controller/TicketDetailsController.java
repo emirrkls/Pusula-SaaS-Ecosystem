@@ -19,7 +19,6 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -113,7 +112,241 @@ public class TicketDetailsController {
 
     private java.util.ResourceBundle resourceBundle;
 
+    @FXML private VBox quoteLinePane;
     private ServiceTicketDTO currentTicket;
+
+    private void renderQuoteLines() {
+        quoteLinePane.getChildren().clear();
+        if ("COMPLETED".equals(currentTicket.getStatus())
+                && com.pusula.desktop.util.SessionManager.isAdmin()) {
+            var manual = new Button("Teslim edilen ürün için garanti kaydet");
+            quoteLinePane.getChildren().add(manual);
+            manual.setOnAction(
+                    e -> {
+                        Dialog<Void> dialog = new Dialog<>();
+                        dialog.initOwner(manual.getScene().getWindow());
+                        dialog.setTitle("Garanti kaydı");
+                        var type = new ComboBox<String>();
+                        type.getItems().setAll("Cihaz", "Parça");
+                        type.setValue("Cihaz");
+                        var name = new TextField();
+                        name.setPromptText("Teslim edilen ürün / model");
+                        var serial = new TextField();
+                        serial.setPromptText("Seri numarası (isteğe bağlı)");
+                        var provider = new ComboBox<String>();
+                        provider.getItems().setAll("Servis", "Üretici");
+                        provider.setValue("Servis");
+                        var months = new TextField();
+                        months.setPromptText("Garanti süresi (ay)");
+                        var msg = new Label();
+                        msg.setWrapText(true);
+                        var save = new Button("Garantiyi kaydet");
+                        var key = java.util.UUID.randomUUID().toString();
+                        var id = currentTicket.getId();
+                        dialog.getDialogPane()
+                                .setContent(
+                                        new VBox(
+                                                8,
+                                                new Label(
+                                                        "Garanti fişin tamamlanma tarihinde"
+                                                            + " başlar."),
+                                                type,
+                                                name,
+                                                serial,
+                                                provider,
+                                                months,
+                                                msg,
+                                                save));
+                        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+                        save.setOnAction(
+                                ev -> {
+                                    int term;
+                                    try {
+                                        term = Integer.parseInt(months.getText());
+                                        if (term < 1 || term > 600 || name.getText().isBlank())
+                                            throw new NumberFormatException();
+                                    } catch (Exception ex) {
+                                        msg.setText("Ürün adı ve geçerli ay girin.");
+                                        return;
+                                    }
+                                    save.setDisable(true);
+                                    RetrofitClient.getClient()
+                                            .create(ServiceTicketApi.class)
+                                            .recordWarranty(
+                                                    id,
+                                                    key,
+                                                    java.util.Map.of(
+                                                            "kind",
+                                                            "Cihaz".equals(type.getValue())
+                                                                    ? "DEVICE"
+                                                                    : "PART",
+                                                            "description",
+                                                            name.getText(),
+                                                            "serial",
+                                                            serial.getText(),
+                                                            "provider",
+                                                            "Üretici".equals(provider.getValue())
+                                                                    ? "MANUFACTURER"
+                                                                    : "SERVICE",
+                                                            "months",
+                                                            term))
+                                            .enqueue(
+                                                    new Callback<>() {
+                                                        public void onResponse(
+                                                                Call<ServiceTicketDTO> c,
+                                                                Response<ServiceTicketDTO> r) {
+                                                            Platform.runLater(
+                                                                    () -> {
+                                                                        save.setDisable(false);
+                                                                        if (r.isSuccessful()
+                                                                                && r.body()
+                                                                                        != null) {
+                                                                            if (id.equals(
+                                                                                    currentTicket
+                                                                                            .getId()))
+                                                                                setTicket(r.body());
+                                                                            dialog.close();
+                                                                        } else
+                                                                            msg.setText(
+                                                                                    "Kayıt"
+                                                                                        + " reddedildi."
+                                                                                        + " Yetkiyi,"
+                                                                                        + " ürünü"
+                                                                                        + " ve seri"
+                                                                                        + " numarasını"
+                                                                                        + " kontrol"
+                                                                                        + " edin.");
+                                                                    });
+                                                        }
+
+                                                        public void onFailure(
+                                                                Call<ServiceTicketDTO> c,
+                                                                Throwable t) {
+                                                            Platform.runLater(
+                                                                    () -> {
+                                                                        save.setDisable(false);
+                                                                        msg.setText(
+                                                                                "Sonuç"
+                                                                                    + " doğrulanamadı."
+                                                                                    + " Aynı"
+                                                                                    + " düğmeyle"
+                                                                                    + " yeniden"
+                                                                                    + " deneyin.");
+                                                                    });
+                                                        }
+                                                    });
+                                });
+                        dialog.showAndWait();
+                    });
+        }
+        if (currentTicket.getQuoteLines().isEmpty()) return;
+        quoteLinePane.getChildren().add(new Label("Tekliften aktarılan cihaz, parça ve işçilik"));
+        for (var line : currentTicket.getQuoteLines()) {
+            var label =
+                    new Label(
+                            ("DEVICE".equals(line.kind())?"Cihaz":"PART".equals(line.kind())?"Parça":"İşçilik")+" · "+line.description()
+                                    + " · Planlanan: "
+                                    + line.planned()
+                                    + " · Kullanılan: "
+                                    + (line.used() == null ? "Onay bekliyor" : line.used())
+                                    + " · "
+                                    + line.amount()
+                                    + " ₺");
+            label.setWrapText(true);
+            quoteLinePane.getChildren().add(label);
+            if ("COMPLETED".equals(currentTicket.getStatus())
+                    || "CANCELLED".equals(currentTicket.getStatus())
+                    || currentTicket.getReopenedAt() != null) continue;
+            var qty =
+                    new TextField(
+                            String.valueOf(line.used() == null ? line.planned() : line.used()));
+            qty.setPrefColumnCount(4);
+            var serial = new TextField(line.serials());
+            serial.setPromptText("Seri numaraları (virgülle)");
+            var free = new CheckBox("Garanti kapsamında ücretsiz");
+            free.setSelected(line.covered());
+            var save = new Button("Kullanımı onayla");
+            var row = new FlowPane(7, 5, new Label("Kullanılan adet"), qty);
+            if ("DEVICE".equals(line.kind())) row.getChildren().add(serial);
+            row.getChildren().addAll(free, save);
+            quoteLinePane.getChildren().add(row);
+            save.setOnAction(
+                    e -> {
+                        int n;
+                        try {
+                            n = Integer.parseInt(qty.getText());
+                            if (n < 0 || n > line.planned()) throw new NumberFormatException();
+                        } catch (NumberFormatException ex) {
+                            AlertHelper.showAlert(
+                                    Alert.AlertType.WARNING,
+                                    lblStatus.getScene().getWindow(),
+                                    "Fiş kalemleri",
+                                    "Kullanılan adet geçersiz.");
+                            return;
+                        }
+                        var id = currentTicket.getId();
+                        save.setDisable(true);
+                        RetrofitClient.getClient()
+                                .create(ServiceTicketApi.class)
+                                .confirmLine(
+                                        id,
+                                        line.key(),
+                                        java.util.Map.of(
+                                                "used",
+                                                n,
+                                                "covered",
+                                                free.isSelected(),
+                                                "serials",
+                                                java.util.Objects.toString(serial.getText(), "")))
+                                .enqueue(
+                                        new Callback<>() {
+                                            public void onResponse(
+                                                    Call<ServiceTicketDTO> c,
+                                                    Response<ServiceTicketDTO> r) {
+                                                Platform.runLater(
+                                                        () -> {
+                                                            save.setDisable(false);
+                                                            if (r.isSuccessful()
+                                                                    && r.body() != null
+                                                                    && id.equals(
+                                                                            currentTicket
+                                                                                    .getId())) {
+                                                                setTicket(r.body());
+                                                            } else
+                                                                AlertHelper.showAlert(
+                                                                        Alert.AlertType.WARNING,
+                                                                        lblStatus
+                                                                                .getScene()
+                                                                                .getWindow(),
+                                                                        "Fiş kalemleri",
+                                                                        "Kullanım kaydedilemedi."
+                                                                            + " Adedi ve seri"
+                                                                            + " numaralarını"
+                                                                            + " kontrol edin.");
+                                                        });
+                                            }
+
+                                            public void onFailure(
+                                                    Call<ServiceTicketDTO> c, Throwable t) {
+                                                Platform.runLater(
+                                                        () -> {
+                                                            save.setDisable(false);
+                                                            AlertHelper.showAlert(
+                                                                    Alert.AlertType.WARNING,
+                                                                    lblStatus
+                                                                            .getScene()
+                                                                            .getWindow(),
+                                                                    "Fiş kalemleri",
+                                                                    "Bağlantı kurulamadı. Aynı"
+                                                                        + " kullanımı yeniden"
+                                                                        + " onaylayabilirsiniz.");
+                                                        });
+                                            }
+                                        });
+                    });
+        }
+    }
+
     private final ObservableList<ServiceUsedPartDTO> usedPartsList = FXCollections.observableArrayList();
 
     @FXML
@@ -212,8 +445,12 @@ public class TicketDetailsController {
         // Setup external expenses table
         colExpenseDescription.setCellValueFactory(
                 cellData -> new javafx.beans.property.SimpleStringProperty(cellData.getValue().getDescription()));
-        colExpenseSupplier.setCellValueFactory(cellData -> new javafx.beans.property.SimpleStringProperty(
-                cellData.getValue().getSupplier() != null ? cellData.getValue().getSupplier() : "-"));
+        colExpenseSupplier.setCellValueFactory(
+                cellData ->
+                        new javafx.beans.property.SimpleStringProperty(
+                                cellData.getValue().getSupplier() != null
+                                        ? cellData.getValue().getSupplier()
+                                        : "-"));
         colExpenseAmount.setCellValueFactory(
                 cellData -> new javafx.beans.property.SimpleObjectProperty<>(cellData.getValue().getAmount()));
         // Compact overflow menu prevents the table action column from clipping on laptops.
@@ -308,36 +545,52 @@ public class TicketDetailsController {
 
         com.pusula.desktop.api.AuditLogApi api = RetrofitClient.getClient()
                 .create(com.pusula.desktop.api.AuditLogApi.class);
-        api.getTicketTimeline(currentTicket.getId()).enqueue(new Callback<List<com.pusula.desktop.dto.AuditLogDTO>>() {
-            @Override
-            public void onResponse(Call<List<com.pusula.desktop.dto.AuditLogDTO>> call,
-                    Response<List<com.pusula.desktop.dto.AuditLogDTO>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    Platform.runLater(() -> displayTimeline(response.body()));
-                } else if (response.code() == 403) {
-                    // Technicians may not have access to audit logs, gracefully hide timeline
-                    Platform.runLater(() -> {
-                        if (timelineContainer != null) {
-                            Label noAccessLabel = new Label("Geçmiş görüntüleme yetkiniz bulunmamaktadır.");
-                            noAccessLabel.getStyleClass().add("empty-state-label");
-                            timelineContainer.getChildren().add(noAccessLabel);
-                        }
-                    });
-                }
-            }
+        api.getTicketTimeline(currentTicket.getId())
+                .enqueue(
+                        new Callback<List<com.pusula.desktop.dto.AuditLogDTO>>() {
+                            @Override
+                            public void onResponse(
+                                    Call<List<com.pusula.desktop.dto.AuditLogDTO>> call,
+                                    Response<List<com.pusula.desktop.dto.AuditLogDTO>> response) {
+                                if (response.isSuccessful() && response.body() != null) {
+                                    Platform.runLater(() -> displayTimeline(response.body()));
+                                } else if (response.code() == 403) {
+                                    // Technicians may not have access to audit logs, gracefully
+                                    // hide timeline
+                                    Platform.runLater(
+                                            () -> {
+                                                if (timelineContainer != null) {
+                                                    Label noAccessLabel =
+                                                            new Label(
+                                                                    "Geçmiş görüntüleme yetkiniz"
+                                                                        + " bulunmamaktadır.");
+                                                    noAccessLabel
+                                                            .getStyleClass()
+                                                            .add("empty-state-label");
+                                                    timelineContainer
+                                                            .getChildren()
+                                                            .add(noAccessLabel);
+                                                }
+                                            });
+                                }
+                            }
 
-            @Override
-            public void onFailure(Call<List<com.pusula.desktop.dto.AuditLogDTO>> call, Throwable t) {
-                // Silently fail for timeline - don't block ticket details from opening
-                Platform.runLater(() -> {
-                    if (timelineContainer != null) {
-                        Label errorLabel = new Label("Geçmiş yüklenemedi.");
-                        errorLabel.getStyleClass().add("empty-state-label");
-                        timelineContainer.getChildren().add(errorLabel);
-                    }
-                });
-            }
-        });
+                            @Override
+                            public void onFailure(
+                                    Call<List<com.pusula.desktop.dto.AuditLogDTO>> call,
+                                    Throwable t) {
+                                // Silently fail for timeline - don't block ticket details from
+                                // opening
+                                Platform.runLater(
+                                        () -> {
+                                            if (timelineContainer != null) {
+                                                Label errorLabel = new Label("Geçmiş yüklenemedi.");
+                                                errorLabel.getStyleClass().add("empty-state-label");
+                                                timelineContainer.getChildren().add(errorLabel);
+                                            }
+                                        });
+                            }
+                        });
     }
 
     private void displayTimeline(List<com.pusula.desktop.dto.AuditLogDTO> logs) {
@@ -368,13 +621,15 @@ public class TicketDetailsController {
         Label timeLabel = new Label(formatTimestamp(log.getTimestamp()));
         timeLabel.getStyleClass().add("timeline-time");
 
-        Label userLabel = new Label("👤 " + (log.getUserName() != null ? log.getUserName() : "Sistem"));
+        Label userLabel =
+                new Label("👤 " + (log.getUserName() != null ? log.getUserName() : "Sistem"));
         userLabel.getStyleClass().add("timeline-user");
 
         header.getChildren().addAll(timeLabel, userLabel);
 
         // Description
-        Label descLabel = new Label(translateAction(log.getActionType()) + ": " + log.getDescription());
+        Label descLabel =
+                new Label(translateAction(log.getActionType()) + ": " + log.getDescription());
         descLabel.setWrapText(true);
         descLabel.getStyleClass().add("timeline-description");
 
@@ -418,8 +673,9 @@ public class TicketDetailsController {
     private String formatTimestamp(java.time.LocalDateTime timestamp) {
         if (timestamp == null)
             return "";
-        java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm",
-                new java.util.Locale("tr"));
+        java.time.format.DateTimeFormatter formatter =
+                java.time.format.DateTimeFormatter.ofPattern(
+                        "dd MMM yyyy HH:mm", new java.util.Locale("tr"));
         return timestamp.format(formatter);
     }
 
@@ -463,6 +719,7 @@ public class TicketDetailsController {
         lblStatus.setText(reopened
                 ? "Yeniden Açıldı · " + getStatusTranslation(currentTicket.getStatus())
                 : getStatusTranslation(currentTicket.getStatus()));
+        renderQuoteLines();
         txtDescription.setText(currentTicket.getDescription());
         txtNotes.setText(currentTicket.getNotes());
         boolean hasPrivateNote = currentTicket.getTechnicianPrivateNote() != null
@@ -470,14 +727,19 @@ public class TicketDetailsController {
         boolean showPrivateNote = hasPrivateNote || com.pusula.desktop.util.SessionManager.isAdmin();
         technicianPrivateNoteBox.setVisible(showPrivateNote);
         technicianPrivateNoteBox.setManaged(showPrivateNote);
-        txtTechnicianPrivateNote.setText(hasPrivateNote ? currentTicket.getTechnicianPrivateNote() : "");
+        txtTechnicianPrivateNote.setText(
+                hasPrivateNote ? currentTicket.getTechnicianPrivateNote() : "");
         boolean hasProgressReason = currentTicket.getWorkProgressReason() != null
                 && !currentTicket.getWorkProgressReason().isBlank();
         workProgressBox.setVisible(hasProgressReason);
         workProgressBox.setManaged(hasProgressReason);
         if (hasProgressReason) {
-            lblWorkProgressReason.setText("İşlemde · " + progressReasonLabel(currentTicket.getWorkProgressReason()));
-            lblWorkProgressNote.setText(currentTicket.getWorkProgressNote() == null ? "" : currentTicket.getWorkProgressNote());
+            lblWorkProgressReason.setText(
+                    "İşlemde · " + progressReasonLabel(currentTicket.getWorkProgressReason()));
+            lblWorkProgressNote.setText(
+                    currentTicket.getWorkProgressNote() == null
+                            ? ""
+                            : currentTicket.getWorkProgressNote());
         }
         if (currentTicket.getScheduledDate() != null) {
             assignmentDatePicker.setValue(currentTicket.getScheduledDate().toLocalDate());
@@ -564,7 +826,8 @@ public class TicketDetailsController {
 
         // Show parent link if this is a follow-up ticket
         if (currentTicket.getParentTicketId() != null) {
-            lblParentLink.setText("Bu servis #" + currentTicket.getParentTicketId() + " nolu fişin devamıdır");
+            lblParentLink.setText(
+                    "Bu servis #" + currentTicket.getParentTicketId() + " nolu fişin devamıdır");
             lblParentLink.setVisible(true);
             lblParentLink.setManaged(true);
             lblParentLink.setOnMouseClicked(e -> openParentTicket(currentTicket.getParentTicketId()));
@@ -610,49 +873,110 @@ public class TicketDetailsController {
         dialog.setHeaderText(resourceBundle.getString("ticket.status.dialog.header"));
         dialog.setContentText(resourceBundle.getString("ticket.status.dialog.content"));
 
-        dialog.showAndWait().ifPresent(newStatusDisplay -> {
-            String newStatusCode = statusMap.get(newStatusDisplay);
-            if (newStatusCode != null && !newStatusCode.equals(currentTicket.getStatus())) {
-                currentTicket.setStatus(newStatusCode);
-                ServiceTicketApi api = RetrofitClient.getClient().create(ServiceTicketApi.class);
-                api.updateTicket(currentTicket.getId(), currentTicket).enqueue(new Callback<ServiceTicketDTO>() {
-                    @Override
-                    public void onResponse(Call<ServiceTicketDTO> call, Response<ServiceTicketDTO> response) {
-                        if (response.isSuccessful()) {
-                            Platform.runLater(() -> {
-                                currentTicket = response.body();
-                                updateUI();
-                                AlertHelper.showAlert(Alert.AlertType.INFORMATION, lblStatus.getScene().getWindow(),
-                                        resourceBundle.getString("dialog.title.success"),
-                                        resourceBundle.getString("msg.update.success"));
-                            });
-                        } else {
-                            // Handle permission errors (403, 500) by showing error and closing window
-                            Platform.runLater(() -> {
-                                String errorMsg = "Durum güncellenemedi.";
-                                if (response.code() == 403 || response.code() == 500) {
-                                    errorMsg = "Bu servisi güncelleme yetkiniz bulunmamaktadır. Sadece size atanmış servisleri güncelleyebilirsiniz.";
-                                }
-                                AlertHelper.showAlert(Alert.AlertType.ERROR, lblStatus.getScene().getWindow(),
-                                        resourceBundle.getString("dialog.title.error"), errorMsg);
-                                // Close the ticket details window and return to service list
-                                lblStatus.getScene().getWindow().hide();
-                            });
-                        }
-                    }
+        dialog.showAndWait()
+                .ifPresent(
+                        newStatusDisplay -> {
+                            String newStatusCode = statusMap.get(newStatusDisplay);
+                            if (newStatusCode != null
+                                    && !newStatusCode.equals(currentTicket.getStatus())) {
+                                currentTicket.setStatus(newStatusCode);
+                                ServiceTicketApi api =
+                                        RetrofitClient.getClient().create(ServiceTicketApi.class);
+                                api.updateTicket(currentTicket.getId(), currentTicket)
+                                        .enqueue(
+                                                new Callback<ServiceTicketDTO>() {
+                                                    @Override
+                                                    public void onResponse(
+                                                            Call<ServiceTicketDTO> call,
+                                                            Response<ServiceTicketDTO> response) {
+                                                        if (response.isSuccessful()) {
+                                                            Platform.runLater(
+                                                                    () -> {
+                                                                        currentTicket =
+                                                                                response.body();
+                                                                        updateUI();
+                                                                        AlertHelper.showAlert(
+                                                                                Alert.AlertType
+                                                                                        .INFORMATION,
+                                                                                lblStatus
+                                                                                        .getScene()
+                                                                                        .getWindow(),
+                                                                                resourceBundle
+                                                                                        .getString(
+                                                                                                "dialog.title.success"),
+                                                                                resourceBundle
+                                                                                        .getString(
+                                                                                                "msg.update.success"));
+                                                                    });
+                                                        } else {
+                                                            // Handle permission errors (403, 500)
+                                                            // by showing error and closing window
+                                                            Platform.runLater(
+                                                                    () -> {
+                                                                        String errorMsg =
+                                                                                "Durum"
+                                                                                    + " güncellenemedi.";
+                                                                        if (response.code() == 403
+                                                                                || response.code()
+                                                                                        == 500) {
+                                                                            errorMsg =
+                                                                                    "Bu servisi"
+                                                                                        + " güncelleme"
+                                                                                        + " yetkiniz"
+                                                                                        + " bulunmamaktadır."
+                                                                                        + " Sadece"
+                                                                                        + " size"
+                                                                                        + " atanmış"
+                                                                                        + " servisleri"
+                                                                                        + " güncelleyebilirsiniz.";
+                                                                        }
+                                                                        AlertHelper.showAlert(
+                                                                                Alert.AlertType
+                                                                                        .ERROR,
+                                                                                lblStatus
+                                                                                        .getScene()
+                                                                                        .getWindow(),
+                                                                                resourceBundle
+                                                                                        .getString(
+                                                                                                "dialog.title.error"),
+                                                                                errorMsg);
+                                                                        // Close the ticket details
+                                                                        // window and return to
+                                                                        // service list
+                                                                        lblStatus
+                                                                                .getScene()
+                                                                                .getWindow()
+                                                                                .hide();
+                                                                    });
+                                                        }
+                                                    }
 
-                    @Override
-                    public void onFailure(Call<ServiceTicketDTO> call, Throwable t) {
-                        Platform.runLater(() -> {
-                            AlertHelper.showAlert(Alert.AlertType.ERROR, lblStatus.getScene().getWindow(),
-                                    resourceBundle.getString("dialog.title.error"),
-                                    "Bağlantı hatası: " + t.getMessage());
-                            lblStatus.getScene().getWindow().hide();
+                                                    @Override
+                                                    public void onFailure(
+                                                            Call<ServiceTicketDTO> call,
+                                                            Throwable t) {
+                                                        Platform.runLater(
+                                                                () -> {
+                                                                    AlertHelper.showAlert(
+                                                                            Alert.AlertType.ERROR,
+                                                                            lblStatus
+                                                                                    .getScene()
+                                                                                    .getWindow(),
+                                                                            resourceBundle
+                                                                                    .getString(
+                                                                                            "dialog.title.error"),
+                                                                            "Bağlantı hatası: "
+                                                                                    + t
+                                                                                            .getMessage());
+                                                                    lblStatus
+                                                                            .getScene()
+                                                                            .getWindow()
+                                                                            .hide();
+                                                                });
+                                                    }
+                                                });
+                            }
                         });
-                    }
-                });
-            }
-        });
     }
 
     private String getStatusTranslation(String status) {
@@ -886,7 +1210,9 @@ public class TicketDetailsController {
 
     @FXML
     private void handleWhatsAppClick() {
-        if (lblCustomerPhone.getText() != null && !lblCustomerPhone.getText().trim().isEmpty() && !lblCustomerPhone.getText().equals("-")) {
+        if (lblCustomerPhone.getText() != null
+                && !lblCustomerPhone.getText().trim().isEmpty()
+                && !lblCustomerPhone.getText().equals("-")) {
             WhatsAppHelper.openWhatsApp(lblCustomerPhone.getText());
         } else {
             AlertHelper.showAlert(Alert.AlertType.WARNING, lblStatus.getScene().getWindow(),
@@ -1025,76 +1351,121 @@ public class TicketDetailsController {
     private void updateExpense(ServiceTicketExpenseDTO expense) {
         ServiceTicketExpenseApi api = RetrofitClient.getClient().create(ServiceTicketExpenseApi.class);
         api.updateExpense(currentTicket.getId(), expense.getId(), expense)
-                .enqueue(new Callback<ServiceTicketExpenseDTO>() {
-                    @Override
-                    public void onResponse(Call<ServiceTicketExpenseDTO> call,
-                            Response<ServiceTicketExpenseDTO> response) {
-                        Platform.runLater(() -> {
-                            if (response.isSuccessful()) {
-                                loadExpenses();
-                                AlertHelper.showAlert(Alert.AlertType.INFORMATION,
-                                        lblStatus.getScene().getWindow(), "Başarılı", "Dış gider güncellendi");
-                            } else {
-                                AlertHelper.showAlert(Alert.AlertType.ERROR, lblStatus.getScene().getWindow(),
-                                        "Hata", "Gider güncellenemedi: " + response.code());
+                .enqueue(
+                        new Callback<ServiceTicketExpenseDTO>() {
+                            @Override
+                            public void onResponse(
+                                    Call<ServiceTicketExpenseDTO> call,
+                                    Response<ServiceTicketExpenseDTO> response) {
+                                Platform.runLater(
+                                        () -> {
+                                            if (response.isSuccessful()) {
+                                                loadExpenses();
+                                                AlertHelper.showAlert(
+                                                        Alert.AlertType.INFORMATION,
+                                                        lblStatus.getScene().getWindow(),
+                                                        "Başarılı",
+                                                        "Dış gider güncellendi");
+                                            } else {
+                                                AlertHelper.showAlert(
+                                                        Alert.AlertType.ERROR,
+                                                        lblStatus.getScene().getWindow(),
+                                                        "Hata",
+                                                        "Gider güncellenemedi: " + response.code());
+                                            }
+                                        });
+                            }
+
+                            @Override
+                            public void onFailure(Call<ServiceTicketExpenseDTO> call, Throwable t) {
+                                Platform.runLater(
+                                        () ->
+                                                AlertHelper.showAlert(
+                                                        Alert.AlertType.ERROR,
+                                                        lblStatus.getScene().getWindow(),
+                                                        "Hata",
+                                                        "Bağlantı hatası: " + t.getMessage()));
                             }
                         });
-                    }
-
-                    @Override
-                    public void onFailure(Call<ServiceTicketExpenseDTO> call, Throwable t) {
-                        Platform.runLater(() -> AlertHelper.showAlert(Alert.AlertType.ERROR,
-                                lblStatus.getScene().getWindow(), "Hata", "Bağlantı hatası: " + t.getMessage()));
-                    }
-                });
     }
 
     private void saveExpense(ServiceTicketExpenseDTO expense) {
         ServiceTicketExpenseApi api = RetrofitClient.getClient().create(ServiceTicketExpenseApi.class);
-        api.addExpense(currentTicket.getId(), expense).enqueue(new Callback<ServiceTicketExpenseDTO>() {
-            @Override
-            public void onResponse(Call<ServiceTicketExpenseDTO> call, Response<ServiceTicketExpenseDTO> response) {
-                if (response.isSuccessful()) {
-                    Platform.runLater(() -> {
-                        loadExpenses();
-                        AlertHelper.showAlert(Alert.AlertType.INFORMATION, lblStatus.getScene().getWindow(),
-                                "Başarılı", "Dış gider eklendi");
-                    });
-                } else {
-                    Platform.runLater(() -> AlertHelper.showAlert(Alert.AlertType.ERROR,
-                            lblStatus.getScene().getWindow(), "Hata", "Gider eklenemedi: " + response.code()));
-                }
-            }
+        api.addExpense(currentTicket.getId(), expense)
+                .enqueue(
+                        new Callback<ServiceTicketExpenseDTO>() {
+                            @Override
+                            public void onResponse(
+                                    Call<ServiceTicketExpenseDTO> call,
+                                    Response<ServiceTicketExpenseDTO> response) {
+                                if (response.isSuccessful()) {
+                                    Platform.runLater(
+                                            () -> {
+                                                loadExpenses();
+                                                AlertHelper.showAlert(
+                                                        Alert.AlertType.INFORMATION,
+                                                        lblStatus.getScene().getWindow(),
+                                                        "Başarılı",
+                                                        "Dış gider eklendi");
+                                            });
+                                } else {
+                                    Platform.runLater(
+                                            () ->
+                                                    AlertHelper.showAlert(
+                                                            Alert.AlertType.ERROR,
+                                                            lblStatus.getScene().getWindow(),
+                                                            "Hata",
+                                                            "Gider eklenemedi: "
+                                                                    + response.code()));
+                                }
+                            }
 
-            @Override
-            public void onFailure(Call<ServiceTicketExpenseDTO> call, Throwable t) {
-                Platform.runLater(() -> AlertHelper.showAlert(Alert.AlertType.ERROR,
-                        lblStatus.getScene().getWindow(), "Hata", "Bağlantı hatası: " + t.getMessage()));
-            }
-        });
+                            @Override
+                            public void onFailure(Call<ServiceTicketExpenseDTO> call, Throwable t) {
+                                Platform.runLater(
+                                        () ->
+                                                AlertHelper.showAlert(
+                                                        Alert.AlertType.ERROR,
+                                                        lblStatus.getScene().getWindow(),
+                                                        "Hata",
+                                                        "Bağlantı hatası: " + t.getMessage()));
+                            }
+                        });
     }
 
     private void deleteExpense(ServiceTicketExpenseDTO expense) {
         if (AlertHelper.showConfirmation(lblStatus.getScene().getWindow(), "Dış Gideri Sil",
                 "Bu dış gideri silmek istediğinizden emin misiniz?")) {
                 ServiceTicketExpenseApi api = RetrofitClient.getClient().create(ServiceTicketExpenseApi.class);
-                api.deleteExpense(currentTicket.getId(), expense.getId()).enqueue(new Callback<Void>() {
-                    @Override
-                    public void onResponse(Call<Void> call, Response<Void> response) {
-                        if (response.isSuccessful()) {
-                            Platform.runLater(() -> loadExpenses());
-                        } else {
-                            Platform.runLater(() -> AlertHelper.showAlert(Alert.AlertType.ERROR,
-                                    lblStatus.getScene().getWindow(), "Hata", "Silinemedi: " + response.code()));
-                        }
-                    }
+            api.deleteExpense(currentTicket.getId(), expense.getId())
+                    .enqueue(
+                            new Callback<Void>() {
+                                @Override
+                                public void onResponse(Call<Void> call, Response<Void> response) {
+                                    if (response.isSuccessful()) {
+                                        Platform.runLater(() -> loadExpenses());
+                                    } else {
+                                        Platform.runLater(
+                                                () ->
+                                                        AlertHelper.showAlert(
+                                                                Alert.AlertType.ERROR,
+                                                                lblStatus.getScene().getWindow(),
+                                                                "Hata",
+                                                                "Silinemedi: " + response.code()));
+                                    }
+                                }
 
-                    @Override
-                    public void onFailure(Call<Void> call, Throwable t) {
-                        Platform.runLater(() -> AlertHelper.showAlert(Alert.AlertType.ERROR,
-                                lblStatus.getScene().getWindow(), "Hata", t.getMessage()));
-                    }
-                });
+                                @Override
+                                public void onFailure(Call<Void> call, Throwable t) {
+                                    Platform.runLater(
+                                            () ->
+                                                    AlertHelper.showAlert(
+                                                            Alert.AlertType.ERROR,
+                                                            lblStatus.getScene().getWindow(),
+                                                            "Hata",
+                                                            t.getMessage()));
+                                }
+                            });
         }
     }
 
@@ -1194,7 +1565,8 @@ public class TicketDetailsController {
         if (button == null) return;
         button.setDisable(busy);
         button.setText(busy ? busyText : idleText);
-        if (busy && !button.getStyleClass().contains("button-busy")) button.getStyleClass().add("button-busy");
+        if (busy && !button.getStyleClass().contains("button-busy"))
+            button.getStyleClass().add("button-busy");
         if (!busy) button.getStyleClass().remove("button-busy");
     }
 
@@ -1284,32 +1656,57 @@ public class TicketDetailsController {
         AuthRequest authRequest = new AuthRequest(
                 com.pusula.desktop.util.SessionManager.getUsername(), password);
         ServiceTicketApi api = RetrofitClient.getClient().create(ServiceTicketApi.class);
-        api.reopenCompletedService(currentTicket.getId(), authRequest).enqueue(new Callback<ServiceTicketDTO>() {
-            @Override
-            public void onResponse(Call<ServiceTicketDTO> call, Response<ServiceTicketDTO> response) {
-                Platform.runLater(() -> {
-                    if (response.isSuccessful() && response.body() != null) {
-                        currentTicket = response.body();
-                        updateUI();
-                        loadUsedParts();
-                        loadExpenses();
-                        AlertHelper.showSuccess(lblStatus.getScene().getWindow(), "Fiş Yeniden Açıldı",
-                                "Fiş artık normal bir açık servis gibi düzenlenebilir. Parça, dış gider, not ve teknisyen değişikliklerinden sonra yeniden kapatın.");
-                    } else {
-                        String message = com.pusula.desktop.util.ApiErrorHelper.message(
-                                response, "Fiş yeniden açılamadı. Şifrenizi ve cari durumunu kontrol edin.");
-                        AlertHelper.showAlert(Alert.AlertType.ERROR, lblStatus.getScene().getWindow(),
-                                "Fiş Yeniden Açılamadı", message);
-                    }
-                });
-            }
+        api.reopenCompletedService(currentTicket.getId(), authRequest)
+                .enqueue(
+                        new Callback<ServiceTicketDTO>() {
+                            @Override
+                            public void onResponse(
+                                    Call<ServiceTicketDTO> call,
+                                    Response<ServiceTicketDTO> response) {
+                                Platform.runLater(
+                                        () -> {
+                                            if (response.isSuccessful()
+                                                    && response.body() != null) {
+                                                currentTicket = response.body();
+                                                updateUI();
+                                                loadUsedParts();
+                                                loadExpenses();
+                                                AlertHelper.showSuccess(
+                                                        lblStatus.getScene().getWindow(),
+                                                        "Fiş Yeniden Açıldı",
+                                                        "Fiş artık normal bir açık servis gibi"
+                                                            + " düzenlenebilir. Parça, dış gider,"
+                                                            + " not ve teknisyen değişikliklerinden"
+                                                            + " sonra yeniden kapatın.");
+                                            } else {
+                                                String message =
+                                                        com.pusula.desktop.util.ApiErrorHelper
+                                                                .message(
+                                                                        response,
+                                                                        "Fiş yeniden açılamadı."
+                                                                            + " Şifrenizi ve cari"
+                                                                            + " durumunu kontrol"
+                                                                            + " edin.");
+                                                AlertHelper.showAlert(
+                                                        Alert.AlertType.ERROR,
+                                                        lblStatus.getScene().getWindow(),
+                                                        "Fiş Yeniden Açılamadı",
+                                                        message);
+                                            }
+                                        });
+                            }
 
-            @Override
-            public void onFailure(Call<ServiceTicketDTO> call, Throwable t) {
-                Platform.runLater(() -> AlertHelper.showAlert(Alert.AlertType.ERROR,
-                        lblStatus.getScene().getWindow(), "Fiş Yeniden Açılamadı", t.getMessage()));
-            }
-        });
+                            @Override
+                            public void onFailure(Call<ServiceTicketDTO> call, Throwable t) {
+                                Platform.runLater(
+                                        () ->
+                                                AlertHelper.showAlert(
+                                                        Alert.AlertType.ERROR,
+                                                        lblStatus.getScene().getWindow(),
+                                                        "Fiş Yeniden Açılamadı",
+                                                        t.getMessage()));
+                            }
+                        });
     }
 
     private void openParentTicket(Long parentId) {
@@ -1370,33 +1767,55 @@ public class TicketDetailsController {
         if (currentTicket == null)
             return;
 
-        if (AlertHelper.showConfirmation(lblStatus.getScene().getWindow(), "Servisi İptal Et",
-                "Bu servisi iptal etmek istediğinizden emin misiniz? Kullanılan parçalar stoğa iade edilecektir.")) {
+        if (AlertHelper.showConfirmation(
+                lblStatus.getScene().getWindow(),
+                "Servisi İptal Et",
+                "Bu servisi iptal etmek istediğinizden emin misiniz? Kullanılan parçalar stoğa iade"
+                    + " edilecektir.")) {
                 ServiceTicketApi api = RetrofitClient.getClient().create(ServiceTicketApi.class);
-                api.cancelService(currentTicket.getId()).enqueue(new Callback<ServiceTicketDTO>() {
-                    @Override
-                    public void onResponse(Call<ServiceTicketDTO> call, Response<ServiceTicketDTO> response) {
-                        if (response.isSuccessful() && response.body() != null) {
-                            Platform.runLater(() -> {
-                                currentTicket = response.body();
-                                updateUI();
-                                AlertHelper.showSuccess(lblStatus.getScene().getWindow(),
-                                        "Servis İptal Edildi", "Kullanılan parçalar stoğa iade edildi.");
-                            });
-                        } else {
-                            String message = com.pusula.desktop.util.ApiErrorHelper.message(
-                                    response, "Servis iptal edilemedi.");
-                            Platform.runLater(() -> AlertHelper.showAlert(Alert.AlertType.ERROR,
-                                    lblStatus.getScene().getWindow(), "İptal Başarısız", message));
-                        }
-                    }
+            api.cancelService(currentTicket.getId())
+                    .enqueue(
+                            new Callback<ServiceTicketDTO>() {
+                                @Override
+                                public void onResponse(
+                                        Call<ServiceTicketDTO> call,
+                                        Response<ServiceTicketDTO> response) {
+                                    if (response.isSuccessful() && response.body() != null) {
+                                        Platform.runLater(
+                                                () -> {
+                                                    currentTicket = response.body();
+                                                    updateUI();
+                                                    AlertHelper.showSuccess(
+                                                            lblStatus.getScene().getWindow(),
+                                                            "Servis İptal Edildi",
+                                                            "Kullanılan parçalar stoğa iade"
+                                                                + " edildi.");
+                                                });
+                                    } else {
+                                        String message =
+                                                com.pusula.desktop.util.ApiErrorHelper.message(
+                                                        response, "Servis iptal edilemedi.");
+                                        Platform.runLater(
+                                                () ->
+                                                        AlertHelper.showAlert(
+                                                                Alert.AlertType.ERROR,
+                                                                lblStatus.getScene().getWindow(),
+                                                                "İptal Başarısız",
+                                                                message));
+                                    }
+                                }
 
-                    @Override
-                    public void onFailure(Call<ServiceTicketDTO> call, Throwable t) {
-                        Platform.runLater(() -> AlertHelper.showAlert(Alert.AlertType.ERROR,
-                                lblStatus.getScene().getWindow(), "Hata", t.getMessage()));
-                    }
-                });
+                                @Override
+                                public void onFailure(Call<ServiceTicketDTO> call, Throwable t) {
+                                    Platform.runLater(
+                                            () ->
+                                                    AlertHelper.showAlert(
+                                                            Alert.AlertType.ERROR,
+                                                            lblStatus.getScene().getWindow(),
+                                                            "Hata",
+                                                            t.getMessage()));
+                                }
+                            });
         }
     }
 
@@ -1410,7 +1829,9 @@ public class TicketDetailsController {
     }
 
     private static String formatQuantity(BigDecimal quantity) {
-        return quantity == null ? "0" : quantity.stripTrailingZeros().toPlainString().replace('.', ',');
+        return quantity == null
+                ? "0"
+                : quantity.stripTrailingZeros().toPlainString().replace('.', ',');
     }
 
     private static String unitShort(String unit) {
@@ -1425,20 +1846,35 @@ public class TicketDetailsController {
 
     @FXML
     private void handleCompleteService() {
+        if (currentTicket != null
+                && currentTicket.getQuoteLines().stream().anyMatch(l -> l.used() == null)) {
+            AlertHelper.showAlert(
+                    Alert.AlertType.INFORMATION,
+                    lblStatus.getScene().getWindow(),
+                    "Fiş kalemleri",
+                    "Önce teklif kalemlerinde kullanılan adetleri onaylayın.");
+            return;
+        }
         if (currentTicket == null) return;
         BigDecimal partsTotal = usedPartsList.stream().map(part -> {
             BigDecimal price = part.getSellingPriceSnapshot() == null ? BigDecimal.ZERO : part.getSellingPriceSnapshot();
             BigDecimal quantity = part.getQuantityUsed() == null ? BigDecimal.ZERO : part.getQuantityUsed();
             return price.multiply(quantity);
         }).reduce(BigDecimal.ZERO, BigDecimal::add);
-        new com.pusula.desktop.util.ServiceCollectionDialog(lblStatus.getScene().getWindow(),
-                currentTicket, partsTotal, completed -> {
-                    currentTicket = completed;
-                    updateUI();
-                    AlertHelper.showAlert(Alert.AlertType.INFORMATION, lblStatus.getScene().getWindow(),
-                            resourceBundle.getString("dialog.title.success"),
-                            resourceBundle.getString("dialog.complete.success"));
-                }).show();
+        new com.pusula.desktop.util.ServiceCollectionDialog(
+                        lblStatus.getScene().getWindow(),
+                        currentTicket,
+                        partsTotal.add(currentTicket.getQuotePartsTotal()),
+                        completed -> {
+                            currentTicket = completed;
+                            updateUI();
+                            AlertHelper.showAlert(
+                                    Alert.AlertType.INFORMATION,
+                                    lblStatus.getScene().getWindow(),
+                                    resourceBundle.getString("dialog.title.success"),
+                                    resourceBundle.getString("dialog.complete.success"));
+                        })
+                .show();
     }
 
     @FXML
@@ -1460,56 +1896,76 @@ public class TicketDetailsController {
 
     private void downloadServicePdf(Long ticketId, File destination) {
         ReportApi reportApi = RetrofitClient.getClient().create(ReportApi.class);
-        reportApi.downloadServiceReport(ticketId).enqueue(new Callback<ResponseBody>() {
-            @Override
-            public void onResponse(Call<ResponseBody> call, Response<ResponseBody> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    try {
-                        byte[] bytes = response.body().bytes();
-                        Files.write(destination.toPath(), bytes);
+        reportApi
+                .downloadServiceReport(ticketId)
+                .enqueue(
+                        new Callback<ResponseBody>() {
+                            @Override
+                            public void onResponse(
+                                    Call<ResponseBody> call, Response<ResponseBody> response) {
+                                if (response.isSuccessful() && response.body() != null) {
+                                    try {
+                                        byte[] bytes = response.body().bytes();
+                                        Files.write(destination.toPath(), bytes);
 
-                        Platform.runLater(() -> {
-                            AlertHelper.showAlert(Alert.AlertType.INFORMATION,
-                                    lblStatus.getScene().getWindow(),
-                                    resourceBundle.getString("dialog.title.success"),
-                                    resourceBundle.getString("report.save_success"));
+                                        Platform.runLater(
+                                                () -> {
+                                                    AlertHelper.showAlert(
+                                                            Alert.AlertType.INFORMATION,
+                                                            lblStatus.getScene().getWindow(),
+                                                            resourceBundle.getString(
+                                                                    "dialog.title.success"),
+                                                            resourceBundle.getString(
+                                                                    "report.save_success"));
 
-                            // Optional: Auto-open PDF
-                            try {
-                                if (java.awt.Desktop.isDesktopSupported()) {
-                                    java.awt.Desktop.getDesktop().open(destination);
+                                                    // Optional: Auto-open PDF
+                                                    try {
+                                                        if (java.awt.Desktop.isDesktopSupported()) {
+                                                            java.awt.Desktop.getDesktop()
+                                                                    .open(destination);
+                                                        }
+                                                    } catch (Exception e) {
+                                                        // Silently fail if can't open
+                                                    }
+                                                });
+                                    } catch (Exception e) {
+                                        Platform.runLater(
+                                                () -> {
+                                                    AlertHelper.showAlert(
+                                                            Alert.AlertType.ERROR,
+                                                            lblStatus.getScene().getWindow(),
+                                                            resourceBundle.getString(
+                                                                    "dialog.title.error"),
+                                                            resourceBundle.getString(
+                                                                            "report.save_error")
+                                                                    + ": "
+                                                                    + e.getMessage());
+                                                });
+                                    }
+                                } else {
+                                    Platform.runLater(
+                                            () -> {
+                                                AlertHelper.showAlert(
+                                                        Alert.AlertType.ERROR,
+                                                        lblStatus.getScene().getWindow(),
+                                                        resourceBundle.getString(
+                                                                "dialog.title.error"),
+                                                        "PDF oluşturulamadı: " + response.code());
+                                            });
                                 }
-                            } catch (Exception e) {
-                                // Silently fail if can't open
+                            }
+
+                            @Override
+                            public void onFailure(Call<ResponseBody> call, Throwable t) {
+                                Platform.runLater(
+                                        () -> {
+                                            AlertHelper.showAlert(
+                                                    Alert.AlertType.ERROR,
+                                                    lblStatus.getScene().getWindow(),
+                                                    resourceBundle.getString("dialog.title.error"),
+                                                    t.getMessage());
+                                        });
                             }
                         });
-                    } catch (Exception e) {
-                        Platform.runLater(() -> {
-                            AlertHelper.showAlert(Alert.AlertType.ERROR,
-                                    lblStatus.getScene().getWindow(),
-                                    resourceBundle.getString("dialog.title.error"),
-                                    resourceBundle.getString("report.save_error") + ": " + e.getMessage());
-                        });
-                    }
-                } else {
-                    Platform.runLater(() -> {
-                        AlertHelper.showAlert(Alert.AlertType.ERROR,
-                                lblStatus.getScene().getWindow(),
-                                resourceBundle.getString("dialog.title.error"),
-                                "PDF oluşturulamadı: " + response.code());
-                    });
-                }
-            }
-
-            @Override
-            public void onFailure(Call<ResponseBody> call, Throwable t) {
-                Platform.runLater(() -> {
-                    AlertHelper.showAlert(Alert.AlertType.ERROR,
-                            lblStatus.getScene().getWindow(),
-                            resourceBundle.getString("dialog.title.error"),
-                            t.getMessage());
-                });
-            }
-        });
     }
 }

@@ -11,30 +11,29 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
 public class ProposalService {
 
+    private final QuoteStockService quoteStock;
     private final ProposalRepository proposalRepository;
     private final ProposalItemRepository proposalItemRepository;
     private final CustomerRepository customerRepository;
     private final UserRepository userRepository;
     private final ServiceTicketRepository serviceTicketRepository;
     private final InventoryRepository inventoryRepository;
-    private final ServiceUsedPartRepository serviceUsedPartRepository;
     private final FeatureService featureService;
 
-    public ProposalService(ProposalRepository proposalRepository,
+    public ProposalService(
+            ProposalRepository proposalRepository,
             ProposalItemRepository proposalItemRepository,
             CustomerRepository customerRepository,
             UserRepository userRepository,
             ServiceTicketRepository serviceTicketRepository,
             InventoryRepository inventoryRepository,
-            ServiceUsedPartRepository serviceUsedPartRepository,
+            QuoteStockService quoteStock,
             FeatureService featureService) {
         this.proposalRepository = proposalRepository;
         this.proposalItemRepository = proposalItemRepository;
@@ -42,16 +41,23 @@ public class ProposalService {
         this.userRepository = userRepository;
         this.serviceTicketRepository = serviceTicketRepository;
         this.inventoryRepository = inventoryRepository;
-        this.serviceUsedPartRepository = serviceUsedPartRepository;
+        this.quoteStock = quoteStock;
         this.featureService = featureService;
     }
 
+    public List<String> recentServices(Long companyId) {
+        return proposalItemRepository.recentServices(
+                companyId, org.springframework.data.domain.PageRequest.of(0, 100));
+    }
+
+    @Transactional(readOnly = true)
     public List<ProposalDTO> getAllByCompany(Long companyId) {
         return proposalRepository.findByCompanyId(companyId).stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public ProposalDTO getById(Long id, Long companyId) {
         return proposalRepository.findByIdAndCompanyId(id, companyId)
                 .map(this::mapToDTO)
@@ -98,6 +104,14 @@ public class ProposalService {
     public ProposalDTO update(Long id, Long companyId, ProposalDTO dto) {
         Proposal proposal = proposalRepository.findByIdAndCompanyIdForUpdate(id, companyId)
                 .orElseThrow(() -> new RuntimeException("Teklif bulunamadı"));
+        if (proposal.getGeneratedServiceTicketId() != null)
+            throw new IllegalStateException("Fişe dönüştürülmüş teklif değiştirilemez.");
+        if (proposal.getItems().stream().anyMatch(it -> it.getLineKind() != null)
+                && (dto.getItems() == null
+                        || dto.getItems().stream().anyMatch(it -> it.getLineKind() == null)))
+            throw new IllegalArgumentException(
+                    "Bu teklifi düzenlemek için kalem türlerini destekleyen sürümden tüm satırları"
+                        + " eşleştirin.");
         validateCustomerOwnership(dto.getCustomerId(), companyId);
 
         Proposal.ProposalStatus oldStatus = proposal.getStatus();
@@ -154,69 +168,23 @@ public class ProposalService {
         }
         featureService.checkQuota(proposal.getCompanyId(), "TICKETS");
 
-        Map<Long, Integer> requiredStock = new LinkedHashMap<>();
-        for (ProposalItem item : proposal.getItems()) {
-            if (item.getInventoryId() != null) {
-                requiredStock.merge(item.getInventoryId(), item.getQuantity(), Integer::sum);
-            }
-        }
-
-        Map<Long, Inventory> lockedInventory = new LinkedHashMap<>();
-        for (Map.Entry<Long, Integer> requirement : requiredStock.entrySet()) {
-            Inventory inventory = inventoryRepository
-                    .findByIdAndCompanyIdForUpdate(requirement.getKey(), proposal.getCompanyId())
-                    .orElseThrow(() -> new RuntimeException("Teklifteki envanter ürünü artık bulunamıyor (ID: "
-                            + requirement.getKey() + ")"));
-            BigDecimal available = inventory.getQuantity() != null ? inventory.getQuantity() : BigDecimal.ZERO;
-            if (available.compareTo(BigDecimal.valueOf(requirement.getValue())) < 0) {
-                throw new RuntimeException(inventory.getPartName() + " için stok yetersiz. Gerekli: "
-                        + requirement.getValue() + ", mevcut: " + available);
-            }
-            lockedInventory.put(requirement.getKey(), inventory);
-        }
-
-        // Build description from items
-        StringBuilder description = new StringBuilder("Teklif #" + proposal.getId() + "\n");
-        for (ProposalItem item : proposal.getItems()) {
-            description.append("• ").append(item.getDescription())
-                    .append(" (").append(item.getQuantity()).append(" adet)\n");
-        }
-
+        if (proposal.getItems().isEmpty())
+            throw new IllegalArgumentException("Teklifte en az bir kalem olmalı.");
+        TicketPlan plan = quoteStock.reserve(proposal);
         ServiceTicket ticket = new ServiceTicket();
         ticket.setCompanyId(proposal.getCompanyId());
         ticket.setCustomerId(proposal.getCustomerId());
-        ticket.setDescription(description.toString());
+        ticket.setDescription(
+                "Teklif #"
+                        + proposal.getId()
+                        + (proposal.getTitle() == null ? "" : " — " + proposal.getTitle()));
+        ticket.setNotes(proposal.getNote());
+        ticket.setQuotePlan(plan);
         ticket.setStatus(ServiceTicket.TicketStatus.PENDING);
         ticket.setScheduledDate(LocalDateTime.now());
         ticket.setCollectedAmount(BigDecimal.ZERO);
-
-        ServiceTicket savedTicket = serviceTicketRepository.save(ticket);
-        proposal.setGeneratedServiceTicketId(savedTicket.getId());
+        proposal.setGeneratedServiceTicketId(serviceTicketRepository.save(ticket).getId());
         proposalRepository.save(proposal);
-
-        for (Map.Entry<Long, Integer> requirement : requiredStock.entrySet()) {
-            Inventory inventory = lockedInventory.get(requirement.getKey());
-            inventory.setQuantity(inventory.getQuantity().subtract(BigDecimal.valueOf(requirement.getValue())));
-            inventoryRepository.save(inventory);
-        }
-
-        for (ProposalItem item : proposal.getItems()) {
-            if (item.getInventoryId() == null) {
-                continue;
-            }
-            Inventory inventory = lockedInventory.get(item.getInventoryId());
-            ServiceUsedPart usedPart = ServiceUsedPart.builder()
-                    .companyId(proposal.getCompanyId())
-                    .serviceTicket(savedTicket)
-                    .inventory(inventory)
-                    .quantityUsed(BigDecimal.valueOf(item.getQuantity()))
-                    .unitOfMeasure(inventory.getUnitOfMeasure())
-                    .sellingPriceSnapshot(item.getUnitPrice())
-                    .buyingPriceSnapshot(item.getUnitCost())
-                    .sourceVehicleId(null)
-                    .build();
-            serviceUsedPartRepository.save(usedPart);
-        }
         featureService.incrementUsage(proposal.getCompanyId(), "TICKETS");
     }
 
@@ -227,11 +195,17 @@ public class ProposalService {
 
     @Transactional
     public ProposalDTO convertToJob(Long id, Long companyId) {
-        Proposal proposal = proposalRepository.findByIdAndCompanyIdForUpdate(id, companyId)
-                .orElseThrow(() -> new RuntimeException("Teklif bulunamadı veya erişim reddedildi."));
+        Proposal proposal =
+                proposalRepository
+                        .findByIdAndCompanyIdForUpdate(id, companyId)
+                        .orElseThrow(
+                                () ->
+                                        new RuntimeException(
+                                                "Teklif bulunamadı veya erişim reddedildi."));
 
         if (proposal.getStatus() == Proposal.ProposalStatus.APPROVED) {
-            throw new RuntimeException("Teklif zaten işe dönüştürülmüş");
+            if (proposal.getGeneratedServiceTicketId() != null) return mapToDTO(proposal);
+            throw new RuntimeException("Onaylı teklifin fiş bağlantısı eksik.");
         }
         if (proposal.getStatus() == Proposal.ProposalStatus.REJECTED) {
             throw new RuntimeException("Reddedilen teklif işe dönüştürülemez");
@@ -251,7 +225,8 @@ public class ProposalService {
                 .map(ProposalItem::getTotalPrice)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal taxRate = proposal.getTaxRate() != null ? proposal.getTaxRate() : new BigDecimal("20");
+        BigDecimal taxRate =
+                proposal.getTaxRate() != null ? proposal.getTaxRate() : new BigDecimal("20");
         BigDecimal discount = proposal.getDiscount() != null ? proposal.getDiscount() : BigDecimal.ZERO;
 
         BigDecimal taxAmount = subtotal.multiply(taxRate).divide(new BigDecimal("100"));
@@ -278,20 +253,31 @@ public class ProposalService {
                 .filter(p -> p != null)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        BigDecimal taxRate = proposal.getTaxRate() != null ? proposal.getTaxRate() : new BigDecimal("20");
+        BigDecimal taxRate =
+                proposal.getTaxRate() != null ? proposal.getTaxRate() : new BigDecimal("20");
         BigDecimal taxAmount = subtotal.multiply(taxRate).divide(new BigDecimal("100"));
 
-        List<ProposalItemDTO> items = proposal.getItems().stream()
-                .map(item -> ProposalItemDTO.builder()
-                        .id(item.getId())
-                        .inventoryId(item.getInventoryId())
-                        .description(item.getDescription())
-                        .quantity(item.getQuantity())
-                        .unitCost(isAdmin() ? item.getUnitCost() : null) // Filter for non-admins
-                        .unitPrice(item.getUnitPrice())
-                        .totalPrice(item.getTotalPrice())
-                        .build())
-                .collect(Collectors.toList());
+        List<ProposalItemDTO> items =
+                proposal.getItems().stream()
+                        .map(
+                                item ->
+                                        ProposalItemDTO.builder()
+                                                .id(item.getId())
+                                                .lineKind(item.getLineKind())
+                                                .deviceId(item.getDeviceId())
+                                                .warrantyMonths(item.getWarrantyMonths())
+                                                .warrantyProvider(item.getWarrantyProvider())
+                                                .inventoryId(item.getInventoryId())
+                                                .description(item.getDescription())
+                                                .quantity(item.getQuantity())
+                                                .unitCost(
+                                                        isAdmin()
+                                                                ? item.getUnitCost()
+                                                                : null) // Filter for non-admins
+                                                .unitPrice(item.getUnitPrice())
+                                                .totalPrice(item.getTotalPrice())
+                                                .build())
+                        .collect(Collectors.toList());
 
         return ProposalDTO.builder()
                 .id(proposal.getId())
@@ -325,6 +311,26 @@ public class ProposalService {
         item.setQuantity(dto.getQuantity());
         item.setInventoryId(dto.getInventoryId());
 
+        String kind = dto.getLineKind();
+        int months = java.util.Objects.requireNonNullElse(dto.getWarrantyMonths(), 0);
+        if (months < 0
+                || months > 600
+                || (months > 0
+                        && !java.util.Set.of("SERVICE", "MANUFACTURER")
+                                .contains(
+                                        java.util.Objects.toString(dto.getWarrantyProvider(), ""))))
+            throw new IllegalArgumentException("Garanti süresi veya sağlayıcısı geçersiz.");
+        if (kind != null
+                && (!java.util.Set.of("DEVICE", "PART", "LABOR").contains(kind)
+                        || "PART".equals(kind) != (dto.getInventoryId() != null)
+                        || "DEVICE".equals(kind) != (dto.getDeviceId() != null)))
+            throw new IllegalArgumentException("Kalem türü ve seçilen kayıt uyuşmuyor.");
+        if (kind == null && (dto.getDeviceId() != null || months > 0))
+            throw new IllegalArgumentException("Kalem türü eksik.");
+        item.setLineKind(kind);
+        item.setDeviceId(dto.getDeviceId());
+        item.setWarrantyMonths(months);
+        item.setWarrantyProvider(months == 0 ? null : dto.getWarrantyProvider());
         BigDecimal unitPrice = dto.getUnitPrice();
         if (dto.getInventoryId() != null) {
             Inventory inventory = inventoryRepository.findByIdAndCompanyId(dto.getInventoryId(), companyId)
@@ -335,11 +341,18 @@ public class ProposalService {
                 unitPrice = defaultMoney(inventory.getSellPrice());
             }
         } else {
+            if ("DEVICE".equals(kind)) {
+                var device = quoteStock.device(companyId, dto.getDeviceId());
+                item.setDescription(device.getBrand() + " " + device.getModel());
+                item.setUnitCost(defaultMoney(device.getBuyingPrice()));
+                if (unitPrice == null) unitPrice = defaultMoney(device.getSellingPrice());
+            } else {
             if (dto.getDescription() == null || dto.getDescription().isBlank()) {
                 throw new RuntimeException("Teklif kalemi açıklaması boş olamaz");
             }
             item.setDescription(dto.getDescription().trim());
             item.setUnitCost(defaultMoney(dto.getUnitCost()));
+            }
         }
 
         if (unitPrice == null || unitPrice.compareTo(BigDecimal.ZERO) < 0) {
@@ -403,6 +416,7 @@ public class ProposalService {
             case REJECTED:
                 break;
         }
-        throw new RuntimeException("Durum geçişine izin verilmiyor: " + oldStatus + " -> " + newStatus);
+        throw new RuntimeException(
+                "Durum geçişine izin verilmiyor: " + oldStatus + " -> " + newStatus);
     }
 }

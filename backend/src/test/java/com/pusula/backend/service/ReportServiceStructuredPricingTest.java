@@ -53,6 +53,102 @@ class ReportServiceStructuredPricingTest {
     }
 
     @Test
+    void quotedReceiptPrintsOnlyAppliedItemsAndTheDeliveredWarranty() throws Exception {
+        var ticket =
+                ServiceTicket.builder()
+                        .id(321L)
+                        .companyId(11L)
+                        .customerId(222L)
+                        .status(ServiceTicket.TicketStatus.COMPLETED)
+                        .createdAt(java.time.LocalDateTime.now())
+                        .build();
+        var p =
+                new com.pusula.backend.entity.TicketPlan(
+                        List.of(
+                                new com.pusula.backend.entity.TicketPlan.Line(
+                                        1,
+                                        "DEVICE",
+                                        9L,
+                                        "Arıtma pompası",
+                                        2,
+                                        new BigDecimal("100"),
+                                        BigDecimal.TEN,
+                                        12,
+                                        "MANUFACTURER",
+                                        1,
+                                        "QA-001",
+                                        false),
+                                new com.pusula.backend.entity.TicketPlan.Line(
+                                        2,
+                                        "LABOR",
+                                        null,
+                                        "Montaj uygulaması",
+                                        1,
+                                        new BigDecimal("50"),
+                                        BigDecimal.ZERO,
+                                        0,
+                                        null,
+                                        1,
+                                        "",
+                                        false),
+                                new com.pusula.backend.entity.TicketPlan.Line(
+                                        3,
+                                        "PART",
+                                        8L,
+                                        "Kullanılmayan test ürünü",
+                                        1,
+                                        BigDecimal.TEN,
+                                        BigDecimal.ONE,
+                                        3,
+                                        "SERVICE",
+                                        0,
+                                        "",
+                                        false)),
+                        new BigDecimal("20"),
+                        BigDecimal.TEN,
+                        null);
+        ticket.setQuotePlan(p.delivered(LocalDate.of(2026, 1, 2)));
+        ticket.setPartsTotal(new BigDecimal("120"));
+        ticket.setLaborFee(new BigDecimal("60"));
+        ticket.setInvoiceTotal(new BigDecimal("170"));
+        ticket.setCollectedAmount(new BigDecimal("170"));
+        ticket.setDiscountAmount(BigDecimal.TEN);
+        when(ticketRepository.findById(321L)).thenReturn(Optional.of(ticket));
+        when(customerRepository.findById(222L))
+                .thenReturn(
+                        Optional.of(
+                                Customer.builder().id(222L).companyId(11L).name("Test").build()));
+        when(companyRepository.findById(11L))
+                .thenReturn(
+                        Optional.of(
+                                com.pusula.backend.entity.Company.builder()
+                                        .id(11L)
+                                        .name("Test")
+                                        .build()));
+        var reader = new PdfReader(service.generateServiceReport(321L));
+        StringBuilder out = new StringBuilder();
+        try {
+            var extractor = new PdfTextExtractor(reader);
+            for (int page = 1; page <= reader.getNumberOfPages(); page++)
+                out.append(extractor.getTextFromPage(page));
+        } finally {
+            reader.close();
+        }
+        var pdf = out.toString();
+        assertTrue(pdf.contains("QA-001"));
+        assertTrue(pdf.contains("2027-01-02"));
+        assertTrue(pdf.contains("Montaj uygulaması"));
+        assertFalse(pdf.contains("Kullanılmayan test ürünü"));
+        assertFalse(pdf.contains("6 (altı)"));
+        assertTrue(
+                pdf.replaceAll("\\s+", "")
+                        .matches(
+                                "(?s).*Montajuygulaması×160[.,]00.*ARATOPLAM:180[.,]00.*FİŞTOPLAMI:170[.,]00.*"),
+                pdf);
+        assertFalse(pdf.contains("İşçilik / Servis Hizmet Bedeli"));
+    }
+
+    @Test
     void monthlyProfitUsesInvoiceRevenueAndSnapshotPartCost() {
         LocalDate completionDate = LocalDate.now().withDayOfMonth(2);
         ServiceTicket ticket = new ServiceTicket();
@@ -164,11 +260,18 @@ class ReportServiceStructuredPricingTest {
         ticket.setCompletedAt(date.atTime(12, 0)); ticket.setCollectionDate(date);
         ticket.setPartsTotal(new BigDecimal("500.00")); ticket.setLaborFee(BigDecimal.ZERO);
         ticket.setDiscountType("AMOUNT"); ticket.setDiscountValue(new BigDecimal("100.00"));
-        ticket.setDiscountAmount(new BigDecimal("100.00")); ticket.setInvoiceTotal(new BigDecimal("400.00"));
-        ticket.setCollectedAmount(new BigDecimal("250.00")); ticket.setOutstandingAmount(new BigDecimal("150.00"));
+        ticket.setDiscountAmount(new BigDecimal("100.00"));
+        ticket.setInvoiceTotal(new BigDecimal("400.00"));
+        ticket.setCollectedAmount(new BigDecimal("250.00"));
+        ticket.setOutstandingAmount(new BigDecimal("150.00"));
         ticket.setPaymentMethod(PaymentMethod.CASH);
-        ServiceUsedPart part = ServiceUsedPart.builder().companyId(10L).quantityUsed(1)
-                .buyingPriceSnapshot(new BigDecimal("200.00")).sellingPriceSnapshot(new BigDecimal("500.00")).build();
+        ServiceUsedPart part =
+                ServiceUsedPart.builder()
+                        .companyId(10L)
+                        .quantityUsed(1)
+                        .buyingPriceSnapshot(new BigDecimal("200.00"))
+                        .sellingPriceSnapshot(new BigDecimal("500.00"))
+                        .build();
         when(ticketRepository.findAll()).thenReturn(List.of(ticket));
         when(expenseRepository.findByCompanyId(10L)).thenReturn(List.of());
         when(usedPartRepository.findByServiceTicketId(100L)).thenReturn(List.of(part));
@@ -178,7 +281,8 @@ class ReportServiceStructuredPricingTest {
         assertEquals(new BigDecimal("200.00"), summary.getNetProfit());
         assertEquals(new BigDecimal("250.00"), summary.getTotalCollected());
         assertEquals(new BigDecimal("150.00"), summary.getCurrentAccountTransferred());
-        when(customerRepository.findById(50L)).thenReturn(Optional.of(Customer.builder().id(50L).name("Test Müşteri").build()));
+        when(customerRepository.findById(50L))
+                .thenReturn(Optional.of(Customer.builder().id(50L).name("Test Müşteri").build()));
         byte[] monthlyPdf = service.generateMonthlyPDF(YearMonth.of(2026, 8), 10L);
         savePreview("monthly-discount.pdf", monthlyPdf);
         PdfReader reader = new PdfReader(monthlyPdf);
@@ -193,16 +297,37 @@ class ReportServiceStructuredPricingTest {
     void servicePdfSeparatesDiscountInstitutionAndCustomerDebt() throws Exception {
         ServiceTicket ticket = new ServiceTicket(); ticket.setId(100L); ticket.setCompanyId(10L); ticket.setCustomerId(50L);
         ticket.setStatus(ServiceTicket.TicketStatus.COMPLETED); ticket.setCompletedAt(java.time.LocalDateTime.of(2026, 8, 5, 12, 0));
-        ticket.setPartsTotal(new BigDecimal("3000.00")); ticket.setLaborFee(new BigDecimal("2000.00"));
-        ticket.setDiscountType("PERCENT"); ticket.setDiscountValue(new BigDecimal("10.00")); ticket.setDiscountAmount(new BigDecimal("500.00"));
-        ticket.setInvoiceTotal(new BigDecimal("4500.00")); ticket.setCollectedAmount(new BigDecimal("1500.00"));
-        ticket.setOutstandingAmount(new BigDecimal("3000.00")); ticket.setBillingPartyAmount(new BigDecimal("2000.00"));
-        ticket.setBillingParty(com.pusula.backend.entity.AccountParty.builder().id(90L).displayName("Test Kurum").build());
+        ticket.setPartsTotal(new BigDecimal("3000.00"));
+        ticket.setLaborFee(new BigDecimal("2000.00"));
+        ticket.setDiscountType("PERCENT");
+        ticket.setDiscountValue(new BigDecimal("10.00"));
+        ticket.setDiscountAmount(new BigDecimal("500.00"));
+        ticket.setInvoiceTotal(new BigDecimal("4500.00"));
+        ticket.setCollectedAmount(new BigDecimal("1500.00"));
+        ticket.setOutstandingAmount(new BigDecimal("3000.00"));
+        ticket.setBillingPartyAmount(new BigDecimal("2000.00"));
+        ticket.setBillingParty(
+                com.pusula.backend.entity.AccountParty.builder()
+                        .id(90L)
+                        .displayName("Test Kurum")
+                        .build());
         when(ticketRepository.findById(100L)).thenReturn(Optional.of(ticket));
-        when(customerRepository.findById(50L)).thenReturn(Optional.of(Customer.builder().id(50L).name("Test Müşteri").build()));
-        when(companyRepository.findById(10L)).thenReturn(Optional.of(com.pusula.backend.entity.Company.builder().id(10L).name("Test").build()));
-        ServiceUsedPart usedPart = ServiceUsedPart.builder().companyId(10L).quantityUsed(1)
-                .sellingPriceSnapshot(new BigDecimal("3000.00")).buyingPriceSnapshot(new BigDecimal("1000.00")).build();
+        when(customerRepository.findById(50L))
+                .thenReturn(Optional.of(Customer.builder().id(50L).name("Test Müşteri").build()));
+        when(companyRepository.findById(10L))
+                .thenReturn(
+                        Optional.of(
+                                com.pusula.backend.entity.Company.builder()
+                                        .id(10L)
+                                        .name("Test")
+                                        .build()));
+        ServiceUsedPart usedPart =
+                ServiceUsedPart.builder()
+                        .companyId(10L)
+                        .quantityUsed(1)
+                        .sellingPriceSnapshot(new BigDecimal("3000.00"))
+                        .buyingPriceSnapshot(new BigDecimal("1000.00"))
+                        .build();
         when(usedPartRepository.findByServiceTicketId(100L)).thenReturn(List.of(usedPart));
         byte[] servicePdf = service.generateServiceReport(100L);
         savePreview("service-discount.pdf", servicePdf);
@@ -210,8 +335,10 @@ class ReportServiceStructuredPricingTest {
         StringBuilder text = new StringBuilder();
         try { for (int page = 1; page <= reader.getNumberOfPages(); page++) text.append(new PdfTextExtractor(reader).getTextFromPage(page)); }
         finally { reader.close(); }
-        assertTrue(text.toString().contains("ARA TOPLAM")); assertTrue(text.toString().contains("İSKONTO (%10)"));
-        assertTrue(text.toString().contains("KURUM CARİSİ")); assertTrue(text.toString().contains("MÜŞTERİ CARİSİ"));
+        assertTrue(text.toString().contains("ARA TOPLAM"));
+        assertTrue(text.toString().contains("İSKONTO (%10)"));
+        assertTrue(text.toString().contains("KURUM CARİSİ"));
+        assertTrue(text.toString().contains("MÜŞTERİ CARİSİ"));
     }
 
     private static void savePreview(String name, byte[] pdf) throws java.io.IOException {

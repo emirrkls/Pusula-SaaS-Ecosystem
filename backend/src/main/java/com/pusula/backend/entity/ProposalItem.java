@@ -34,6 +34,11 @@ public class ProposalItem extends BaseEntity {
     @Column(name = "total_price", nullable = false)
     private BigDecimal totalPrice;
 
+    @lombok.Getter @lombok.Setter private String lineKind;
+    @lombok.Getter @lombok.Setter private Long deviceId;
+    @lombok.Getter @lombok.Setter private Integer warrantyMonths;
+    @lombok.Getter @lombok.Setter private String warrantyProvider;
+
     public ProposalItem() {
     }
 

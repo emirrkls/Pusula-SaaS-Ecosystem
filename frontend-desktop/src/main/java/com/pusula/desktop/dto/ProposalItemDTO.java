@@ -3,6 +3,43 @@ package com.pusula.desktop.dto;
 import java.math.BigDecimal;
 
 public class ProposalItemDTO {
+    private String lineKind;
+    private Long deviceId;
+    private Integer warrantyMonths;
+    private String warrantyProvider;
+
+    public String getLineKind() {
+        return lineKind;
+    }
+
+    public void setLineKind(String v) {
+        lineKind = v;
+    }
+
+    public Long getDeviceId() {
+        return deviceId;
+    }
+
+    public void setDeviceId(Long v) {
+        deviceId = v;
+    }
+
+    public Integer getWarrantyMonths() {
+        return warrantyMonths;
+    }
+
+    public void setWarrantyMonths(Integer v) {
+        warrantyMonths = v;
+    }
+
+    public String getWarrantyProvider() {
+        return warrantyProvider;
+    }
+
+    public void setWarrantyProvider(String v) {
+        warrantyProvider = v;
+    }
+
     private Long id;
     private Long inventoryId;
     private String description;

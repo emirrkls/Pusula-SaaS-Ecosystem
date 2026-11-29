@@ -1,0 +1,11 @@
+ALTER TABLE proposal_items ADD COLUMN line_kind VARCHAR(16);
+ALTER TABLE proposal_items ADD COLUMN device_id BIGINT;
+ALTER TABLE proposal_items ADD COLUMN warranty_months INTEGER;
+ALTER TABLE proposal_items ADD COLUMN warranty_provider VARCHAR(32);
+ALTER TABLE service_tickets ADD COLUMN quote_plan TEXT;
+ALTER TABLE service_tickets ADD COLUMN warranty_register TEXT;
+ALTER TABLE service_tickets ADD COLUMN itemized_warranty_terms BOOLEAN;
+ALTER TABLE service_tickets ADD COLUMN warranty_location TEXT;
+ALTER TABLE service_tickets ADD COLUMN warranty_claim_ref VARCHAR(255);
+ALTER TABLE service_tickets ADD COLUMN warranty_request_key VARCHAR(255);
+CREATE UNIQUE INDEX ux_ticket_warranty_request ON service_tickets(company_id,warranty_request_key) WHERE warranty_request_key IS NOT NULL;
