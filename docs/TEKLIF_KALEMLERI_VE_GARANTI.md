@@ -14,7 +14,7 @@
 
 ## Geçiş ve kontrol
 
-- V53 ek alanlar ve garanti talebi için benzersiz istek anahtarı ekler; kapanmış teklif/fişleri dönüştürmez. Eski serbest metinler ücretli işçilik varsayılmaz. Dönüştürmeden önce açık teklifte her belirsiz satır açıkça sınıflandırılmalıdır.
+- V53 ek alanlar ve garanti talebi için benzersiz istek anahtarı ekler; mevcut teklifleri veya kapanmış fişleri kendiliğinden dönüştürmez. Hiçbir kaleminde tür seçilmemiş eski teklifler eski akışla işe çevrilir: açıklamalar not olarak kalır, yalnız envantere bağlı parçalar eski fişteki kullanılmış parçalara teklif fiyatıyla geçer. Bu fişler eski istemciden kapatılabilir ve serbest metin ücretli işçilik sayılmaz. Seçim cihaz sürümüne değil, saklanan satırlara dayanır; yeni akış için teklifi düzenleyip türleri seçin. Türlü ve türsüz satırlar karışmışsa belirsiz satırları eşleştirmeden dönüştürmeye izin verilmez. Yeni kalem onayını gerektiren fişler güncel istemciden kapatılmalıdır.
 - Katalog alış maliyeti mali raporlarda kalır; teknisyenin kalem/garanti yanıtlarında gönderilmez. Tahsilat ve PDF, teklifteki işçiliği ikinci kez eklemez.
 - Yerel PostgreSQL geçiş kontrolü: `scripts/test-warranty-migration.ps1` (ağ dinleyicisi açmadan geçici bir test veritabanı kullanır).
 - Sunucu: `backend` dizininde `mvn verify`; masaüstü: `frontend-desktop` dizininde `mvn test`; Android: Gradle `:app:testDebugUnitTest :app:assembleDebug`; iOS: `frontend-appstore` içinde `swift test` ve Xcode ile iPhone/iPad derleme ve ekran testleri.

@@ -93,6 +93,7 @@ class NetworkTicketLifecycleIntegrationTest {
     @Autowired NetworkPolicyRepository policies;
     @MockBean FeatureService features;
     @Autowired ProposalService proposals;
+    @Autowired ServiceUsedPartRepository usedParts;
     @Autowired CommercialDeviceRepository devices;
     @Autowired InventoryRepository inventory;
     @MockBean AuditLogService audit;
@@ -374,7 +375,7 @@ class NetworkTicketLifecycleIntegrationTest {
     }
 
     @Test
-    void unknownHistoricTextIsNotSilentlyBilledAsLabor() {
+    void legacyFreeTextConvertsWithoutBillingOrNewClientUsageConfirmation() {
         var q = quote(3);
         var old =
                 com.pusula.backend.dto.ProposalItemDTO.builder()
@@ -384,11 +385,72 @@ class NetworkTicketLifecycleIntegrationTest {
                         .build();
         q.setItems(java.util.List.of(old));
         var historic = proposals.create(q);
+        var id = proposals.convertToJob(historic.getId(), child.getId()).getGeneratedServiceTicketId();
+        var t = tickets.findById(id).orElseThrow();
+        assertNull(t.getQuotePlan());
+        assertTrue(t.getDescription().contains("Ürün / açıklama"));
+        assertTrue(usedParts.findByServiceTicketId(id).isEmpty());
+        var closed = ticketService.completeService(id, n("0"), n("0"), PaymentMethod.CASH, null);
+        assertEquals(0, closed.getInvoiceTotal().compareTo(n("0")));
+        assertEquals(id, proposals.convertToJob(historic.getId(), child.getId()).getGeneratedServiceTicketId());
+    }
+
+    @Test
+    void legacyApprovalKeepsQuotedPartPriceAndConsumesRepeatedStockOnlyOnce() {
+        var q = quote(3);
+        var inventoryId = q.getItems().stream().filter(i -> "PART".equals(i.getLineKind())).findFirst().orElseThrow().getInventoryId();
+        var part = com.pusula.backend.dto.ProposalItemDTO.builder().inventoryId(inventoryId)
+                .quantity(1).unitPrice(n("7")).build();
+        var note = com.pusula.backend.dto.ProposalItemDTO.builder().description("Serbest satır")
+                .quantity(1).unitPrice(n("999")).build();
+        q.setItems(java.util.List.of(part, part, note));
+        var saved = proposals.create(q);
+        saved.setStatus("SENT");
+        saved = proposals.update(saved.getId(), child.getId(), saved);
+        saved.setStatus("APPROVED");
+        var id = proposals.update(saved.getId(), child.getId(), saved).getGeneratedServiceTicketId();
+        assertEquals(id, proposals.convertToJob(saved.getId(), child.getId()).getGeneratedServiceTicketId());
+        var lines = usedParts.findByServiceTicketId(id);
+        assertEquals(2, lines.size());
+        assertTrue(lines.stream().allMatch(i -> i.getSellingPriceSnapshot().compareTo(n("7")) == 0));
+        assertNull(tickets.findById(id).orElseThrow().getQuotePlan());
+        var closed = ticketService.completeService(id, n("14"), n("0"), PaymentMethod.CASH, null);
+        assertEquals(0, closed.getInvoiceTotal().compareTo(n("14")));
+        assertEquals(0, inventory.findById(inventoryId).orElseThrow().getQuantity().compareTo(n("2")));
+    }
+
+    @Test
+    void mixedUnknownLineDoesNotFallBackToLegacyOrCreateAService() {
+        var q = quote(3);
+        var part = q.getItems().stream().filter(i -> "PART".equals(i.getLineKind())).findFirst().orElseThrow();
+        var old = com.pusula.backend.dto.ProposalItemDTO.builder().description("Belirsiz metin")
+                .quantity(1).unitPrice(n("10")).build();
+        q.setItems(java.util.List.of(part,old));
+        var historic = proposals.create(q);
         assertThrows(
                 IllegalArgumentException.class,
                 () -> proposals.convertToJob(historic.getId(), child.getId()));
         assertNull(
                 proposals.getById(historic.getId(), child.getId()).getGeneratedServiceTicketId());
+        assertEquals(0, inventory.findById(part.getInventoryId()).orElseThrow().getQuantity().compareTo(n("4")));
+    }
+
+    @Test
+    void emptyLegacyEditCannotEraseTypedLinesAndInsufficientLegacyStockRollsBack() {
+        var typed = quote(3);
+        var id = typed.getId();
+        var stockId = typed.getItems().stream().filter(i -> "PART".equals(i.getLineKind())).findFirst().orElseThrow().getInventoryId();
+        typed.setItems(java.util.List.of());
+        assertThrows(IllegalArgumentException.class, () -> proposals.update(id, child.getId(), typed));
+        assertEquals(3, proposals.getById(id, child.getId()).getItems().size());
+        var part = com.pusula.backend.dto.ProposalItemDTO.builder().inventoryId(stockId)
+                .quantity(3).unitPrice(n("7")).build();
+        typed.setItems(java.util.List.of(part,part));
+        var old = proposals.create(typed);
+        assertThrows(IllegalArgumentException.class, () -> proposals.convertToJob(old.getId(), child.getId()));
+        assertEquals("DRAFT",proposals.getById(old.getId(), child.getId()).getStatus());
+        assertNull(proposals.getById(old.getId(), child.getId()).getGeneratedServiceTicketId());
+        assertEquals(0, inventory.findById(stockId).orElseThrow().getQuantity().compareTo(n("4")));
     }
 
     @Test

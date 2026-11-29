@@ -12,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 @Service
@@ -24,6 +26,7 @@ public class ProposalService {
     private final UserRepository userRepository;
     private final ServiceTicketRepository serviceTicketRepository;
     private final InventoryRepository inventoryRepository;
+    private final ServiceUsedPartRepository usedParts;
     private final FeatureService featureService;
 
     public ProposalService(
@@ -33,6 +36,7 @@ public class ProposalService {
             UserRepository userRepository,
             ServiceTicketRepository serviceTicketRepository,
             InventoryRepository inventoryRepository,
+            ServiceUsedPartRepository usedParts,
             QuoteStockService quoteStock,
             FeatureService featureService) {
         this.proposalRepository = proposalRepository;
@@ -41,6 +45,7 @@ public class ProposalService {
         this.userRepository = userRepository;
         this.serviceTicketRepository = serviceTicketRepository;
         this.inventoryRepository = inventoryRepository;
+        this.usedParts = usedParts;
         this.quoteStock = quoteStock;
         this.featureService = featureService;
     }
@@ -108,6 +113,7 @@ public class ProposalService {
             throw new IllegalStateException("Fişe dönüştürülmüş teklif değiştirilemez.");
         if (proposal.getItems().stream().anyMatch(it -> it.getLineKind() != null)
                 && (dto.getItems() == null
+                        || dto.getItems().isEmpty()
                         || dto.getItems().stream().anyMatch(it -> it.getLineKind() == null)))
             throw new IllegalArgumentException(
                     "Bu teklifi düzenlemek için kalem türlerini destekleyen sürümden tüm satırları"
@@ -170,7 +176,12 @@ public class ProposalService {
 
         if (proposal.getItems().isEmpty())
             throw new IllegalArgumentException("Teklifte en az bir kalem olmalı.");
-        TicketPlan plan = quoteStock.reserve(proposal);
+        // Persisted line shape is the compatibility contract. Never infer a billable
+        // service/device from free text, or downgrade a partially typed document.
+        boolean legacy = proposal.getItems().stream().allMatch(item ->
+                item.getLineKind() == null && item.getDeviceId() == null
+                        && (item.getWarrantyMonths() == null || item.getWarrantyMonths() == 0)
+                        && item.getWarrantyProvider() == null);
         ServiceTicket ticket = new ServiceTicket();
         ticket.setCompanyId(proposal.getCompanyId());
         ticket.setCustomerId(proposal.getCustomerId());
@@ -179,13 +190,60 @@ public class ProposalService {
                         + proposal.getId()
                         + (proposal.getTitle() == null ? "" : " — " + proposal.getTitle()));
         ticket.setNotes(proposal.getNote());
-        ticket.setQuotePlan(plan);
         ticket.setStatus(ServiceTicket.TicketStatus.PENDING);
         ticket.setScheduledDate(LocalDateTime.now());
         ticket.setCollectedAmount(BigDecimal.ZERO);
-        proposal.setGeneratedServiceTicketId(serviceTicketRepository.save(ticket).getId());
+        Map<Long, Inventory> legacyStock = Map.of();
+        if (legacy) {
+            legacyStock = consumeLegacyStock(proposal);
+            var description = new StringBuilder("Teklif #").append(proposal.getId()).append('\n');
+            for (var item : proposal.getItems()) {
+                description.append("• ").append(item.getDescription())
+                        .append(" (").append(item.getQuantity()).append(" adet)\n");
+            }
+            ticket.setDescription(description.toString());
+        } else {
+            ticket.setQuotePlan(quoteStock.reserve(proposal));
+        }
+        ServiceTicket savedTicket = serviceTicketRepository.save(ticket);
+        if (legacy) {
+            for (var item : proposal.getItems()) {
+                if (item.getInventoryId() == null) continue;
+                Inventory part = legacyStock.get(item.getInventoryId());
+                usedParts.save(ServiceUsedPart.builder()
+                        .companyId(proposal.getCompanyId()).serviceTicket(savedTicket).inventory(part)
+                        .quantityUsed(BigDecimal.valueOf(item.getQuantity())).unitOfMeasure(part.getUnitOfMeasure())
+                        .sellingPriceSnapshot(item.getUnitPrice()).buyingPriceSnapshot(item.getUnitCost()).build());
+            }
+        }
+        proposal.setGeneratedServiceTicketId(savedTicket.getId());
         proposalRepository.save(proposal);
         featureService.incrementUsage(proposal.getCompanyId(), "TICKETS");
+    }
+
+    /** Same used-part contract as the released clients; caller holds the proposal lock. */
+    private Map<Long, Inventory> consumeLegacyStock(Proposal proposal) {
+        Map<Long, BigDecimal> required = new TreeMap<>();
+        for (var item : proposal.getItems()) {
+            if (item.getQuantity() == null || item.getQuantity() <= 0)
+                throw new IllegalArgumentException("Teklif kaleminin miktarı geçersiz.");
+            if (item.getInventoryId() != null)
+                required.merge(item.getInventoryId(), BigDecimal.valueOf(item.getQuantity()), BigDecimal::add);
+        }
+        Map<Long, Inventory> stocks = new TreeMap<>();
+        for (var entry : required.entrySet()) {
+            var part = inventoryRepository.findByIdAndCompanyIdForUpdate(entry.getKey(), proposal.getCompanyId())
+                    .orElseThrow(() -> new IllegalArgumentException("Teklifteki envanter ürünü bulunamadı."));
+            if (part.getQuantity() == null || part.getQuantity().compareTo(entry.getValue()) < 0)
+                throw new IllegalArgumentException(part.getPartName() + " için stok yetersiz.");
+            stocks.put(entry.getKey(), part);
+        }
+        // All are managed entities in the same transaction: verify *all* rows first.
+        required.forEach((id, quantity) -> {
+            var part = stocks.get(id);
+            part.setQuantity(part.getQuantity().subtract(quantity));
+        });
+        return stocks;
     }
 
     @Transactional

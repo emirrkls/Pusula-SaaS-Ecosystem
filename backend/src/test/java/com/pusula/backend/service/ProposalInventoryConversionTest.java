@@ -61,6 +61,7 @@ class ProposalInventoryConversionTest {
                         userRepository,
                         serviceTicketRepository,
                         inventoryRepository,
+                        serviceUsedPartRepository,
                         new QuoteStockService(null, inventoryRepository, featureService),
                         featureService);
 
@@ -77,6 +78,7 @@ class ProposalInventoryConversionTest {
         item.setCompanyId(10L);
         item.setProposal(proposal);
         item.setInventoryId(5L);
+        item.setLineKind("PART");
         item.setDescription("X parçası");
         item.setQuantity(2);
         item.setUnitCost(new BigDecimal("1200"));

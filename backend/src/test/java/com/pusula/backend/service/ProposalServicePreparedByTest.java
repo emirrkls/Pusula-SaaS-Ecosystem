@@ -63,6 +63,7 @@ class ProposalServicePreparedByTest {
                         userRepository,
                         serviceTicketRepository,
                         inventoryRepository,
+                        serviceUsedPartRepository,
                         org.mockito.Mockito.mock(QuoteStockService.class),
                         featureService);
         lenient().when(proposalRepository.save(any(Proposal.class)))
