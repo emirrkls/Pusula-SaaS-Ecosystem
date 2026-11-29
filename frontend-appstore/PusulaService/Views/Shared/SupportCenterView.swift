@@ -218,23 +218,26 @@ struct SupportCenterView: View {
     private var composer: some View {
         ScrollView {
         VStack(alignment:.leading,spacing:20) {
-            Label(LocalizedStringKey(draft.ticketId==nil ? "support.hub.compose_hint" : "support.hub.reply_hint"),systemImage:"bubble.left.and.text.bubble.right")
-                .font(.subheadline).foregroundStyle(.secondary)
             feedback
             VStack(alignment:.leading,spacing:16) {
             if draft.ticketId==nil {
-                Text("support.subject").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                TextField("support.subject",text:$draft.subject).font(.headline).disabled(draft.frozen).accessibilityIdentifier("support.subject")
+                Text("support.field.subject").font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("support.subject",text:$draft.subject).font(.headline)
+                    .frame(minHeight: 44).disabled(draft.frozen).accessibilityIdentifier("support.subject")
                 Divider()
                 Picker("support.category",selection:$draft.category) { ForEach(["QUESTION","BUG","SUGGESTION"],id:\.self){Text(SupportPresentation.label($0)).tag($0)} }.pickerStyle(.menu).disabled(draft.frozen)
                 Divider()
             }
-            Text("support.description").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text("support.field.description").font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
             TextField("support.description",text:$draft.body,axis:.vertical).lineLimit(3...12)
                 .accessibilityIdentifier("support.body")
                 .disabled(draft.frozen)
             HStack {Spacer();Text("\(draft.body.count) / 4000").font(.caption.monospacedDigit()).foregroundStyle(draft.body.count>4000 ? .red : .secondary)}
             }.supportSurface().guideTourTarget("support-form")
+            // Put the editable fields before explanatory copy. At accessibility
+            // sizes the introduction alone can occupy a whole compact screen.
+            Label(LocalizedStringKey(draft.ticketId==nil ? "support.hub.compose_hint" : "support.hub.reply_hint"),systemImage:"bubble.left.and.text.bubble.right")
+                .font(.subheadline).foregroundStyle(.secondary)
             VStack(alignment:.leading,spacing:14) {
             Label("support.hub.attachments",systemImage:"paperclip").font(.headline)
             if !draft.frozen {

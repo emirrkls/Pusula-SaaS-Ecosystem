@@ -89,6 +89,7 @@ struct GuideTourHost: View {
     @State private var customerChoicesLoaded = false
     @ObservedObject private var session = SessionManager.shared
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     private let account: String
     init(topic:GuideTopic,progress:GuideProgressStore,role:String,features:[String:Bool],lease:UUID) {
         self.topic=topic;self.progress=progress;self.role=role;self.features=features;self.lease=lease
@@ -109,7 +110,7 @@ struct GuideTourHost: View {
         GeometryReader { viewport in
         VStack(spacing:0) {
             HStack(alignment:.center,spacing:10) {
-                Label("Salt okunur tur",systemImage:"lock.shield.fill").font(.caption.weight(.semibold)).foregroundStyle(PusulaTheme.accent)
+                Label(needsContext && textSize.isAccessibilitySize ? "Kayıt seçin" : "Salt okunur tur",systemImage:"lock.shield.fill").font(.caption.weight(.semibold)).foregroundStyle(PusulaTheme.accent)
                     .accessibilityIdentifier("guide.tour")
                 Spacer()
                 Button("Kapat") { close() }.font(.subheadline.weight(.semibold)).accessibilityIdentifier("guide.close")
@@ -200,8 +201,10 @@ struct GuideTourHost: View {
     private var contextPicker: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:16) {
-                Label("Kayıt seçin",systemImage:"hand.tap").font(.headline)
-                Text("Mevcut bir kayıt seçin. Tur değişiklik yapmaz.").font(.subheadline).foregroundStyle(.secondary)
+                if !textSize.isAccessibilitySize {
+                    Label("Kayıt seçin",systemImage:"hand.tap").font(.headline)
+                    contextHint
+                }
                 if loading { ProgressView() }
                 if let contextError { Text(contextError).foregroundStyle(.orange);Button("Tekrar Dene") { Task { await loadContext(force:true) } } }
                 if route.screen.needsCustomer(role:role) {
@@ -210,17 +213,46 @@ struct GuideTourHost: View {
                     }
                 } else if ticket == nil {
                     ForEach(tickets) { value in
-                        Button { ticket=value;partsTotal=nil } label: {
-                            VStack(alignment:.leading,spacing:4) {Text("#\(value.id) · \(value.customerName ?? "Servis fişi")").font(.headline).lineLimit(2);Text(value.description ?? "").font(.subheadline).foregroundStyle(.secondary).lineLimit(2)}.frame(maxWidth:.infinity,alignment:.leading).padding()
-                        }.buttonStyle(.bordered).accessibilityIdentifier("guide.context.ticket.\(value.id)")
+                        ticketChoice(value)
                     }
                 }
                 if (route.screen.needsCustomer(role:role) ? customerChoicesLoaded : choicesLoaded) && !loading && contextError == nil && (route.screen.needsCustomer(role:role) ? customers.isEmpty : tickets.isEmpty) {
                     ContentUnavailableView("Uygun kayıt bulunamadı",systemImage:"tray",description:Text("Bu tur mevcut bir kayıt gerektirir. Tur için yeni kayıt oluşturmanız gerekmez; başka bir konu seçebilirsiniz."))
                 }
+                if textSize.isAccessibilitySize { contextHint }
             }.padding(20)
         }
         .accessibilityIdentifier("guide.context")
+    }
+    private var contextHint: some View {
+        Text("Mevcut bir kayıt seçin. Tur değişiklik yapmaz.").font(.subheadline).foregroundStyle(.secondary)
+    }
+    private func ticketChoice(_ value: FieldTicketDTO) -> some View {
+        let title = "#\(value.id) · \(value.customerName ?? "Servis fişi")"
+        let detail = value.description ?? ""
+        return VStack(alignment: .leading, spacing: 6) {
+            Button { ticket=value;partsTotal=nil } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.headline).lineLimit(2)
+                    if !textSize.isAccessibilitySize && !detail.isEmpty {
+                        Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                }
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.bordered)
+            .accessibilityLabel(Text(title))
+            .accessibilityHint(Text(detail))
+            .accessibilityIdentifier("guide.context.ticket.\(value.id)")
+            if textSize.isAccessibilitySize && !detail.isEmpty {
+                // Keep all the information readable without making the selectable
+                // row taller than the space between the header and the coach.
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
     private func coach(height:CGFloat)->some View {
         VStack(alignment:.leading,spacing:12) {
