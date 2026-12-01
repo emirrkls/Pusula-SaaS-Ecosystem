@@ -299,7 +299,7 @@ fun TicketDetailScreen(
                     }
                 }
             }
-            if(ticket.status=="COMPLETED") item{if(!session.isReadOnly && !LocalGuideTour.current && session.role in listOf("COMPANY_ADMIN","SUPER_ADMIN")) com.pusula.service.ui.proposal.ManualWarranty(ticket,viewModel::acceptQuoteUpdate)}
+            if(ticket.status=="COMPLETED") item{if(!session.isReadOnly && !LocalGuideTour.current && session.role in listOf("COMPANY_ADMIN","SUPER_ADMIN")) com.pusula.service.ui.proposal.ManualWarranty(ticket,uiState.usedParts,viewModel::acceptQuoteUpdate)}
             items(ticket.quoteLines.orEmpty(),key={"quote-"+it.key}){line->
                 if(!session.isReadOnly && !LocalGuideTour.current)com.pusula.service.ui.proposal.QuoteUseEditor(ticket,line,viewModel::acceptQuoteUpdate) else Text(line.description+" × "+line.planned)
             }

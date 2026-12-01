@@ -21,7 +21,7 @@ public record WarrantyRegister(List<Entry> entries) {
             String provider,
             int months,
             String startDate,
-            String endDate) {}
+            String endDate, Long usedPartId) {}
 
     public WarrantyRegister record(
             UUID key,
@@ -31,9 +31,15 @@ public record WarrantyRegister(List<Entry> entries) {
             String provider,
             int months,
             LocalDate date) {
+        return record(key, kind, desc, serial, provider, months, date, null);
+    }
+
+    public WarrantyRegister record(UUID key, String kind, String desc, String serial, String provider,
+            int months, LocalDate date, Long usedPartId) {
         if (key == null
-                || !Set.of("DEVICE", "PART").contains(Objects.toString(kind, ""))
+                || !Set.of("DEVICE", "PART", "LABOR").contains(Objects.toString(kind, ""))
                 || !Set.of("SERVICE", "MANUFACTURER").contains(Objects.toString(provider, ""))
+                || ("LABOR".equals(kind) && (!"SERVICE".equals(provider) || (serial != null && !serial.isBlank())))
                 || months < 1
                 || months > 600
                 || desc == null
@@ -51,7 +57,7 @@ public record WarrantyRegister(List<Entry> entries) {
                         provider,
                         months,
                         date.toString(),
-                        date.plusMonths(months).toString());
+                        date.plusMonths(months).toString(), usedPartId);
         for (var old : entries) {
             if (old.key.equals(key)) {
                 if (!old.equals(entry))
@@ -59,6 +65,8 @@ public record WarrantyRegister(List<Entry> entries) {
                             "Bu kayıt anahtarı farklı bir garanti için kullanıldı.");
                 return this;
             }
+            if (usedPartId != null && usedPartId.equals(old.usedPartId) && old.serial.equalsIgnoreCase(entry.serial))
+                throw new IllegalArgumentException("Bu kullanılan parça için garanti zaten kayıtlı.");
             if (!entry.serial.isBlank() && old.serial.equalsIgnoreCase(entry.serial))
                 throw new IllegalArgumentException("Bu seri zaten fişte kayıtlı.");
         }

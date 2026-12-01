@@ -10,4 +10,4 @@ struct TicketQuoteLine: Codable, Identifiable, Sendable {
 }
 struct LineUseRequest: Encodable { let used: Int; let serials: String; let covered: Bool }
 struct RecordedWarranty:Codable,Identifiable,Sendable {let key:String, kind:String,description:String,serial:String,provider:String,startDate:String,endDate:String;let months:Int;var id:String{key}}
-struct WarrantyRequest:Encodable {let kind:String,description:String,serial:String,provider:String,months:Int}
+struct WarrantyRequest:Encodable {let kind:String,description:String,serial:String,provider:String,months:Int; var usedPartId:Int? = nil}

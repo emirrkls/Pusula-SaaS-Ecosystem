@@ -42,7 +42,7 @@ public class CommercialDeviceSalesDialogController {
     private DatePicker saleDatePicker;
 
     private CommercialDeviceDTO device;
-    private CommercialDeviceApi commercialDeviceApi;
+    private boolean submitting;
     private CustomerApi customerApi;
     private ResourceBundle bundle;
     private Runnable onSuccess;
@@ -51,7 +51,7 @@ public class CommercialDeviceSalesDialogController {
     @FXML
     public void initialize() {
         bundle = ResourceBundle.getBundle("i18n.messages", Locale.forLanguageTag("tr-TR"), new UTF8Control());
-        commercialDeviceApi = RetrofitClient.getClient().create(CommercialDeviceApi.class);
+        // The desktop single-device shortcut also uses the idempotent retail receipt.
         customerApi = RetrofitClient.getClient().create(CustomerApi.class);
         allCustomers = FXCollections.observableArrayList();
 
@@ -204,7 +204,11 @@ public class CommercialDeviceSalesDialogController {
     }
 
     @FXML
+    private void openCart(){var c=customerComboBox.getValue();if(c==null){AlertHelper.showAlert(Alert.AlertType.WARNING,null,"Müşteri","Önce müşteri seçin.");return;} RetailSalesDialog.open(customerComboBox.getScene().getWindow(),c.getId(),device.getId(),onSuccess);}
+
+    @FXML
     private void handleSale() {
+        if(submitting) return;
         // Validate
         CustomerDTO selectedCustomer = customerComboBox.getValue();
         if (selectedCustomer == null) {
@@ -230,43 +234,24 @@ public class CommercialDeviceSalesDialogController {
             saleDate = LocalDate.now();
         }
 
-        SaleRequestDTO request = SaleRequestDTO.builder()
-                .deviceId(device.getId())
-                .customerId(selectedCustomer.getId())
-                .sellingPrice(price)
-                .paymentMethod(paymentMethod)
-                .saleDate(saleDate)
-                .build();
-
-        commercialDeviceApi.processSale(request).enqueue(new Callback<SaleResponseDTO>() {
-            @Override
-            public void onResponse(Call<SaleResponseDTO> call, Response<SaleResponseDTO> response) {
-                Platform.runLater(() -> {
-                    if (response.isSuccessful() && response.body() != null) {
-                        SaleResponseDTO result = response.body();
-                        if (result.isSuccess()) {
-                            AlertHelper.showAlert(Alert.AlertType.INFORMATION, null, "Başarılı", result.getMessage());
-                            if (onSuccess != null)
-                                onSuccess.run();
-                            closeDialog();
-                        } else {
-                            AlertHelper.showAlert(Alert.AlertType.ERROR, null, "Hata", result.getMessage());
-                        }
-                    } else {
-                        AlertHelper.showAlert(Alert.AlertType.ERROR, null, "Hata",
-                                com.pusula.desktop.util.ApiErrorHelper.message(
-                                        response, "Satış başarısız oldu."));
-                    }
-                });
-            }
-
-            @Override
-            public void onFailure(Call<SaleResponseDTO> call, Throwable t) {
-                Platform.runLater(() -> {
-                    AlertHelper.showAlert(Alert.AlertType.ERROR, null, "Bağlantı Hatası",
-                            "Sunucuya bağlanılamadı: " + t.getMessage());
-                });
-            }
+        var api=RetrofitClient.getClient().create(com.pusula.desktop.api.RetailApi.class);
+        var prefs=java.util.prefs.Preferences.userNodeForPackage(RetailSalesDialog.class);
+        var pref="retail-"+com.pusula.desktop.util.SessionManager.getCompanyId()+"-"+selectedCustomer.getId();
+        String key=prefs.get(pref,null);if(key==null)key=java.util.UUID.randomUUID().toString();
+        try{prefs.put(pref,key);prefs.flush();}catch(Exception ex){AlertHelper.showAlert(Alert.AlertType.ERROR,null,"Satış","İşlem anahtarı saklanamadı.");return;}
+        var line=new com.pusula.desktop.api.RetailApi.Line("DEVICE",device.getId(),BigDecimal.ONE,device.getSellingPrice(),"",0,null,price);
+        var order=new com.pusula.desktop.api.RetailApi.Order(selectedCustomer.getId(),paymentMethod,true,List.of(line),saleDate.toString());
+        submitting=true; customerComboBox.getScene().getRoot().setDisable(true);
+        api.sell(key,order).enqueue(new Callback<>(){
+            public void onResponse(Call<com.pusula.desktop.api.RetailApi.Receipt> c, Response<com.pusula.desktop.api.RetailApi.Receipt> r){Platform.runLater(()->{
+                submitting=false;customerComboBox.getScene().getRoot().setDisable(false);
+                if(!r.isSuccessful()||r.body()==null){AlertHelper.showAlert(Alert.AlertType.ERROR,null,"Satış","Satış doğrulanamadı. Satış geçmişini kontrol edip aynı işlemi tekrar deneyin.");return;}
+                prefs.remove(pref);AlertHelper.showAlert(Alert.AlertType.INFORMATION,null,"Satış","Satış #"+r.body().id()+" · Montaj fişi #"+r.body().installationTicketId());
+                if(onSuccess!=null)onSuccess.run();closeDialog();
+            });}
+            public void onFailure(Call<com.pusula.desktop.api.RetailApi.Receipt> c,Throwable t){Platform.runLater(()->{
+                submitting=false;customerComboBox.getScene().getRoot().setDisable(false);AlertHelper.showAlert(Alert.AlertType.WARNING,null,"Bağlantı","Sonuç belirsiz. Aynı anahtarla tekrar deneyebilir veya müşteri satış geçmişini açabilirsiniz.");
+            });}
         });
     }
 

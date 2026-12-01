@@ -119,7 +119,7 @@ public class TicketDetailsController {
         quoteLinePane.getChildren().clear();
         if ("COMPLETED".equals(currentTicket.getStatus())
                 && com.pusula.desktop.util.SessionManager.isAdmin()) {
-            var manual = new Button("Teslim edilen ürün için garanti kaydet");
+            var manual = new Button("Parça, cihaz veya işçilik garantisi kaydet");
             quoteLinePane.getChildren().add(manual);
             manual.setOnAction(
                     e -> {
@@ -127,14 +127,28 @@ public class TicketDetailsController {
                         dialog.initOwner(manual.getScene().getWindow());
                         dialog.setTitle("Garanti kaydı");
                         var type = new ComboBox<String>();
-                        type.getItems().setAll("Cihaz", "Parça");
+                        type.getItems().setAll("Cihaz", "Parça", "İşçilik");
                         type.setValue("Cihaz");
                         var name = new TextField();
-                        name.setPromptText("Teslim edilen ürün / model");
+                        name.setPromptText("Teslim edilen ürün / yapılan işçilik");
+                        var picked = new ComboBox<ServiceUsedPartDTO>();
+                        picked.getItems().setAll(usedPartsList);
+                        picked.setPromptText("Fişte kullanılan parça");
+                        picked.setConverter(new javafx.util.StringConverter<>() {
+                            public String toString(ServiceUsedPartDTO p){return p==null ? "" : p.getPartName();}
+                            public ServiceUsedPartDTO fromString(String s){return null;}
+                        });
+                        picked.visibleProperty().bind(type.valueProperty().isEqualTo("Parça"));
+                        picked.managedProperty().bind(picked.visibleProperty());
+                        name.visibleProperty().bind(picked.visibleProperty().not());
+                        name.managedProperty().bind(name.visibleProperty());
                         var serial = new TextField();
                         serial.setPromptText("Seri numarası (isteğe bağlı)");
                         var provider = new ComboBox<String>();
                         provider.getItems().setAll("Servis", "Üretici");
+                        provider.disableProperty().bind(type.valueProperty().isEqualTo("İşçilik"));
+                        serial.disableProperty().bind(type.valueProperty().isEqualTo("İşçilik"));
+                        type.valueProperty().addListener((obs,old,kind)->{if("İşçilik".equals(kind)){provider.setValue("Servis");serial.clear();}});
                         provider.setValue("Servis");
                         var months = new TextField();
                         months.setPromptText("Garanti süresi (ay)");
@@ -151,7 +165,7 @@ public class TicketDetailsController {
                                                         "Garanti fişin tamamlanma tarihinde"
                                                             + " başlar."),
                                                 type,
-                                                name,
+                                                picked, name,
                                                 serial,
                                                 provider,
                                                 months,
@@ -163,33 +177,27 @@ public class TicketDetailsController {
                                     int term;
                                     try {
                                         term = Integer.parseInt(months.getText());
-                                        if (term < 1 || term > 600 || name.getText().isBlank())
+                                        if (term < 1 || term > 600 || ("Parça".equals(type.getValue()) ? picked.getValue()==null : name.getText().isBlank()))
                                             throw new NumberFormatException();
                                     } catch (Exception ex) {
                                         msg.setText("Ürün adı ve geçerli ay girin.");
                                         return;
                                     }
+                                    boolean isPart = "Parça".equals(type.getValue()), labor = "İşçilik".equals(type.getValue());
+                                    var payload = new java.util.HashMap<String,Object>();
+                                    payload.put("kind", isPart ? "PART" : labor ? "LABOR" : "DEVICE");
+                                    payload.put("description", isPart ? picked.getValue().getPartName() : name.getText());
+                                    if(isPart) payload.put("usedPartId",picked.getValue().getId());
+                                    payload.put("serial",labor ? "" : serial.getText());
+                                    payload.put("provider",!labor && "Üretici".equals(provider.getValue()) ? "MANUFACTURER":"SERVICE");
+                                    payload.put("months",term);
                                     save.setDisable(true);
                                     RetrofitClient.getClient()
                                             .create(ServiceTicketApi.class)
                                             .recordWarranty(
                                                     id,
                                                     key,
-                                                    java.util.Map.of(
-                                                            "kind",
-                                                            "Cihaz".equals(type.getValue())
-                                                                    ? "DEVICE"
-                                                                    : "PART",
-                                                            "description",
-                                                            name.getText(),
-                                                            "serial",
-                                                            serial.getText(),
-                                                            "provider",
-                                                            "Üretici".equals(provider.getValue())
-                                                                    ? "MANUFACTURER"
-                                                                    : "SERVICE",
-                                                            "months",
-                                                            term))
+                                                    payload)
                                             .enqueue(
                                                     new Callback<>() {
                                                         public void onResponse(

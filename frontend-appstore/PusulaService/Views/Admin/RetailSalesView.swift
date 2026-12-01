@@ -1,0 +1,89 @@
+import SwiftUI
+
+// Wire models are shared with the native app's local contract tests.
+struct RetailSalesView:View {
+    let customerId:Int, scope:String
+    init(customerId:Int,scope:String){self.customerId=customerId;self.scope=scope}
+    @State private var products:[StoreProduct]=[]
+    @State private var history:[SaleReceipt]=[]
+    @State private var cart:[CartLine]=[]
+    @State private var pick=""
+    @State private var qty="1"
+    @State private var months=""
+    @State private var serial=""
+    @State private var provider="SERVICE"
+    @State private var payment="CASH"
+    @State private var install=false
+    @State private var busy=false
+    @State private var ready=false
+    @State private var error=""
+    @State private var confirm=false
+    @State private var acknowledged:SaleReceipt?
+    @State private var claimMessage=""
+    private var keyName:String { "retail-attempt.\(scope).\(customerId)" }
+    private var total:Decimal { cart.reduce(0){ $0+rounded($1.expectedUnitPrice * $1.quantity) } }
+    private func rounded(_ input:Decimal)->Decimal{var x=input,y=Decimal();NSDecimalRound(&y,&x,2,.plain);return y}
+    var body:some View {
+        Form {
+            if let r=acknowledged {
+                Section("Satış kaydedildi"){Text("Satış #\(r.id) · \(r.total.formatted(.currency(code:"TRY")))")
+                    Button("Yeni satış"){UserDefaults.standard.removeObject(forKey:keyName);acknowledged=nil;cart=[];install=false}}
+            } else if ready {
+                Section("Sepete ekle"){
+                    Picker("Ürün",selection:$pick){Text("Ürün seçin").tag("");ForEach(products,id:\.choice){p in Text("\(p.label) · \(p.price.formatted(.currency(code:"TRY")))").tag(p.choice)}}
+                    TextField("Miktar",text:$qty).keyboardType(.decimalPad)
+                    TextField("Seri numarası (isteğe bağlı)",text:$serial)
+                    TextField("Garanti süresi (ay)",text:$months).keyboardType(.numberPad)
+                    if (Int(months) ?? 0)>0 {Picker("Garanti sağlayıcısı",selection:$provider){Text("Servis").tag("SERVICE");Text("Üretici").tag("MANUFACTURER")}}
+                    Button("Sepete ekle"){addLine()}
+                }
+                if !cart.isEmpty {Section("Satış kalemleri"){ForEach(cart.indices,id:\.self){n in
+                    let l=cart[n]
+                    HStack {Text(products.first{$0.id==l.productId && $0.kind==l.kind}?.label ?? l.kind);Spacer();Text("\(l.quantity.formatted()) × \(l.expectedUnitPrice.formatted(.currency(code:"TRY")))");Button("Sil"){cart.remove(at:n)}.buttonStyle(.borderless)}
+                };Text("Toplam: \(total.formatted(.currency(code:"TRY")))")}
+                    Section("Ödeme"){Picker("Yöntem",selection:$payment){Text("Nakit").tag("CASH");Text("Kart").tag("CREDIT_CARD");Text("Cari").tag("CURRENT_ACCOUNT")}
+                        Toggle("Ayrıca montaj fişi aç",isOn:$install)
+                        Button(busy ? "Kaydediliyor…" : "Satışı tamamla"){confirm=true}}
+                }
+            }
+            if !error.isEmpty {Text(error).foregroundStyle(.red);Button("Bilgileri yenile"){Task {await load()}}}
+            if !claimMessage.isEmpty {Text(claimMessage)}
+            Section("Satış ve ürün garantileri"){if history.isEmpty {Text("Kayıtlı satış yok.")}; ForEach(history){r in
+                DisclosureGroup("#\(r.id) · \(r.saleDate) · \(r.total.formatted(.currency(code:"TRY")))"){
+                    if let t=r.installationTicketId {Text("Montaj fişi #\(t)")}
+                    ForEach(r.lines.indices,id:\.self){n in let l=r.lines[n];Text("\(l.label) × \(l.quantity.formatted())"+((l.serial ?? "").isEmpty ? "" : " · \(l.serial ?? "")")+(l.warrantyEnd.map{" · \((l.provider=="MANUFACTURER") ? "Üretici" : "Servis") garantisi: \($0)"} ?? ""))
+                        if l.warrantyActive {Button("Garanti servisi aç"){Task{await claim(r.id,n)}}}
+                    }
+                }
+            }}
+        }.disabled(busy).interactiveDismissDisabled(busy).navigationTitle("Cihaz ve parça satışı")
+        .confirmationDialog("Satış kaydedilsin mi?",isPresented:$confirm){Button("Onayla"){Task{await send()}}}
+        .task {await load()}
+    }
+    @MainActor private func claim(_ id:Int,_ n:Int) async {
+        guard !busy else{return};busy=true;defer{busy=false}
+        do{let r:SaleClaim=try await NetworkManager.shared.put("/api/retail-sales/\(id)/lines/\(n)/claims/\(UUID().uuidString)",body:[String:String]());claimMessage="Garanti servisi #\(r.ticketId)"}
+        catch{self.error=error.localizedDescription}
+    }
+    @MainActor private func load() async {
+        do {
+            let h:[SaleReceipt]=try await NetworkManager.shared.get("/api/retail-sales/customer/\(customerId)")
+            history=h
+            if let key=UserDefaults.standard.string(forKey:keyName){acknowledged=h.first{$0.requestKey.uuidString.lowercased()==key.lowercased()}}
+            products=try await NetworkManager.shared.get("/api/retail-sales/catalog");ready=true;error=""
+        }catch{self.error=error.localizedDescription}
+    }
+    private func addLine(){
+        guard let p=products.first(where:{$0.choice==pick}),let q=RetailInput.quantity(qty),q>0,
+              let m=Int(months.isEmpty ? "0" : months),(0...600).contains(m) else {error="Ürün, miktar ve garanti süresini kontrol edin.";return}
+        cart.append(CartLine(kind:p.kind,productId:p.id,quantity:q,expectedUnitPrice:p.price,serial:serial,months:m,provider:m>0 ? provider:nil));qty="1";months="";serial="";error=""
+    }
+    @MainActor private func send() async {
+        guard !busy,!cart.isEmpty else{return};busy=true;defer{busy=false}
+        let prefs=UserDefaults.standard, k=prefs.string(forKey:keyName) ?? UUID().uuidString
+        prefs.set(k,forKey:keyName)
+        do{let r:SaleReceipt=try await NetworkManager.shared.put("/api/retail-sales/\(k)",body:RetailOrder(customerId:customerId,payment:payment,install:install,lines:cart))
+            acknowledged=r;cart=[];history.removeAll{$0.id==r.id};history.insert(r,at:0);error=""
+        }catch{self.error=error.localizedDescription}
+    }
+}

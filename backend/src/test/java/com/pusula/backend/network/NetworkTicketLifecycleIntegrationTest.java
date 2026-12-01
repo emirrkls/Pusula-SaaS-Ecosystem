@@ -52,7 +52,7 @@ class NetworkTicketLifecycleIntegrationTest {
         AdminNotificationService.class,
         CurrentAccountLedgerService.class,
         ProposalService.class,
-        QuoteStockService.class
+        QuoteStockService.class, RetailSaleService.class, AccountPartyService.class
     })
     static class Application {
         @Bean PasswordEncoder encoder(){return new BCryptPasswordEncoder(4);} }
@@ -67,7 +67,7 @@ class NetworkTicketLifecycleIntegrationTest {
         registry.add(
                 "spring.datasource.username",
                 () -> System.getenv().getOrDefault("NETWORK_TEST_DB_USER", "sa"));
-        registry.add("spring.datasource.password",()->"");
+        registry.add("spring.datasource.password",()->System.getenv().getOrDefault("NETWORK_TEST_DB_PASSWORD",""));
         registry.add(
                 "spring.datasource.driver-class-name",
                 () ->
@@ -96,6 +96,9 @@ class NetworkTicketLifecycleIntegrationTest {
     @Autowired ServiceUsedPartRepository usedParts;
     @Autowired CommercialDeviceRepository devices;
     @Autowired InventoryRepository inventory;
+    @Autowired RetailSaleService retail;
+    @Autowired ExpenseRepository expenses;
+
     @MockBean AuditLogService audit;
     @MockBean WhatsAppNotificationService whatsapp; // No external messages in tests.
     @MockBean FileUploadService files;
@@ -564,6 +567,106 @@ class NetworkTicketLifecycleIntegrationTest {
                         .role(role)
                         .fullName(role)
                         .build());
+    }
+    private RetailSaleService.Line row(String kind,Long id,String count,String price,int months) {
+        return new RetailSaleService.Line(kind,id,n(count),n(price),"",months,months>0?"SERVICE":null);
+    }
+
+    @Test void concurrentCounterSaleCreatesOnlyOneReceiptPaymentAndStockMovement() throws Exception {
+        var q=quote(3); Long c=child.getId(),device=q.getItems().get(0).getDeviceId(),part=q.getItems().get(1).getInventoryId();
+        var order=new RetailSaleService.Order(q.getCustomerId(),PaymentMethod.CASH,false,java.util.List.of(
+            row("DEVICE",device,"1","100",24),row("PART",part,"1","30",6),row("PART",part,"1","30",0)));
+        var key=UUID.randomUUID();var gate=new java.util.concurrent.CountDownLatch(1);
+        var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
+        try{
+            java.util.concurrent.Callable<Long> submit=()->{gate.await();return retail.sell(c,key,order).id();};
+            var first=pool.submit(submit);var second=pool.submit(submit);gate.countDown();
+            assertEquals(first.get(12,java.util.concurrent.TimeUnit.SECONDS),second.get(12,java.util.concurrent.TimeUnit.SECONDS));
+        }finally{pool.shutdownNow();}
+        var receipt=retail.sell(c,key,order);assertNull(receipt.installationTicketId());assertEquals(3,receipt.lines().size());
+        assertEquals(receipt.saleDate().plusMonths(24),receipt.lines().get(0).getWarrantyEnd());
+        assertEquals(1,retail.history(c,q.getCustomerId()).size());assertTrue(retail.history(parent.getId(),q.getCustomerId()).isEmpty());
+        assertEquals(2,devices.findById(device).orElseThrow().getQuantity());assertEquals(0,n("2").compareTo(inventory.findById(part).orElseThrow().getQuantity()));
+        var movements=expenses.findByCompanyId(c);assertEquals(2,movements.size());
+        assertEquals(0,n("-160").compareTo(movements.stream().filter(x->"RETAIL_SALE".equals(x.getSourceType())).findFirst().orElseThrow().getAmount()));
+        assertEquals(0,n("120").compareTo(movements.stream().filter(x->"RETAIL_SALE_COST".equals(x.getSourceType())).findFirst().orElseThrow().getAmount()));
+        assertThrows(IllegalStateException.class,()->retail.sell(c,key,new RetailSaleService.Order(q.getCustomerId(),PaymentMethod.CREDIT_CARD,true,order.lines())));
+        assertTrue(ticketService.getCustomerTickets(q.getCustomerId()).isEmpty());
+    }
+
+    @Test void creditSaleAndFreeInstallationDoNotChargeOrConsumeStockTwice(){
+        var q=quote(2);var c=child.getId();var device=q.getItems().get(0).getDeviceId();
+        var order=new RetailSaleService.Order(q.getCustomerId(),PaymentMethod.CURRENT_ACCOUNT,true,
+            java.util.List.of(row("DEVICE",device,"1","100",12)));
+        var key=UUID.randomUUID();var receipt=retail.sell(c,key,order);
+        var ticket=receipt.installationTicketId();assertNotNull(ticket);assertEquals(ticket,retail.sell(c,key,order).installationTicketId());
+        assertTrue(usedParts.findByServiceTicketId(ticket).isEmpty());
+        assertEquals(0,ticketService.completeService(ticket,n("0"),n("0"),PaymentMethod.CASH,null).getInvoiceTotal().signum());
+        assertThrows(IllegalStateException.class,()->ticketService.completeService(ticket,n("0"),n("0"),PaymentMethod.CASH,null));
+        var account=accounts.findByCustomerIdAndCompanyId(q.getCustomerId(),c).orElseThrow();
+        assertEquals(0,n("100").compareTo(account.getBalance()));
+        assertEquals(1,ledger.findByCurrentAccountIdAndCompanyIdOrderByEffectiveDateAscCreatedAtAscIdAsc(account.getId(),c).size());
+        assertEquals(1,devices.findById(device).orElseThrow().getQuantity());
+        assertEquals(1,expenses.findByCompanyId(c).stream().filter(x->"RETAIL_SALE".equals(x.getSourceType())).count());
+    }
+
+    @Test void saleWarrantyWithoutInstallationLinksItsLineAndCreatesNoSecondSale(){
+        var q=quote(3);var cid=child.getId();var part=q.getItems().get(1).getInventoryId();
+        var sale=retail.sell(cid,UUID.randomUUID(),new RetailSaleService.Order(q.getCustomerId(),PaymentMethod.CREDIT_CARD,false,
+                java.util.List.of(row("PART",part,"1","30",6),row("PART",part,"1","30",0))));
+        var k=UUID.randomUUID();Long id=retail.claim(cid,sale.id(),0,k).ticketId();
+        assertEquals(id,retail.claim(cid,sale.id(),0,k).ticketId());
+        assertEquals(id,retail.claim(cid,sale.id(),0,UUID.randomUUID()).ticketId());
+        assertThrows(IllegalArgumentException.class,()->retail.claim(cid,sale.id(),1,UUID.randomUUID()));
+        assertThrows(IllegalArgumentException.class,()->retail.claim(parent.getId(),sale.id(),0,UUID.randomUUID()));
+        var t=tickets.findById(id).orElseThrow();assertTrue(t.isWarrantyCall());assertNull(t.getParentTicketId());
+        assertEquals("S-"+sale.id()+"-0",t.getWarrantyClaimRef());assertEquals(0,t.getCollectedAmount().signum());
+        assertEquals(1,ticketService.getCustomerTickets(q.getCustomerId()).size());assertTrue(usedParts.findByServiceTicketId(id).isEmpty());
+        assertEquals(0,n("2").compareTo(inventory.findById(part).orElseThrow().getQuantity()));assertEquals(2,expenses.findByCompanyId(cid).size());
+    }
+
+    @Test void negotiatedSingleDeviceUsesHistoricSaleDateAndDoesNotExtendExpiredCoverage(){
+        var q=quote(2);var cid=child.getId();var device=q.getItems().get(0).getDeviceId();
+        var agreed=new RetailSaleService.Line("DEVICE",device,n("1"),n("100"),"SER-1",1,"MANUFACTURER",n("95.00"));
+        var date=LocalDate.now(ZoneId.of("Europe/Istanbul")).minusMonths(3);
+        var order=new RetailSaleService.Order(q.getCustomerId(),PaymentMethod.CASH,true,java.util.List.of(agreed),date);
+        var k=UUID.randomUUID();var s=retail.sell(cid,k,order);
+        assertEquals(s.id(),retail.sell(cid,k,order).id());assertEquals(date,s.saleDate());assertEquals(0,n("95").compareTo(s.total()));
+        assertFalse(s.lines().get(0).isWarrantyActive());assertThrows(IllegalArgumentException.class,()->retail.claim(cid,s.id(),0,UUID.randomUUID()));
+    }
+
+    @Test void invalidCartRevertsEarlierStockWithoutInstallationReceiptOrPayment(){
+        var q=quote(2);var c=child.getId();var dev=q.getItems().get(0).getDeviceId();var part=q.getItems().get(1).getInventoryId();
+        for(var bad:java.util.List.of(row("PART",part,"5","30",1),row("PART",part,"1","1",0),row("DEVICE",dev,"0.3","100",0),row("PART",Long.MAX_VALUE,"1","30",0))){
+            var order=new RetailSaleService.Order(q.getCustomerId(),PaymentMethod.CASH,true,java.util.List.of(row("DEVICE",dev,"1","100",6),bad));
+            assertThrows(IllegalArgumentException.class,()->retail.sell(c,UUID.randomUUID(),order));
+        }
+        assertTrue(retail.history(c,q.getCustomerId()).isEmpty());assertTrue(expenses.findByCompanyId(c).isEmpty());
+        assertEquals(2,devices.findById(dev).orElseThrow().getQuantity());
+        assertEquals(0,n("4").compareTo(inventory.findById(part).orElseThrow().getQuantity()));
+        assertTrue(ticketService.getCustomerTickets(q.getCustomerId()).isEmpty());
+    }
+
+    @Test void noQuoteWorkAndInstalledPartHaveIndependentWarrantiesNoFinancialOrStockSideEffects(){
+        var q=quote(2);var c=child.getId();var part=q.getItems().get(1).getInventoryId();
+        var t=new ServiceTicket();t.setCompanyId(c);t.setCustomerId(q.getCustomerId());t.setDescription("Pompa değişimi");t.setStatus(ServiceTicket.TicketStatus.PENDING);t.setScheduledDate(LocalDateTime.now());
+        Long id=tickets.saveAndFlush(t).getId();
+        var dto=new com.pusula.backend.dto.ServiceUsedPartDTO();dto.setInventoryId(part);dto.setQuantityUsed(n("1"));
+        var used=ticketService.addUsedPart(id,dto);
+        ticketService.completeService(id,n("70"),n("40"),PaymentMethod.CASH,null);
+        var date=tickets.findById(id).orElseThrow().getEffectiveCompletedAt().toLocalDate();
+        var k=UUID.randomUUID();var lab=UUID.randomUUID();
+        ticketService.recordWarranty(id,k,"PART","client supplied","P-1","MANUFACTURER",12,used.getId());
+        ticketService.recordWarranty(id,k,"PART","ignored","P-1","MANUFACTURER",12,used.getId());
+        ticketService.recordWarranty(id,lab,"LABOR","Pompa montajı","","SERVICE",3);
+        var result=ticketService.recordWarranty(id,lab,"LABOR","Pompa montajı","","SERVICE",3);
+        assertEquals(2,result.getWarrantyCards().size());
+        assertTrue(result.getWarrantyCards().stream().anyMatch(x->x.description().equals("Pompa") && x.endDate().equals(date.plusMonths(12).toString())));
+        assertTrue(result.getWarrantyCards().stream().anyMatch(x->x.kind().equals("LABOR") && x.endDate().equals(date.plusMonths(3).toString())));
+        assertThrows(IllegalArgumentException.class,()->ticketService.recordWarranty(id,UUID.randomUUID(),"PART","bad","","SERVICE",1,Long.MAX_VALUE));
+        assertThrows(IllegalArgumentException.class,()->ticketService.recordWarranty(id,UUID.randomUUID(),"LABOR","bad","","MANUFACTURER",1));
+        assertEquals(0,n("3").compareTo(inventory.findById(part).orElseThrow().getQuantity()));
+        assertEquals(0,n("70").compareTo(result.getInvoiceTotal()));
     }
     private void login(User user){SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user,null,user.getAuthorities()));}
 }

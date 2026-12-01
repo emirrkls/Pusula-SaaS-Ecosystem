@@ -1,6 +1,8 @@
 package com.pusula.service.ui.proposal
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -170,7 +172,7 @@ fun QuoteUseEditor(
 
 @Composable
 fun ManualWarranty(
-    ticket: FieldTicketDTO,
+    ticket: FieldTicketDTO, parts:List<UsedPartDTO>,
     onSaved: (FieldTicketDTO) -> Unit,
     vm: QuoteTools = hiltViewModel(),
 ) {
@@ -182,32 +184,36 @@ fun ManualWarranty(
     var name by remember { mutableStateOf("") }
     var serial by remember { mutableStateOf("") }
     var months by remember { mutableStateOf("") }
-    var device by remember { mutableStateOf(true) }
+    var kind by remember { mutableStateOf("DEVICE") }; var part by remember { mutableStateOf<UsedPartDTO?>(null) }; var picking by remember { mutableStateOf(false) }
     var manufacturer by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    TextButton(onClick = { open = true }) { Text("Teslim edilen ürün için garanti kaydet") }
+    TextButton(onClick = { open = true }) { Text("Parça, cihaz veya işçilik garantisi kaydet") }
     if (open)
         AlertDialog(
             onDismissRequest = { if (!busy) open = false },
             title = { Text("Garanti kaydı") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text("Garanti fişin tamamlanma tarihinde başlar. Stok ve tahsilat değişmez.")
                     Row {
-                        Checkbox(device, { device = it })
-                        Text(if (device) "Cihaz" else "Parça")
+                        listOf("DEVICE" to "Cihaz","PART" to "Parça","LABOR" to "İşçilik").forEach { (k,label) ->
+                            TextButton(onClick={kind=k}){Text(if(kind==k) "✓ $label" else label)}
+                        }
                     }
-                    OutlinedTextField(name, { name = it }, label = { Text("Ürün / model") })
-                    OutlinedTextField(
+                    if(kind=="PART") Box {
+                        TextButton(onClick={picking=true}){Text(part?.partName ?: "Fişte kullanılan parçayı seç")}
+                        DropdownMenu(picking,{picking=false}){parts.filter{it.id!=null}.forEach{p->DropdownMenuItem(text={Text(p.partName)},onClick={part=p;picking=false})}}
+                    } else OutlinedTextField(name,{name=it},label={Text(if(kind=="LABOR") "Yapılan işçilik" else "Ürün / model")})
+                    if (kind!="LABOR") OutlinedTextField(
                         serial,
                         { serial = it },
                         label = { Text("Seri (isteğe bağlı)") },
                     )
                     Row {
-                        Checkbox(manufacturer, { manufacturer = it })
-                        Text(if (manufacturer) "Üretici garantisi" else "Servis garantisi")
+                        if (kind!="LABOR") Checkbox(manufacturer, { manufacturer = it })
+                        Text(if (kind!="LABOR" && manufacturer) "Üretici garantisi" else "Servis garantisi")
                     }
                     OutlinedTextField(months, { months = it }, label = { Text("Garanti (ay)") })
                     if (error.isNotEmpty()) Text(error)
@@ -215,7 +221,7 @@ fun ManualWarranty(
             },
             confirmButton = {
                 TextButton(
-                    enabled = !busy && name.isNotBlank() && (months.toIntOrNull() ?: 0) in 1..600,
+                    enabled = !busy && (if(kind=="PART") part?.id!=null else name.isNotBlank()) && (months.toIntOrNull() ?: 0) in 1..600,
                     onClick = {
                         busy = true
                         scope.launch {
@@ -225,11 +231,10 @@ fun ManualWarranty(
                                         ticket.id,
                                         key,
                                         WarrantyRequest(
-                                            if (device) "DEVICE" else "PART",
-                                            name,
-                                            serial,
-                                            if (manufacturer) "MANUFACTURER" else "SERVICE",
-                                            months.toInt(),
+                                            kind, if(kind=="PART") part!!.partName else name,
+                                            if(kind=="LABOR") "" else serial,
+                                            if (kind!="LABOR" && manufacturer) "MANUFACTURER" else "SERVICE",
+                                            months.toInt(), if(kind=="PART") part?.id else null,
                                         ),
                                     )
                                 onSaved(t)
@@ -277,7 +282,8 @@ fun WarrantyHistory(id: Long, vm: QuoteTools = hiltViewModel()) {
         }
     }
     Column {
-        Text("Cihaz ve parça garantileri")
+        RetailSales(id,vm)
+        Text("Cihaz, parça ve işçilik garantileri")
         if (message.isNotBlank()) Text(message)
         if (message == "Garantiler yüklenemedi.")
             TextButton(onClick = { attempt++ }) { Text("Tekrar dene") }

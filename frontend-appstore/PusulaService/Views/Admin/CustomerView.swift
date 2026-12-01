@@ -328,6 +328,7 @@ private struct CustomerWarrantyRow:View {
 
 @MainActor
 struct CustomerDetailSheet: View {
+    @Environment(\.guideTourMode) private var guideTourMode
     let customer: CustomerDTO
 #if DEBUG
     var readFixture: CustomerRefreshFixture? = nil
@@ -381,8 +382,11 @@ struct CustomerDetailSheet: View {
                     }
                 }
 
+                if !guideTourMode, !isReadFixture, session.isAdmin, !session.isReadOnly, session.isFeatureEnabled("COMMERCIAL_DEVICES"), let id=customer.id {
+                    NavigationLink("Cihaz ve parça satışı"){RetailSalesView(customerId:id,scope:session.onboardingAccountIdentifier)}
+                }
                 if hasLoaded {
-                    Section("Cihaz ve parça garantileri") {
+                    Section("Cihaz, parça ve işçilik garantileri") {
                         if !tickets.contains(where:{!($0.warrantyCards ?? []).isEmpty}){Text("Kayıtlı garanti yok.").foregroundStyle(.secondary)}
                         ForEach(tickets) { t in
                             ForEach(t.warrantyCards ?? []) { card in

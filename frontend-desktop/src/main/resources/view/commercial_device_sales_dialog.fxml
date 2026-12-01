@@ -46,6 +46,7 @@
 
     <HBox alignment="CENTER_RIGHT" spacing="15" styleClass="dialog-action-bar">
         <Button onAction="#handleCancel" styleClass="btn-secondary" text="%button.cancel"/>
-        <Button onAction="#handleSale" styleClass="btn-success" text="%commercial.sale.complete"/>
+        <Button onAction="#openCart" text="Çok kalemli satış / isteğe bağlı montaj"/>
+        <Button onAction="#handleSale" styleClass="btn-secondary" text="Tek cihaz + montaj"/>
     </HBox>
 </VBox>

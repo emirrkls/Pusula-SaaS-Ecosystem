@@ -58,6 +58,8 @@ public class CustomerDetailController {
     @FXML
     private VBox whatsappConsentPane;
     @FXML private VBox warrantyPane;
+    @FXML private Button btnRetailSales;
+    @FXML private void openRetailSales(){if(currentCustomer!=null) RetailSalesDialog.open(nameField.getScene().getWindow(),currentCustomer.getId(),null,()->loadServiceHistory(currentCustomer.getId()));}
 
     @FXML
     private Label whatsappConsentStatusLabel;
@@ -249,6 +251,8 @@ public class CustomerDetailController {
 
     public void setCustomer(CustomerDTO customer) {
         this.currentCustomer = customer;
+        boolean salesAllowed = customer!=null && SessionManager.isAdmin() && SessionManager.hasFeature("COMMERCIAL_DEVICES");
+        btnRetailSales.setVisible(salesAllowed);btnRetailSales.setManaged(salesAllowed);
         warrantyPane.getChildren().clear();
         historyTable.getItems().clear();
         if (customer != null) {
@@ -494,7 +498,7 @@ public class CustomerDetailController {
                                                         .getChildren()
                                                         .setAll(
                                                                 new javafx.scene.control.Label(
-                                                                        "Cihaz ve parça"
+                                                                        "Cihaz, parça ve işçilik"
                                                                             + " garantileri"));
                                                 history.forEach(
                                                         t ->

@@ -1,7 +1,8 @@
 import SwiftUI
 
 private struct ManualWarrantyRow:View {
-    let ticketId:Int;let saved:(FieldTicketDTO) async -> Void
+    let ticketId:Int; let parts:[UsedPartDTO]; @State private var usedPartId:Int? = nil; let saved:(FieldTicketDTO) async -> Void
+    init(ticketId:Int, parts:[UsedPartDTO], saved:@escaping (FieldTicketDTO) async -> Void){self.ticketId=ticketId;self.parts=parts;self.saved=saved}
     @State private var show = false
     @State private var busy = false
     @State private var kind = "DEVICE"
@@ -12,13 +13,16 @@ private struct ManualWarrantyRow:View {
     @State private var validationMessage = ""
     @State private var key=UUID()
     var body:some View {
-        Button("Teslim edilen ürün için garanti kaydet"){show=true}
+        Button("Parça, cihaz veya işçilik garantisi kaydet"){show=true}
             .sheet(isPresented:$show){
                 NavigationStack {Form{
                     Text("Bu kayıt stok, tahsilat veya cari bakiyeyi değiştirmez. Garanti fişin tamamlanma tarihinden başlar.")
-                    Picker("Tür",selection:$kind){Text("Cihaz").tag("DEVICE");Text("Parça").tag("PART")}
-                    TextField("Ürün / model",text:$name);TextField("Seri numarası (isteğe bağlı)",text:$serial)
-                    Picker("Sağlayıcı",selection:$provider){Text("Servis").tag("SERVICE");Text("Üretici").tag("MANUFACTURER")}
+                    Picker("Tür",selection:$kind){Text("Cihaz").tag("DEVICE");Text("Parça").tag("PART");Text("İşçilik").tag("LABOR")}.onChange(of:kind){ _,k in if k=="LABOR"{provider="SERVICE";serial=""} }
+                    if kind=="PART" {
+                        Picker("Fişte kullanılan parça",selection:$usedPartId){Text("Seçin").tag(nil as Int?);ForEach(parts){p in Text(p.partName).tag(p.id)}}
+                    } else {TextField(kind=="LABOR" ? "Yapılan işçilik" : "Ürün / model",text:$name)}
+                    if kind != "LABOR" {TextField("Seri numarası (isteğe bağlı)",text:$serial)}
+                    Picker("Sağlayıcı",selection:$provider){Text("Servis").tag("SERVICE");if kind != "LABOR" {Text("Üretici").tag("MANUFACTURER")}}
                     TextField("Garanti (ay)",text:$months).keyboardType(.numberPad)
                     if !validationMessage.isEmpty { Text(validationMessage) }
                     Button(busy ? "Kaydediliyor…" : "Garantiyi kaydet") {
@@ -30,16 +34,17 @@ private struct ManualWarrantyRow:View {
     @MainActor
     private func saveWarranty() async {
         guard !busy else { return }
+        let title = kind=="PART" ? (parts.first { $0.id != nil && $0.id==usedPartId }?.partName ?? "") : name
         guard let term = Int(months), (1...600).contains(term),
-              !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+              !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             validationMessage = "Ürün adı ve 1–600 ay arasında süre girin."
             return
         }
         busy = true
         defer { busy = false }
         do {
-            let body = WarrantyRequest(kind: kind, description: name, serial: serial,
-                                       provider: provider, months: term)
+            let body = WarrantyRequest(kind: kind, description: title, serial: kind=="LABOR" ? "" : serial,
+                                       provider: kind=="LABOR" ? "SERVICE" : provider, months: term, usedPartId: kind=="PART" ? usedPartId : nil)
             let ticket: FieldTicketDTO = try await NetworkManager.shared.put(
                 "/api/tickets/\(ticketId)/warranties/\(key.uuidString)", body: body)
             await saved(ticket)
@@ -227,7 +232,7 @@ struct TicketDetailView: View {
                     }.padding()
                 }
                 if isAdmin && currentTicket.statusEnum == .completed && !SessionManager.shared.isReadOnly {
-                    ManualWarrantyRow(ticketId:ticket.id) { updated in currentTicket=updated;await onComplete() }
+                    ManualWarrantyRow(ticketId:ticket.id, parts:usedParts) { updated in currentTicket=updated;await onComplete() }
                 }
                 partsSection.guideTourTarget("ticket-parts")
                 if currentTicket.statusEnum == .completed { financialSummarySection }

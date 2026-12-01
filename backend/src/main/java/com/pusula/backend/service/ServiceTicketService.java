@@ -13,6 +13,7 @@ import com.pusula.backend.entity.AccountParty;
 import com.pusula.backend.entity.Customer;
 import com.pusula.backend.entity.Inventory;
 import com.pusula.backend.entity.Notification;
+import com.pusula.backend.entity.WarrantyRegister;
 import com.pusula.backend.entity.PaymentMethod;
 import com.pusula.backend.entity.ServiceTicket;
 import com.pusula.backend.entity.ServiceTicketReschedule;
@@ -706,6 +707,12 @@ public class ServiceTicketService {
             String serial,
             String provider,
             int months) {
+        return recordWarranty(id,key,kind,description,serial,provider,months,null);
+    }
+
+    @Transactional
+    public ServiceTicketDTO recordWarranty(Long id, java.util.UUID key, String kind, String description,
+            String serial, String provider, int months, Long usedPartId) {
         var user = getCurrentUser();
         if (!isAdmin(user)) throw new AccessDeniedException("Yönetici yetkisi gerekli.");
         var ticket =
@@ -715,6 +722,22 @@ public class ServiceTicketService {
         if (ticket.getStatus() != ServiceTicket.TicketStatus.COMPLETED
                 || ticket.getEffectiveCompletedAt() == null)
             throw new IllegalStateException("Teslimi doğrulanmış, tamamlanmış fiş seçin.");
+        if (usedPartId != null) {
+            if (!"PART".equals(kind)) throw new IllegalArgumentException("Kullanılan parça seçimi geçersiz.");
+            var part = serviceUsedPartRepository.findByIdAndCompanyId(usedPartId,user.getCompanyId())
+                    .filter(it -> it.getServiceTicket().getId().equals(id) && it.getQuantityUsed().signum()>0)
+                    .orElseThrow(() -> new IllegalArgumentException("Kullanılan parça bu fişe ait değil."));
+            var previous = ticket.getWarrantyRegister()==null ? List.<WarrantyRegister.Entry>of()
+                    : ticket.getWarrantyRegister().entries().stream().filter(entry->usedPartId.equals(entry.usedPartId())).toList();
+            var replay = previous.stream().filter(entry->key.equals(entry.key())).findFirst();
+            boolean withSerial = serial!=null && !serial.isBlank();
+            if(replay.isEmpty() && !previous.isEmpty() && (!withSerial || previous.stream().anyMatch(entry->entry.serial().isBlank())))
+                throw new IllegalArgumentException("Bu parça satırının garantisi zaten kaydedilmiş.");
+            if(replay.isEmpty() && withSerial && BigDecimal.valueOf(previous.size()+1L).compareTo(part.getQuantityUsed())>0)
+                throw new IllegalArgumentException("Seri sayısı kullanılan parça miktarını aşamaz.");
+            description = replay.map(WarrantyRegister.Entry::description).orElseGet(() -> part.getInventory()==null
+                    ? "Arşiv parçası #"+part.getInventoryId() : part.getInventory().getPartName());
+        }
         var p = ticket.getQuotePlan();
         if (p != null
                 && serial != null
@@ -741,7 +764,7 @@ public class ServiceTicketService {
                         serial,
                         provider,
                         months,
-                        ticket.getEffectiveCompletedAt().toLocalDate()));
+                        ticket.getEffectiveCompletedAt().toLocalDate(), usedPartId));
         return mapToDTO(repository.save(ticket));
     }
 

@@ -73,7 +73,7 @@ public class ServiceTicketController {
     }
 
     public record WarrantyRequest(
-            String kind, String description, String serial, String provider, int months) {}
+            String kind, String description, String serial, String provider, int months, Long usedPartId) {}
 
     @PutMapping("/{id}/warranties/{key}")
     @PreAuthorize("hasAnyRole('COMPANY_ADMIN','SUPER_ADMIN')")
@@ -82,7 +82,7 @@ public class ServiceTicketController {
             @PathVariable java.util.UUID key,
             @RequestBody WarrantyRequest req) {
         return service.recordWarranty(
-                id, key, req.kind(), req.description(), req.serial(), req.provider(), req.months());
+                id, key, req.kind(), req.description(), req.serial(), req.provider(), req.months(), req.usedPartId());
     }
 
     @PutMapping("/{id}/warranties/{ref}/claims/{key}")
