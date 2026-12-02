@@ -42,6 +42,7 @@ class ReportServiceStructuredPricingTest {
     @Mock ProposalRepository proposalRepository;
     @Mock ServiceTicketNoteRepository serviceTicketNoteRepository;
     @Mock FinancialTransactionRepository financialTransactionRepository;
+    @Mock RetailSaleRepository retailSaleRepository;
 
     private ReportService service;
 
@@ -49,7 +50,63 @@ class ReportServiceStructuredPricingTest {
     void setUp() {
         service = new ReportService(ticketRepository, customerRepository, companyRepository,
                 dailyClosingRepository, expenseRepository, userRepository, usedPartRepository,
-                proposalRepository, serviceTicketNoteRepository, financialTransactionRepository);
+                proposalRepository, serviceTicketNoteRepository, financialTransactionRepository, retailSaleRepository);
+    }
+
+    @Test
+    void regeneratedFormUsesSeparateRecordedTermsAndOnlyTheLinkedInstallationSale() throws Exception {
+        var ticket = ServiceTicket.builder().id(90L).companyId(3L).customerId(4L)
+                .createdAt(java.time.LocalDateTime.of(2026, 1, 31, 10, 0))
+                .status(ServiceTicket.TicketStatus.COMPLETED).build();
+        assertEquals(Boolean.TRUE, ticket.getItemizedWarrantyTerms());
+        ticket.setCompletedAt(java.time.LocalDateTime.of(2026, 1, 31, 12, 0));
+        var part = new ServiceUsedPart();
+        part.setId(7L); part.setQuantityUsed(BigDecimal.ONE);
+        var stock = new Inventory(); stock.setPartName("Pompa"); part.setInventory(stock);
+        when(ticketRepository.findById(90L)).thenReturn(Optional.of(ticket));
+        when(customerRepository.findById(4L)).thenReturn(Optional.of(Customer.builder().id(4L).companyId(3L).name("Örnek müşteri").build()));
+        when(companyRepository.findById(3L)).thenReturn(Optional.of(com.pusula.backend.entity.Company.builder().id(3L).name("Örnek servis").build()));
+        when(usedPartRepository.findByServiceTicketId(90L)).thenReturn(List.of(part));
+        String plain = footer(service.generateServiceReport(90L));
+        assertTrue(plain.contains("6 (altı) ay") && plain.contains("1 (bir) yıl"));
+
+        var day = LocalDate.of(2026,1,31);
+        ticket.setWarrantyRegister(new com.pusula.backend.entity.WarrantyRegister(List.of())
+                .record(java.util.UUID.randomUUID(),"PART","Pompa","P-1","MANUFACTURER",24,day,7L)
+                .record(java.util.UUID.randomUUID(),"LABOR","Montaj","","SERVICE",6,day));
+        var sale = new com.pusula.backend.entity.RetailSale();
+        sale.setSaleDate(day.minusDays(5));
+        var item = new com.pusula.backend.entity.RetailSale.Item();
+        item.setKind("DEVICE"); item.setLabel("Kombi"); item.setSerial("K-42"); item.setMonths(36);
+        item.setProvider("MANUFACTURER"); item.setWarrantyEnd(sale.getSaleDate().plusMonths(36));
+        sale.getLines().add(item);
+        when(retailSaleRepository.findByCompanyIdAndCustomerIdAndInstallationTicketId(3L,4L,90L)).thenReturn(List.of(sale));
+        byte[] bytes = service.generateServiceReport(90L);
+        String covered = footer(bytes);
+        assertTrue(covered.contains("Parça · Pompa: 24 ay") && covered.contains("İşçilik · Montaj: 6 ay"), covered);
+        assertTrue(covered.contains("Cihaz · Kombi: 36 ay") && covered.contains("2026-01-26 / 2029-01-26"), covered);
+        assertFalse(covered.contains("6 (altı)") || covered.contains("1 (bir) yıl"),covered);
+        var extra = new ServiceUsedPart(); extra.setId(8L); extra.setQuantityUsed(BigDecimal.ONE);
+        when(usedPartRepository.findByServiceTicketId(90L)).thenReturn(List.of(part,extra));
+        bytes = service.generateServiceReport(90L);
+        String mixed = footer(bytes);
+        assertTrue(mixed.contains("Ayrıca süre belirtilmeyen kalemlerde") && mixed.contains("6 (altı) ay"));
+        assertFalse(mixed.contains("1 (bir) yıl"));
+        assertTrue(mixed.contains("45 gün") && mixed.contains("fatura"));
+        var sample = System.getProperty("pusula.warranty.sample");
+        if (sample != null) java.nio.file.Files.write(java.nio.file.Path.of(sample),bytes);
+    }
+
+    private static String footer(byte[] bytes) throws Exception {
+        var r = new PdfReader(bytes);
+        try {
+            var all = new StringBuilder();
+            var extractor = new PdfTextExtractor(r);
+            for(int i=1;i<=r.getNumberOfPages();i++) all.append(extractor.getTextFromPage(i)).append(" ");
+            String text = all.toString().replaceAll("\\s+"," ");
+            assertTrue(text.contains("GARANTİ VE BİLGİLENDİRME"),text);
+            return text.substring(text.indexOf("GARANTİ VE BİLGİLENDİRME"));
+        } finally {r.close();}
     }
 
     @Test
@@ -125,7 +182,10 @@ class ReportServiceStructuredPricingTest {
                                         .id(11L)
                                         .name("Test")
                                         .build()));
-        var reader = new PdfReader(service.generateServiceReport(321L));
+        byte[] receipt = service.generateServiceReport(321L);
+        assertTrue(footer(receipt).contains("Cihaz · Arıtma pompası: 12 ay"));
+        assertTrue(footer(receipt).contains("işçilik için 1 (bir) yıl"));
+        var reader = new PdfReader(receipt);
         StringBuilder out = new StringBuilder();
         try {
             var extractor = new PdfTextExtractor(reader);

@@ -406,49 +406,7 @@ public class TicketDetailsController {
         });
 
         partsTable.setItems(usedPartsList);
-        colPartActions.setCellFactory(col -> new TableCell<>() {
-            private final Button decreaseBtn = new Button("−");
-            private final Button increaseBtn = new Button("+");
-            private final MenuButton moreBtn = new MenuButton("Diğer");
-            private final MenuItem editItem = new MenuItem("Miktarı Düzenle");
-            private final MenuItem deleteItem = new MenuItem("Parçayı Sil");
-            private final HBox actions = new HBox(5, decreaseBtn, increaseBtn, moreBtn);
-
-            {
-                decreaseBtn.getStyleClass().addAll("btn-secondary", "inline-icon-button");
-                increaseBtn.getStyleClass().addAll("btn-success", "inline-icon-button");
-                moreBtn.getStyleClass().addAll("btn-secondary", "button-sm", "compact-action-menu");
-                moreBtn.setAccessibleText("Diğer parça işlemleri");
-                moreBtn.getItems().addAll(editItem, new SeparatorMenuItem(), deleteItem);
-                decreaseBtn.setTooltip(new Tooltip("Miktarı azalt"));
-                increaseBtn.setTooltip(new Tooltip("Miktarı artır"));
-                decreaseBtn.setAccessibleText("Kullanılan parça miktarını azalt");
-                increaseBtn.setAccessibleText("Kullanılan parça miktarını artır");
-                decreaseBtn.setOnAction(event -> changePartQuantity(getCurrentPart(), -1));
-                increaseBtn.setOnAction(event -> changePartQuantity(getCurrentPart(), 1));
-                editItem.setOnAction(event -> editPartQuantity(getCurrentPart()));
-                deleteItem.setOnAction(event -> deleteUsedPart(getCurrentPart()));
-                actions.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-            }
-
-            private ServiceUsedPartDTO getCurrentPart() {
-                return getTableRow() != null ? getTableRow().getItem() : null;
-            }
-
-            @Override
-            protected void updateItem(Void item, boolean empty) {
-                super.updateItem(item, empty);
-                ServiceUsedPartDTO part = empty ? null : getCurrentPart();
-                boolean disabled = part == null || !canModifyParts();
-                decreaseBtn.setDisable(disabled || part.getQuantityUsed() == null
-                        || part.getQuantityUsed().compareTo(quantityStep(part)) <= 0);
-                increaseBtn.setDisable(disabled);
-                editItem.setDisable(disabled);
-                deleteItem.setDisable(disabled);
-                moreBtn.setDisable(disabled);
-                setGraphic(part == null ? null : actions);
-            }
-        });
+        configurePartActionColumn();
 
         // Setup external expenses table
         colExpenseDescription.setCellValueFactory(
@@ -496,6 +454,53 @@ public class TicketDetailsController {
         if (com.pusula.desktop.util.SessionManager.isAdmin()) {
             fetchCurrentUser();
         }
+    }
+
+    void configurePartActionColumn() {
+        colPartActions.setCellFactory(col -> new TableCell<>() {
+            private final Button decreaseBtn = new Button("Azalt");
+            private final Button increaseBtn = new Button("Artır");
+            private final MenuButton moreBtn = new MenuButton("Diğer");
+            private final MenuItem editItem = new MenuItem("Miktarı Düzenle");
+            private final MenuItem deleteItem = new MenuItem("Parçayı Sil");
+            private final HBox actions = new HBox(5, decreaseBtn, increaseBtn, moreBtn);
+
+            {
+                actions.getStyleClass().add("part-row-actions");
+                decreaseBtn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+                increaseBtn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+                moreBtn.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+                moreBtn.setAccessibleText("Diğer parça işlemleri");
+                moreBtn.getItems().addAll(editItem, new SeparatorMenuItem(), deleteItem);
+                decreaseBtn.setTooltip(new Tooltip("Miktarı azalt"));
+                increaseBtn.setTooltip(new Tooltip("Miktarı artır"));
+                decreaseBtn.setAccessibleText("Kullanılan parça miktarını azalt");
+                increaseBtn.setAccessibleText("Kullanılan parça miktarını artır");
+                decreaseBtn.setOnAction(event -> changePartQuantity(getCurrentPart(), -1));
+                increaseBtn.setOnAction(event -> changePartQuantity(getCurrentPart(), 1));
+                editItem.setOnAction(event -> editPartQuantity(getCurrentPart()));
+                deleteItem.setOnAction(event -> deleteUsedPart(getCurrentPart()));
+                actions.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            }
+
+            private ServiceUsedPartDTO getCurrentPart() {
+                return getTableRow() != null ? getTableRow().getItem() : null;
+            }
+
+            @Override
+            protected void updateItem(Void item, boolean empty) {
+                super.updateItem(item, empty);
+                ServiceUsedPartDTO part = empty ? null : getCurrentPart();
+                boolean disabled = part == null || !canModifyParts();
+                decreaseBtn.setDisable(disabled || part.getQuantityUsed() == null
+                        || part.getQuantityUsed().compareTo(quantityStep(part)) <= 0);
+                increaseBtn.setDisable(disabled);
+                editItem.setDisable(disabled);
+                deleteItem.setDisable(disabled);
+                moreBtn.setDisable(disabled);
+                setGraphic(part == null ? null : actions);
+            }
+        });
     }
 
     private void configureAssignmentSchedule() {

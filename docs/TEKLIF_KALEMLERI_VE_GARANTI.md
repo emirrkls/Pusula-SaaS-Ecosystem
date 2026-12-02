@@ -22,6 +22,12 @@
 - V54 yeni satış ve kalem tablolarını ekler. Eski cihaz satışı yolu eski istemciler için korunur; eski istemcinin işlem kimliği göndermediği satışlara yeni tekrar koruması geriye dönük uygulanmaz.
 - Yerel PostgreSQL deneyi: PowerShell 7'de `./scripts/test-retail-postgres.ps1`. Üretime bağlanmadan yeni bir geçici veritabanında V54, eşzamanlı satış tekrarı, cari borç, montaj kapanışı, garanti ve başarısız sepette geri alma testleri yapılır.
 
+## Servis formundaki garanti metni
+
+PDF yeniden oluşturulduğunda **Garanti ve Bilgilendirme** bölümünde her kayıtlı kalemin adı, süresi, sağlayıcısı ve varsa tarihleri/seri numarası gösterilir. Tekliften gelen kalemde yalnız doğrulanmış kullanım yazılır; teslim henüz tamamlanmadıysa başlangıç tarihi uydurulmaz. Satıştan açılan montaj fişinde, o satışın ürün garantisi satış tarihini korur.
+
+Ayrı süre girilmeyen değişen yedek parçalar için 6 ay, işçilik için 1 yıl varsayılan metinleri kullanılır. Cihaz için kendiliğinden bir süre atanmaz. PDF oluşturmak stok, tahsilat veya garanti kaydı yaratmaz; önceden indirilmiş belgeler değişmez.
+
 ## Geçiş ve kontrol
 
 - V53 ek alanlar ve garanti talebi için benzersiz istek anahtarı ekler; mevcut teklifleri veya kapanmış fişleri kendiliğinden dönüştürmez. Hiçbir kaleminde tür seçilmemiş eski teklifler eski akışla işe çevrilir: açıklamalar not olarak kalır, yalnız envantere bağlı parçalar eski fişteki kullanılmış parçalara teklif fiyatıyla geçer. Bu fişler eski istemciden kapatılabilir ve serbest metin ücretli işçilik sayılmaz. Seçim cihaz sürümüne değil, saklanan satırlara dayanır; yeni akış için teklifi düzenleyip türleri seçin. Türlü ve türsüz satırlar karışmışsa belirsiz satırları eşleştirmeden dönüştürmeye izin verilmez. Yeni kalem onayını gerektiren fişler güncel istemciden kapatılmalıdır.

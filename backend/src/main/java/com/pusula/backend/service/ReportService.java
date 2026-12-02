@@ -88,6 +88,7 @@ public class ReportService {
 
         private final ServiceUsedPartRepository serviceUsedPartRepository;
         private final ProposalRepository proposalRepository;
+        private final RetailSaleRepository retailSaleRepository;
 
         public ReportService(ServiceTicketRepository ticketRepository,
                         CustomerRepository customerRepository,
@@ -98,7 +99,9 @@ public class ReportService {
                         ServiceUsedPartRepository serviceUsedPartRepository,
                         ProposalRepository proposalRepository,
                         ServiceTicketNoteRepository serviceTicketNoteRepository,
-                        FinancialTransactionRepository financialTransactionRepository) {
+                        FinancialTransactionRepository financialTransactionRepository,
+                        RetailSaleRepository retailSaleRepository) {
+                this.retailSaleRepository = retailSaleRepository;
                 this.ticketRepository = ticketRepository;
                 this.customerRepository = customerRepository;
                 this.companyRepository = companyRepository;
@@ -155,13 +158,16 @@ public class ReportService {
                         addTechnicianNote(document, ticket);
 
                         // 5. FINANCIALS (Parts & Service Fee Table + Totals)
-                        addFinancialSection(document, ticket);
+                        var usedParts = serviceUsedPartRepository.findByServiceTicketId(ticket.getId());
+                        addFinancialSection(document, ticket, usedParts);
 
                         // 6. SIGNATURES (Left: Tech, Right: Customer)
                         addSignatureSection(document, technician, customer, ticket);
 
             // 7. FOOTER (Warranty Info)
-            addFooterSection(document, ticket);
+                        var sales = retailSaleRepository.findByCompanyIdAndCustomerIdAndInstallationTicketId(
+                                ticket.getCompanyId(), ticket.getCustomerId(), ticket.getId());
+                        addFooterSection(document, ticket, ServiceFormWarrantyText.from(ticket, usedParts, sales));
 
                         document.close();
                         return baos.toByteArray();
@@ -330,7 +336,7 @@ public class ReportService {
                 document.add(table);
         }
 
-        private void addFinancialSection(Document document, ServiceTicket ticket) throws DocumentException {
+        private void addFinancialSection(Document document, ServiceTicket ticket, List<ServiceUsedPart> usedParts) throws DocumentException {
                 PdfPTable table = new PdfPTable(2);
                 table.setWidthPercentage(100);
                 table.setSpacingBefore(10);
@@ -345,7 +351,6 @@ public class ReportService {
                 BigDecimal subTotal = BigDecimal.ZERO;
 
                 // 1. List Used Parts
-                List<ServiceUsedPart> usedParts = serviceUsedPartRepository.findByServiceTicketId(ticket.getId());
                 for (ServiceUsedPart part : usedParts) {
                         String partName = "Yedek Parça";
                         if (part.getInventory() != null && part.getInventory().getPartName() != null) {
@@ -619,41 +624,22 @@ public class ReportService {
                 document.add(table);
         }
 
-    private void addFooterSection(Document document, ServiceTicket ticket)
+    private void addFooterSection(Document document, ServiceTicket ticket, ServiceFormWarrantyText warranty)
             throws DocumentException {
                 Paragraph footer = new Paragraph();
                 footer.setSpacingBefore(25);
                 footer.setAlignment(Element.ALIGN_LEFT);
 
                 footer.add(new Chunk("GARANTİ VE BİLGİLENDİRME\n\n", SMALL_BOLD_FONT));
-        if (ticket.getWarrantyRegister() != null)
-            for (var w : ticket.getWarrantyRegister().entries()) {
-                footer.add(
-                        new Chunk(
-                                w.description()
-                                        + " · "
-                                        + ("MANUFACTURER".equals(w.provider())
-                                                ? "Üretici"
-                                                : "Servis")
-                                        + " · "
-                                        + w.startDate()
-                                        + " / "
-                                        + w.endDate()
-                                        + (w.serial().isEmpty() ? "" : " · Seri: " + w.serial())
-                                        + "\n",
-                                SMALL_BOLD_FONT));
-            }
+                for (String line : warranty.entries())
+                        footer.add(new Chunk("• " + line + "\n", SMALL_BOLD_FONT));
 
                 Font bulletFont = new Font(interBaseFont, 7, Font.NORMAL, Color.DARK_GRAY);
 
-        footer.add(
-                new Chunk(
-                        Boolean.TRUE.equals(ticket.getItemizedWarrantyTerms())
-                                ? "• Kaydedilmiş garanti bilgileri bu fişte gösterilir.\n"
-                                : "• Değişen yedek parça 6 (altı) ay, işçilik 1 (bir) yıl"
-                                      + " garantilidir. Değiştirilen arızalı parça servis"
-                                      + " tarafından iade alınır.\n",
-                        bulletFont));
+        if (!warranty.fallback().isEmpty())
+                footer.add(new Chunk("• " + warranty.fallback() + "\n", bulletFont));
+        if (!Boolean.TRUE.equals(ticket.getItemizedWarrantyTerms()))
+                footer.add(new Chunk("• Değiştirilen arızalı parça servis tarafından iade alınır.\n", bulletFont));
         footer.add(
                 new Chunk(
                         "• Garantinin geçerli olabilmesi için bu belgenin ibrazı şarttır.\n",

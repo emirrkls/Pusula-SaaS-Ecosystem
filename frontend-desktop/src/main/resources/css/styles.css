@@ -947,6 +947,28 @@
     -fx-alignment: CENTER;
 }
 
+/* Table cells need their own insets: the general button padding used to clip
+   both quantity glyphs and the menu label. Use theme colors on selected rows too. */
+.table-cell .part-row-actions > .button, .table-cell .part-row-actions > .menu-button {
+    -fx-padding: 3 9;
+    -fx-min-height: 30;
+    -fx-background-color: -pusula-surface;
+    -fx-border-color: -pusula-border;
+    -fx-text-fill: -pusula-text;
+    -fx-font-weight: bold;
+}
+.table-cell .part-row-actions > .menu-button { -fx-padding: 2 5; }
+.table-cell .part-row-actions > .menu-button > .label {
+    -fx-padding: 2 4; -fx-text-fill: -pusula-text;
+}
+.table-cell .part-row-actions > .menu-button > .arrow-button { -fx-padding: 3; }
+.table-cell .part-row-actions > .button:hover, .table-cell .part-row-actions > .menu-button:hover {
+    -fx-background-color: -pusula-surface-muted;
+}
+.table-cell .part-row-actions > .button:disabled, .table-cell .part-row-actions > .menu-button:disabled {
+    -fx-opacity: 0.8; -fx-background-color: -pusula-surface-muted; -fx-text-fill: -pusula-text-muted;
+}
+
 .notification-date-heading {
     -fx-padding: 12 4 4 4;
     -fx-font-size: 12px;

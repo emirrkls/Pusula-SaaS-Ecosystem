@@ -156,7 +156,7 @@
                                           <TableColumn fx:id="colPartName" prefWidth="250.0" text="%ticket.part.name" />
                                           <TableColumn fx:id="colQuantity" prefWidth="80.0" text="%ticket.quantity" />
                                           <TableColumn fx:id="colPrice" prefWidth="100.0" text="%ticket.price" />
-                                          <TableColumn fx:id="colPartActions" minWidth="150.0" prefWidth="165.0" text="%table.actions" />
+                                          <TableColumn fx:id="colPartActions" minWidth="220.0" prefWidth="225.0" text="%table.actions" />
                                        </columns>
                                        <columnResizePolicy>
                                           <TableView fx:constant="UNCONSTRAINED_RESIZE_POLICY" />
