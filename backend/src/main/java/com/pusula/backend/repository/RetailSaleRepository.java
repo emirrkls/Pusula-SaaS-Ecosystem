@@ -9,5 +9,6 @@ public interface RetailSaleRepository extends JpaRepository<RetailSale,Long> {
     @org.springframework.data.jpa.repository.Query("select s from RetailSale s where s.id=:id and s.companyId=:company")
     Optional<RetailSale> forClaim(@org.springframework.data.repository.query.Param("id") Long id,@org.springframework.data.repository.query.Param("company") Long company);
     Optional<RetailSale> findByCompanyIdAndRequestKey(Long company,UUID key);
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths="lines")
     List<RetailSale> findByCompanyIdAndCustomerIdOrderByIdDesc(Long company,Long customer);
 }

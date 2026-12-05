@@ -92,6 +92,10 @@ public class FeatureService {
                 (first, second) -> second));
     }
 
+    public Map<String,Boolean> featuresForCompany(Long companyId) {
+        return getFeatureFlags(getCompany(companyId).getPlanType());
+    }
+
     public void checkFeature(Long companyId, String featureKey) {
         Company company = getCompany(companyId);
         if (!getFeatureFlags(company.getPlanType()).getOrDefault(featureKey, false)) {

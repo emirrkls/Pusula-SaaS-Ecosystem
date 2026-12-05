@@ -68,7 +68,7 @@ class ReportServiceStructuredPricingTest {
         when(companyRepository.findById(3L)).thenReturn(Optional.of(com.pusula.backend.entity.Company.builder().id(3L).name("Örnek servis").build()));
         when(usedPartRepository.findByServiceTicketId(90L)).thenReturn(List.of(part));
         String plain = footer(service.generateServiceReport(90L));
-        assertTrue(plain.contains("6 (altı) ay") && plain.contains("1 (bir) yıl"));
+        assertTrue(plain.contains("Parça · Pompa: 6 ay (varsayılan)") && plain.contains("1 (bir) yıl"),plain);
 
         var day = LocalDate.of(2026,1,31);
         ticket.setWarrantyRegister(new com.pusula.backend.entity.WarrantyRegister(List.of())
@@ -90,8 +90,8 @@ class ReportServiceStructuredPricingTest {
         when(usedPartRepository.findByServiceTicketId(90L)).thenReturn(List.of(part,extra));
         bytes = service.generateServiceReport(90L);
         String mixed = footer(bytes);
-        assertTrue(mixed.contains("Ayrıca süre belirtilmeyen kalemlerde") && mixed.contains("6 (altı) ay"));
-        assertFalse(mixed.contains("1 (bir) yıl"));
+        assertTrue(mixed.contains("Yedek Parça (satır #8): 6 ay (varsayılan)") && mixed.contains("Pompa: 24 ay"),mixed);
+        assertFalse(mixed.contains("1 (bir) yıl") || mixed.contains("değişen yedek parçalar için") || mixed.contains("Pompa: 6 ay"));
         assertTrue(mixed.contains("45 gün") && mixed.contains("fatura"));
         var sample = System.getProperty("pusula.warranty.sample");
         if (sample != null) java.nio.file.Files.write(java.nio.file.Path.of(sample),bytes);

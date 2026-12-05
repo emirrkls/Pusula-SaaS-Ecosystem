@@ -352,10 +352,7 @@ public class ReportService {
 
                 // 1. List Used Parts
                 for (ServiceUsedPart part : usedParts) {
-                        String partName = "Yedek Parça";
-                        if (part.getInventory() != null && part.getInventory().getPartName() != null) {
-                                partName = part.getInventory().getPartName();
-                        }
+                        String partName = WarrantyTerms.partName(part);
                         BigDecimal unitPrice = part.getSellingPriceSnapshot() != null ? part.getSellingPriceSnapshot()
                                         : BigDecimal.ZERO;
                         BigDecimal qty = part.getQuantityUsed() != null ? part.getQuantityUsed() : BigDecimal.ZERO;
