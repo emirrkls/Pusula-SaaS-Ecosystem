@@ -32,7 +32,6 @@ struct SupportCenterView: View {
     @State private var photoPreviewData: Data?
     @State private var success: String?
     @State private var draftSaved=false
-    @State private var composerKeyboardVisible = false
     private enum ComposerField: Hashable { case subject, body }
     @FocusState private var composerFocus: ComposerField?
     private var email: String { contact?.email ?? SupportPresentation.fallbackEmail }
@@ -270,26 +269,33 @@ struct SupportCenterView: View {
         .background(PusulaTheme.page)
         .navigationTitle(LocalizedStringKey(draft.ticketId==nil ? "support.new" : "support.reply"))
         .navigationBarTitleDisplayMode(.inline)
-        .pusulaKeyboardDismissal()
+        // Keep the keyboard's accessory host out of the navigation/scroll layout.
+        // The form itself owns focus, including with a floating or hardware keyboard.
+        .scrollDismissesKeyboard(.immediately)
         .toolbar {
             if !draft.frozen {
                 ToolbarItem(placement:.topBarTrailing) {
-                    Button("support.done") {
-                        PusulaKeyboard.dismiss()
-                        Task {
-                            await persistDraft()
-                            if draftSaved || !draft.hasContent {showComposer=false}
+                    if composerFocus != nil {
+                        Button("common.keyboard_done") { composerFocus = nil }
+                            .accessibilityIdentifier("keyboard.done")
+                    } else {
+                        Button("support.done") {
+                            Task {
+                                await persistDraft()
+                                if draftSaved || !draft.hasContent {showComposer=false}
+                            }
                         }
-                    }.disabled(busy)
+                        .disabled(busy)
                         .accessibilityLabel(Text("support.close_draft"))
                         .accessibilityIdentifier("support.draft.close")
+                    }
                 }
             }
         }
         .safeAreaInset(edge:.bottom) {
-            // The keyboard toolbar already supplies Done. Do not let the fixed
-            // send/status bar intercept taps on the next input above the keyboard.
-            if !composerKeyboardVisible {
+            // Do not insert/remove the footer in response to a system keyboard
+            // animation. Moving between fields keeps the same editing layout.
+            if composerFocus == nil {
             VStack(spacing:textSize.isAccessibilitySize ? 4 : 10) {
             if draftSaved && draft.hasContent {
                 Text("support.draft_saved_short").font(.caption).foregroundStyle(.secondary)
@@ -303,13 +309,6 @@ struct SupportCenterView: View {
                 .background(.regularMaterial).guideTourTarget("support-submit")
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            composerKeyboardVisible = true
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            composerKeyboardVisible = false
-        }
-        .onDisappear { composerKeyboardVisible = false }
         .disabled(busy)
         // The list's task disappears when this navigation destination opens.
         // Autosave must follow the visible editor, not only its presenting list.
@@ -360,7 +359,7 @@ struct SupportCenterView: View {
     }
     @MainActor private func send() async {
         guard !tourMode,let snapshot,isCurrent(snapshot),!busy else{return}
-        PusulaKeyboard.dismiss();busy=true;defer{busy=false}
+        composerFocus=nil;busy=true;defer{busy=false}
         if !draft.frozen {draft.appVersion=String(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "")+" ("+String(Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String ?? "")+")";draft.frozen=true;lastFrozen=draft}
         do {
             guard let key=draftKey else{throw CocoaError(.fileWriteInvalidFileName)}

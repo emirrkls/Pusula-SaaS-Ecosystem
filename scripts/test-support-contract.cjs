@@ -45,6 +45,15 @@ test('large-text support keeps close in navigation and verifies fields outside t
     assert.match(tests,/field\.frame\.maxY<=bottom/);
     assert.match(tests,/send\.isHittable && send\.isEnabled/);
 });
+test('support editing has one focus owner; Done never saves, submits or closes the draft',()=>{
+    const source=read('frontend-appstore/PusulaService/Views/Shared/SupportCenterView.swift');
+    const composer=source.slice(source.indexOf('private var composer:'),source.indexOf('@State private var lastFrozen'));
+    assert.match(composer,/\.focused\(\$composerFocus, equals: \.subject\)/);
+    assert.match(composer,/\.focused\(\$composerFocus, equals: \.body\)/);
+    assert.match(composer,/ToolbarItem\(placement:\.topBarTrailing\)[\s\S]*Button\("common.keyboard_done"\)\s*\{\s*composerFocus = nil\s*\}/);
+    assert.match(composer,/\.safeAreaInset\(edge:\.bottom\)[\s\S]*if composerFocus == nil/);
+    assert.doesNotMatch(composer,/pusulaKeyboardDismissal|placement:\s*\.keyboard|keyboardWill(Show|Hide|ChangeFrame)Notification/);
+});
 test('support UI regression transport is simulator-only and never configures a real session',()=>{const fixture=read('frontend-appstore/PusulaService/ScreenshotSupport/SupportFlowFixture.swift');assert.match(fixture,/#if DEBUG/);assert.match(fixture,/#if targetEnvironment\(simulator\)/);assert.match(fixture,/AppStoreScreenshotMode.isEnabled/);assert.doesNotMatch(fixture,/\.configure\(|(?:AuthService|NetworkManager|URLSession|Keychain)\s*\./);assert.match(read('frontend-appstore/PusulaServiceScreenshots/SupportFlowTests.swift'),/testLostResponseRetriesTheSameIntentWithoutSecondWrite/);});
 test('desktop packaging runs verification and uses the application version with a stable upgrade identity',()=>{
     const script=read('frontend-desktop/build_exe.ps1');
