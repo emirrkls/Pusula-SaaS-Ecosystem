@@ -59,6 +59,8 @@ public class CustomerDetailController {
     private VBox whatsappConsentPane;
     @FXML private VBox warrantyPane;
     @FXML private Button btnRetailSales;
+    @FXML private Button btnWarrantyTracker;
+    @FXML private void openWarrantyTracker(){if(currentCustomer!=null && SessionManager.isAdmin())CustomerWarrantyDialog.open(nameField.getScene().getWindow(),currentCustomer.getId());}
     @FXML private void openRetailSales(){if(currentCustomer!=null) RetailSalesDialog.open(nameField.getScene().getWindow(),currentCustomer.getId(),null,()->loadServiceHistory(currentCustomer.getId()));}
 
     @FXML
@@ -253,6 +255,8 @@ public class CustomerDetailController {
         this.currentCustomer = customer;
         boolean salesAllowed = customer!=null && SessionManager.isAdmin() && SessionManager.hasFeature("COMMERCIAL_DEVICES");
         btnRetailSales.setVisible(salesAllowed);btnRetailSales.setManaged(salesAllowed);
+        boolean trackerAllowed=customer!=null && SessionManager.isAdmin() && SessionManager.hasFeature("CUSTOMER_MANAGEMENT");
+        btnWarrantyTracker.setVisible(trackerAllowed);btnWarrantyTracker.setManaged(trackerAllowed);
         warrantyPane.getChildren().clear();
         historyTable.getItems().clear();
         if (customer != null) {

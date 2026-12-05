@@ -26,7 +26,13 @@
 
 PDF yeniden oluşturulduğunda **Garanti ve Bilgilendirme** bölümünde her kayıtlı kalemin adı, süresi, sağlayıcısı ve varsa tarihleri/seri numarası gösterilir. Tekliften gelen kalemde yalnız doğrulanmış kullanım yazılır; teslim henüz tamamlanmadıysa başlangıç tarihi uydurulmaz. Satıştan açılan montaj fişinde, o satışın ürün garantisi satış tarihini korur.
 
-Ayrı süre girilmeyen değişen yedek parçalar için 6 ay, işçilik için 1 yıl varsayılan metinleri kullanılır. Cihaz için kendiliğinden bir süre atanmaz. PDF oluşturmak stok, tahsilat veya garanti kaydı yaratmaz; önceden indirilmiş belgeler değişmez.
+Süre girilmeyen her değişen yedek parça PDF’te kendi adıyla **6 ay (varsayılan)** olarak gösterilir. İşçilik için ayrıca süre yoksa 1 yıl bilgisi korunur. Kayıt eşleşmesi ürün adına değil kullanılan parça satırına dayanır. Seri numaralarıyla yalnız bir kısmı kapsanan satırda kalan miktar ayrı gösterilir. Cihaz için varsayılan süre atanmaz. PDF oluşturma ve takip ekranı stok, tahsilat veya garanti kaydı yaratmaz; önceden indirilen belgeler değişmez.
+
+### Müşteri bazında garanti takibi ve iPhone satış girişi
+
+Yönetici, müşteri kartındaki **Garanti takibi** ekranında servis fişlerini ve yetkili olduğu satışları birlikte görür. Kalem, seri veya fiş/satış numarasıyla arama ve durum filtresi vardır. Açıkça kaydedilen süreler ile varsayılan süreler ayırt edilir. Vade gününün kendisi dahildir; yaklaşan vade aralığı 30 gündür (Türkiye saati). Teslim tarihi bilinmiyorsa süre dolmuş veya aktif gösterilmez. Satış garantisi montaj üzerinden iki kez sayılmaz. Yeni bir talep açmak ayrı bir işlemdir.
+
+iPhone’da **Diğer → Cihaz ve parça satışı** üzerinden ürün veya müşteri seçilerek aynı sepete geçilir. Katalog fiyatı değişiklik kontrolü için korunur; farklı anlaşılan fiyat ve satış tarihi ayrı alanlarda gönderilir. Ödeme ve isteğe bağlı montaj aynı satış işlemine bağlıdır. **Diğer → Garanti takibi** de müşteri seçerek takip ekranına açılır.
 
 ## Geçiş ve kontrol
 

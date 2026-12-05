@@ -3,12 +3,15 @@ import SwiftUI
 // Wire models are shared with the native app's local contract tests.
 struct RetailSalesView:View {
     let customerId:Int, scope:String
-    init(customerId:Int,scope:String){self.customerId=customerId;self.scope=scope}
+    let presetProduct:String?
+    init(customerId:Int,scope:String,presetProduct:String?=nil){self.customerId=customerId;self.scope=scope;self.presetProduct=presetProduct}
     @State private var products:[StoreProduct]=[]
     @State private var history:[SaleReceipt]=[]
     @State private var cart:[CartLine]=[]
     @State private var pick=""
     @State private var qty="1"
+    @State private var negotiated=""
+    @State private var saleDay=Date()
     @State private var months=""
     @State private var serial=""
     @State private var provider="SERVICE"
@@ -21,17 +24,19 @@ struct RetailSalesView:View {
     @State private var acknowledged:SaleReceipt?
     @State private var claimMessage=""
     private var keyName:String { "retail-attempt.\(scope).\(customerId)" }
-    private var total:Decimal { cart.reduce(0){ $0+rounded($1.expectedUnitPrice * $1.quantity) } }
+    private var total:Decimal { cart.reduce(0){ $0+rounded($1.unitPrice * $1.quantity) } }
     private func rounded(_ input:Decimal)->Decimal{var x=input,y=Decimal();NSDecimalRound(&y,&x,2,.plain);return y}
     var body:some View {
         Form {
             if let r=acknowledged {
                 Section("Satış kaydedildi"){Text("Satış #\(r.id) · \(r.total.formatted(.currency(code:"TRY")))")
-                    Button("Yeni satış"){UserDefaults.standard.removeObject(forKey:keyName);acknowledged=nil;cart=[];install=false}}
+                    Button("Yeni satış"){UserDefaults.standard.removeObject(forKey:keyName);acknowledged=nil;cart=[];install=false;saleDay=Date();negotiated="";payment="CASH"}}
             } else if ready {
                 Section("Sepete ekle"){
                     Picker("Ürün",selection:$pick){Text("Ürün seçin").tag("");ForEach(products,id:\.choice){p in Text("\(p.label) · \(p.price.formatted(.currency(code:"TRY")))").tag(p.choice)}}
                     TextField("Miktar",text:$qty).keyboardType(.decimalPad)
+                    TextField("Satış birim fiyatı (boşsa katalog fiyatı)",text:$negotiated).keyboardType(.decimalPad)
+                        .onChange(of:pick){_,_ in negotiated=""}
                     TextField("Seri numarası (isteğe bağlı)",text:$serial)
                     TextField("Garanti süresi (ay)",text:$months).keyboardType(.numberPad)
                     if (Int(months) ?? 0)>0 {Picker("Garanti sağlayıcısı",selection:$provider){Text("Servis").tag("SERVICE");Text("Üretici").tag("MANUFACTURER")}}
@@ -39,9 +44,11 @@ struct RetailSalesView:View {
                 }
                 if !cart.isEmpty {Section("Satış kalemleri"){ForEach(cart.indices,id:\.self){n in
                     let l=cart[n]
-                    HStack {Text(products.first{$0.id==l.productId && $0.kind==l.kind}?.label ?? l.kind);Spacer();Text("\(l.quantity.formatted()) × \(l.expectedUnitPrice.formatted(.currency(code:"TRY")))");Button("Sil"){cart.remove(at:n)}.buttonStyle(.borderless)}
+                    HStack {Text(products.first{$0.id==l.productId && $0.kind==l.kind}?.label ?? l.kind);Spacer();Text("\(l.quantity.formatted()) × \(l.unitPrice.formatted(.currency(code:"TRY")))");Button("Sil"){cart.remove(at:n)}.buttonStyle(.borderless)}
                 };Text("Toplam: \(total.formatted(.currency(code:"TRY")))")}
                     Section("Ödeme"){Picker("Yöntem",selection:$payment){Text("Nakit").tag("CASH");Text("Kart").tag("CREDIT_CARD");Text("Cari").tag("CURRENT_ACCOUNT")}
+                        DatePicker("Satış tarihi",selection:$saleDay,in:...Date(),displayedComponents:.date)
+                            .environment(\.timeZone,RetailInput.businessCalendar.timeZone)
                         Toggle("Ayrıca montaj fişi aç",isOn:$install)
                         Button(busy ? "Kaydediliyor…" : "Satışı tamamla"){confirm=true}}
                 }
@@ -70,19 +77,25 @@ struct RetailSalesView:View {
             let h:[SaleReceipt]=try await NetworkManager.shared.get("/api/retail-sales/customer/\(customerId)")
             history=h
             if let key=UserDefaults.standard.string(forKey:keyName){acknowledged=h.first{$0.requestKey.uuidString.lowercased()==key.lowercased()}}
-            products=try await NetworkManager.shared.get("/api/retail-sales/catalog");ready=true;error=""
+            products=try await NetworkManager.shared.get("/api/retail-sales/catalog")
+            if pick.isEmpty,let presetProduct,products.contains(where:{$0.choice==presetProduct}){pick=presetProduct}
+            ready=true;error=""
         }catch{self.error=error.localizedDescription}
     }
     private func addLine(){
         guard let p=products.first(where:{$0.choice==pick}),let q=RetailInput.quantity(qty),q>0,
               let m=Int(months.isEmpty ? "0" : months),(0...600).contains(m) else {error="Ürün, miktar ve garanti süresini kontrol edin.";return}
-        cart.append(CartLine(kind:p.kind,productId:p.id,quantity:q,expectedUnitPrice:p.price,serial:serial,months:m,provider:m>0 ? provider:nil));qty="1";months="";serial="";error=""
+        if let issue=RetailInput.cartIssue(product:p,quantity:q,serial:serial,lines:cart){error=issue;return}
+        let price = negotiated.isEmpty ? nil : RetailInput.unitPrice(negotiated)
+        guard negotiated.isEmpty || price != nil else {error="Satış fiyatını en fazla iki ondalık basamakla girin.";return}
+        cart.append(CartLine(kind:p.kind,productId:p.id,quantity:q,expectedUnitPrice:p.price,serial:serial,months:m,provider:m>0 ? provider:nil,negotiatedPrice:price))
+        qty="1";months="";serial="";negotiated="";error=""
     }
     @MainActor private func send() async {
         guard !busy,!cart.isEmpty else{return};busy=true;defer{busy=false}
         let prefs=UserDefaults.standard, k=prefs.string(forKey:keyName) ?? UUID().uuidString
         prefs.set(k,forKey:keyName)
-        do{let r:SaleReceipt=try await NetworkManager.shared.put("/api/retail-sales/\(k)",body:RetailOrder(customerId:customerId,payment:payment,install:install,lines:cart))
+        do{let r:SaleReceipt=try await NetworkManager.shared.put("/api/retail-sales/\(k)",body:RetailOrder(customerId:customerId,payment:payment,install:install,lines:cart,saleDate:RetailInput.businessDate(saleDay)))
             acknowledged=r;cart=[];history.removeAll{$0.id==r.id};history.insert(r,at:0);error=""
         }catch{self.error=error.localizedDescription}
     }

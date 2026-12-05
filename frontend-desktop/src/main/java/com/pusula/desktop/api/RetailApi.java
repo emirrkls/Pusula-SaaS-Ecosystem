@@ -5,6 +5,13 @@ import retrofit2.Call;
 import retrofit2.http.*;
 
 public interface RetailApi {
+    record WarrantyRow(String id,String source,Long sourceId,String kind,String label,int months,boolean defaultTerm,String serial,String provider,String start,String end,String status){
+        public String display(){return label+" · "+months+" ay"+(defaultTerm?" (varsayılan)":"")+" · "+stateLabel(status)
+            +" · "+("SALE".equals(source)?"Satış #":"Servis fişi #")+sourceId
+            +(end==null?"":" · "+start+" → "+end)+(serial==null||serial.isBlank()?"":" · Seri: "+serial);}
+        public static String stateLabel(String status){return switch(status){case "ACTIVE"->"Aktif";case "EXPIRING"->"30 gün içinde bitiyor";case "EXPIRED"->"Süresi doldu";case "PENDING"->"Henüz başlamadı";default->"Tarih belirsiz";};}
+    }
+    @GET("api/customers/{id}/warranties") Call<List<WarrantyRow>> warranties(@Path("id") Long id);
     record Product(String kind,Long id,String label,BigDecimal price,BigDecimal stock){public String toString(){return label+" · "+price+" TL";}}
     record Line(String kind,Long productId,BigDecimal quantity,BigDecimal expectedUnitPrice,String serial,int months,String provider,BigDecimal negotiatedPrice){
         public Line(String kind,Long productId,BigDecimal quantity,BigDecimal expectedUnitPrice,String serial,int months,String provider){this(kind,productId,quantity,expectedUnitPrice,serial,months,provider,null);}

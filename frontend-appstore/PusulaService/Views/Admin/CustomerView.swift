@@ -382,6 +382,9 @@ struct CustomerDetailSheet: View {
                     }
                 }
 
+                if !guideTourMode, !isReadFixture, session.isAdmin, session.isFeatureEnabled("CUSTOMER_MANAGEMENT"), let id=customer.id {
+                    NavigationLink("Garanti takibi"){CustomerWarrantyCenter(customerId:id)}
+                }
                 if !guideTourMode, !isReadFixture, session.isAdmin, !session.isReadOnly, session.isFeatureEnabled("COMMERCIAL_DEVICES"), let id=customer.id {
                     NavigationLink("Cihaz ve parça satışı"){RetailSalesView(customerId:id,scope:session.onboardingAccountIdentifier)}
                 }

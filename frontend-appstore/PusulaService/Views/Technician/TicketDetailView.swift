@@ -593,9 +593,10 @@ struct TicketDetailView: View {
                                     Label("Sil", systemImage: "trash")
                                 }
                             } label: {
-                                Image(systemName: "ellipsis.circle")
-                                    .font(.title3)
-                                    .frame(width: 34, height: 34)
+                                Text("İşlemler")
+                                    .font(.caption.weight(.semibold))
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .accessibilityLabel("\(part.partName) için işlemler")
                             }
                             .disabled(isMutatingPart || !partsState.isLoaded)
                             .readOnlyProtected()

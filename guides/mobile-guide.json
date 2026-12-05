@@ -319,9 +319,9 @@
     {
       "id": "customer-history",
       "category": "customers",
-      "title": "Müşteri geçmişi ve cari bilgisi",
-      "summary": "Servis ve hesap geçmişini birlikte inceleyin.",
-      "revision": 2,
+      "title": "Müşteri geçmişi, cari ve garanti takibi",
+      "summary": "Servis, satış ve garanti vadelerini müşteri kartından izleyin.",
+      "revision": 3,
       "roles": [
         "COMPANY_ADMIN",
         "SUPER_ADMIN"
@@ -347,7 +347,7 @@
         },
         {
           "title": "Hareketleri inceleyin",
-          "body": "Servis geçmişi ile cari hareketlerin tarih ve tutarlarını ayrı değerlendirin. Önceki bakiye yeni fişin ücreti değildir.",
+          "body": "Müşteri kartında Garanti takibi ile parça, cihaz ve işçilik vadelerini, varsayılan süreleri ve kaynak fişi inceleyin. Satış için Cihaz ve parça satışı’nı seçin; iPhone’da Diğer menüsünden de ulaşabilirsiniz. Cari hareketler servis ücretinden ayrıdır.",
           "tour": {
             "screen": "customerDetail",
             "target": "customer-history"
@@ -364,10 +364,15 @@
       ],
       "sources": {
         "ios": [
-          "CustomerView.swift"
+          "CustomerView.swift",
+          "CustomerWarrantyCenter.swift",
+          "SalesCatalogEntry.swift",
+          "RetailSalesView.swift"
         ],
         "android": [
-          "CustomerScreen.kt"
+          "CustomerScreen.kt",
+          "RetailSales.kt",
+          "WarrantyTracker.kt"
         ]
       }
     },

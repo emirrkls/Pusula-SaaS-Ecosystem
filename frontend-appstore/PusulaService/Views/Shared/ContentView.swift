@@ -316,6 +316,12 @@ struct AdminTabView: View {
         .confirmationDialog("Diğer Modüller", isPresented: $showQuickActions, titleVisibility: .visible) {
             Button("Müşteriler") { quickActionDestination = .customers }
             Button("Teklifler") { quickActionDestination = .proposals }
+            if session.isFeatureEnabled("CUSTOMER_MANAGEMENT") {
+                Button("Garanti takibi") { quickActionDestination = .warranties }
+                if session.isFeatureEnabled("COMMERCIAL_DEVICES") && !session.isReadOnly {
+                    Button("Cihaz ve parça satışı") { quickActionDestination = .sales }
+                }
+            }
             if session.isFeatureEnabled("BASIC_INVENTORY") {
                 Button("Stok") { quickActionDestination = .catalog }
             }
@@ -352,6 +358,8 @@ struct AdminTabView: View {
     private func quickActionView(for destination: QuickAction) -> some View {
         switch destination {
         case .customers: CustomerView()
+        case .sales: SalesCatalogEntry()
+        case .warranties: CustomerWorkspacePicker(workspace:.warranties)
         case .proposals: ProposalView()
         case .catalog: CatalogView()
         case .serviceQuality: ServiceQualityView()
@@ -370,7 +378,7 @@ struct AdminTabView: View {
 }
 
 enum QuickAction: String, Identifiable {
-    case customers, proposals, catalog, serviceQuality
+    case customers, proposals, catalog, serviceQuality, sales, warranties
     var id: String { rawValue }
 }
 

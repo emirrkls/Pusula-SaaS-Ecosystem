@@ -282,6 +282,7 @@ fun WarrantyHistory(id: Long, vm: QuoteTools = hiltViewModel()) {
         }
     }
     Column {
+        if (session.isAdmin && session.features["CUSTOMER_MANAGEMENT"]==true) WarrantyTracker(id,vm)
         RetailSales(id,vm)
         Text("Cihaz, parça ve işçilik garantileri")
         if (message.isNotBlank()) Text(message)
