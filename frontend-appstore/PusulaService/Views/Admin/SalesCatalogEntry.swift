@@ -5,7 +5,8 @@ struct SalesCatalogEntry:View {
     @ObservedObject private var session=SessionManager.shared
     @State private var products:[StoreProduct]=[]
     @State private var loading=true
-    @State private var query="",message=""
+    @State private var query = ""
+    @State private var message = ""
     @State private var attempt=0
     var body:some View {
         List {

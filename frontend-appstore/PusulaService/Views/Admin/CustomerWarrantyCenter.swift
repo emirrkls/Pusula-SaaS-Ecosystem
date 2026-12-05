@@ -8,7 +8,8 @@ struct CustomerWorkspacePicker:View {
     init(workspace:CustomerWorkspace,presetProduct:String?=nil){self.workspace=workspace;self.presetProduct=presetProduct}
     @ObservedObject private var session=SessionManager.shared
     @State private var customers:[CustomerDTO]=[]
-    @State private var search="",error=""
+    @State private var search = ""
+    @State private var error = ""
     @State private var loading=true
     @State private var attempt=0
     var body:some View {
@@ -47,7 +48,9 @@ struct CustomerWarrantyCenter:View {
     init(customerId:Int){self.customerId=customerId}
     @ObservedObject private var session=SessionManager.shared
     @State private var rows:[TrackedWarranty]=[]
-    @State private var search="",filter="",error=""
+    @State private var search = ""
+    @State private var filter = ""
+    @State private var error = ""
     @State private var loading=true
     @State private var attempt=0
     var body:some View {
