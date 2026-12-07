@@ -106,6 +106,7 @@ public class ServiceTicketService {
     private final UploadUrlSigner uploadUrlSigner;
     private final CurrentAccountLedgerService currentAccountLedgerService;
     private final AdminNotificationService adminNotificationService;
+    @Autowired private MaintenanceLifecycle maintenance;
 
     @Autowired
     private CurrentAccountTransactionRepository currentAccountTransactionRepository;
@@ -225,6 +226,16 @@ public class ServiceTicketService {
     @CheckQuota("TICKETS")
     @Transactional
     public ServiceTicketDTO createTicket(ServiceTicketDTO dto) {
+        return createTicketInternal(dto, true);
+    }
+
+    @CheckQuota("TICKETS")
+    @Transactional
+    public ServiceTicketDTO createMaintenanceAppointment(ServiceTicketDTO dto) {
+        return createTicketInternal(dto, false);
+    }
+
+    private ServiceTicketDTO createTicketInternal(ServiceTicketDTO dto, boolean sendCustomerNotice) {
         User user = getCurrentUser();
         validateScheduleWindow(dto.getScheduledDate(), dto.getScheduledEndDate());
         if (dto.getCustomerId() == null) {
@@ -255,6 +266,8 @@ public class ServiceTicketService {
                 .notes(dto.getNotes())
                 .build();
         ticket.setScheduledEndDate(dto.getScheduledEndDate());
+        if(dto.getJobType()!=null || dto.getEquipmentId()!=null || dto.getNewEquipmentLabel()!=null || dto.getNextMaintenanceDate()!=null)
+            maintenance.configure(ticket,dto);
         if (isAdmin(user)) {
             ticket.setTechnicianPrivateNote(normalizePrivateNote(dto.getTechnicianPrivateNote()));
         }
@@ -283,7 +296,7 @@ public class ServiceTicketService {
         // Customer notification is non-blocking from the business flow: a Meta/API
         // failure must never prevent the service ticket from being created.
         try {
-            whatsAppNotificationService.notifyServiceCreated(saved.getId());
+            if (sendCustomerNotice) whatsAppNotificationService.notifyServiceCreated(saved.getId());
         } catch (Exception e) {
             log.warn("WhatsApp creation notification failed (non-blocking): {}", e.getMessage());
         }
@@ -1584,6 +1597,7 @@ public class ServiceTicketService {
 
         String previousStatus = getStatusInTurkish(ticket.getStatus());
         ticket.setStatus(ServiceTicket.TicketStatus.COMPLETED);
+        if(ticket.getEquipmentId()!=null) maintenance.completed(ticket);
         ticket.setWorkProgressReason(null);
         ticket.setWorkProgressNote(null);
         ticket.setPartsTotal(structuredPricingRequest
@@ -1795,6 +1809,7 @@ public class ServiceTicketService {
             quoteStock.stock(
                     ticket.getCompanyId(), ticket.getQuotePlan(), QuoteStockService.Mode.CANCEL);
         ticket.setStatus(ServiceTicket.TicketStatus.CANCELLED);
+        if(ticket.getEquipmentId()!=null) maintenance.cancelled(ticket);
         ticket.setWorkProgressReason(null);
         ticket.setWorkProgressNote(null);
         ServiceTicket saved = saveNetworkAware(ticket);
@@ -1998,6 +2013,8 @@ public class ServiceTicketService {
                 .build();
 
         // Set enriched customer details for mobile field view
+        dto.setJobType(ticket.getJobType());dto.setEquipmentId(ticket.getEquipmentId());
+        dto.setNextMaintenanceDate(ticket.getNextMaintenanceDate());dto.setMaintenanceLeadDays(ticket.getMaintenanceLeadDays());
         dto.setCustomerPhone(customerPhone);
         dto.setCustomerAddress(customerAddress);
         dto.setCustomerCoordinates(customerCoordinates);

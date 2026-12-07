@@ -186,7 +186,9 @@ fun TicketDetailScreen(
             }
 
             item {
-                AppDashboardSection(title = "Servis") {
+                    AppDashboardSection(title = "Servis") {
+                        ticket.jobType?.let {Text("İş türü: "+com.pusula.service.ui.maintenance.jobTitle(it))}
+                        if(!session.isReadOnly && !LocalGuideTour.current && ticket.status !in listOf("CANCELLED","COMPLETED")) com.pusula.service.ui.maintenance.PlanButton(ticket,viewModel::acceptQuoteUpdate)
                     AppGhostCard {
                         Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

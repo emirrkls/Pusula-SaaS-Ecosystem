@@ -77,6 +77,9 @@ public class TicketDetailsController {
     private TableColumn<ServiceUsedPartDTO, Void> colPartActions;
     @FXML
     private Button btnCompleteService;
+    @FXML private Button btnMaintenance;
+    @FXML private Label lblJobType;
+    @FXML private void editMaintenance(){MaintenanceDialog.edit(btnMaintenance.getScene().getWindow(),currentTicket,this::setTicket);}
     @FXML
     private Button btnCancelService;
     @FXML
@@ -798,6 +801,9 @@ public class TicketDetailsController {
         btnEditCompleted.setVisible(isCompleted && com.pusula.desktop.util.SessionManager.isAdmin());
         btnEditCompleted.setManaged(isCompleted && com.pusula.desktop.util.SessionManager.isAdmin());
         // Disable action buttons for closed tickets
+        boolean canPlan=!isClosed && (com.pusula.desktop.util.SessionManager.isAdmin() || currentUserId!=null && currentUserId.equals(currentTicket.getAssignedTechnicianId()));
+        btnMaintenance.setManaged(canPlan);btnMaintenance.setVisible(canPlan);
+        lblJobType.setText(java.util.Arrays.stream(MaintenanceDialog.Job.values()).filter(j->j.name().equals(currentTicket.getJobType())).map(j->"İş türü: "+j).findFirst().orElse(""));
         btnCompleteService.setVisible(!isClosed);
         btnCompleteService.setManaged(!isClosed);
         btnCancelService.setVisible(!isClosed && !reopened);

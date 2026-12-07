@@ -1,6 +1,7 @@
 package com.pusula.service.data.model
 
 data class FieldTicketDTO(
+    val jobType:String?=null,val equipmentId:Long?=null,val nextMaintenanceDate:String?=null,val maintenanceLeadDays:Int?=null,
     val id: Long,
     val customerId: Long? = null,
     val customerName: String? = null,

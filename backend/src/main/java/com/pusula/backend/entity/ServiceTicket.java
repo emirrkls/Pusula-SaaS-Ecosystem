@@ -14,6 +14,12 @@ import java.time.LocalDateTime;
 @Where(clause = "is_deleted = false")
 @org.hibernate.annotations.DynamicUpdate
 public class ServiceTicket extends BaseEntity {
+    @lombok.Getter @lombok.Setter @Enumerated(EnumType.STRING) private JobType jobType;
+    @lombok.Getter @lombok.Setter private Long equipmentId;
+    @lombok.Getter @lombok.Setter private LocalDate nextMaintenanceDate;
+    @lombok.Getter @lombok.Setter private Integer maintenanceLeadDays;
+    @lombok.Getter @lombok.Setter @org.hibernate.annotations.ColumnDefault("false")
+    @Column(nullable=false) private boolean maintenanceApplied;
     @Convert(converter = TicketPlan.Codec.class)
     @Column(name = "quote_plan", columnDefinition = "TEXT")
     @com.fasterxml.jackson.annotation.JsonIgnore

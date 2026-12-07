@@ -1,5 +1,8 @@
 package com.pusula.service.ui.technician
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,13 +49,14 @@ fun CreateTicketFromOperationDialog(
     onDismiss: () -> Unit,
     onRefreshCustomers: () -> Unit,
     onQuickCreateCustomer: (String, String, String, (CustomerDTO) -> Unit) -> Unit,
-    onCreateTicket: (Long, String, String, String, Long?) -> Unit
+    onCreateTicket: (Long, String, String, String, Long?, String) -> Unit
 ) {
     var customerInput by remember { mutableStateOf("") }
     var selectedCustomerId by remember { mutableStateOf<Long?>(null) }
     var customerExpanded by remember { mutableStateOf(false) }
     var showQuickCreate by remember { mutableStateOf(false) }
 
+    var job by remember { mutableStateOf("OTHER") }
     var description by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var technicianPrivateNote by remember { mutableStateOf("") }
@@ -75,7 +79,8 @@ fun CreateTicketFromOperationDialog(
         onDismissRequest = onDismiss,
         title = { Text("Operasyondan Servis Fişi Oluştur") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Column(if(com.pusula.service.ui.guide.LocalGuideTour.current) Modifier else Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                com.pusula.service.ui.maintenance.JobPicker(job){job=it}
                 ExposedDropdownMenuBox(
                     expanded = customerExpanded,
                     onExpandedChange = { customerExpanded = it }
@@ -197,7 +202,7 @@ fun CreateTicketFromOperationDialog(
                         description.trim(),
                         notes.trim(),
                         technicianPrivateNote.trim(),
-                        selectedTechId
+                        selectedTechId, job
                     )
                 }
             ) { Text(if (creatingTicket) "Oluşturuluyor..." else "Fiş Oluştur") }

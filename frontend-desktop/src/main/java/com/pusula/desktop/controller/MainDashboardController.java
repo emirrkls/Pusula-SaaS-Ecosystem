@@ -88,6 +88,8 @@ public class MainDashboardController {
     private Button navDashboard;
     @FXML
     private Button navTickets;
+    @FXML private Button navMaintenance;
+    @FXML private void showMaintenance(){if(SessionManager.isAdmin())MaintenanceDialog.office(navMaintenance.getScene().getWindow());}
     @FXML
     private Button navServicePhotos;
     @FXML private Button navServiceNetwork;
@@ -156,6 +158,7 @@ public class MainDashboardController {
             hideButton(navServiceNetwork);
         }
 
+        if(!SessionManager.isAdmin()||!SessionManager.hasFeature("SERVICE_TICKETS")) hideButton(navMaintenance);
         applyPlanFeatures();
         refreshNavigationGroups();
 
@@ -318,7 +321,7 @@ public class MainDashboardController {
     }
 
     private java.util.List<Button> navigationButtons() {
-        return java.util.List.of(navDashboard, navTickets, navServicePhotos, navServiceNetwork,
+        return java.util.List.of(navDashboard, navTickets, navMaintenance, navServicePhotos, navServiceNetwork,
                 navCustomers, btnProposals, btnCommercial, navInventory, btnFinance,
                 btnSettings, btnActivityLog, navSupport, logoutButton);
     }

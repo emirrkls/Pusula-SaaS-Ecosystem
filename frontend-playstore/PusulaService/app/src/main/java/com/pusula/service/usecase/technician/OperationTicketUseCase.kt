@@ -23,12 +23,12 @@ class OperationTicketUseCase @Inject constructor(
         description: String,
         notes: String,
         technicianPrivateNote: String,
-        assignedTechnicianId: Long?
+        assignedTechnicianId: Long?, jobType: String = "OTHER"
     ): FieldTicketDTO = ticketRepository.createTicketForCustomer(
         customerId = customerId,
         description = description,
         notes = notes,
         technicianPrivateNote = technicianPrivateNote,
-        assignedTechnicianId = assignedTechnicianId
+        assignedTechnicianId = assignedTechnicianId, jobType = jobType
     )
 }

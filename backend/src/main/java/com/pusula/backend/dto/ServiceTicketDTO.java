@@ -9,6 +9,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public class ServiceTicketDTO {
+    @lombok.Getter @lombok.Setter private com.pusula.backend.entity.JobType jobType;
+    @lombok.Getter @lombok.Setter private Long equipmentId;
+    @lombok.Getter @lombok.Setter private String newEquipmentLabel;
+    @lombok.Getter @lombok.Setter private LocalDate nextMaintenanceDate;
+    @lombok.Getter @lombok.Setter private Integer maintenanceLeadDays;
     private Long id;
 
     @lombok.Getter @lombok.Setter

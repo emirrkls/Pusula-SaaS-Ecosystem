@@ -26,6 +26,7 @@
          <children>
             <Label styleClass="dialog-title" text="%ticket.details.title" />
             <Label fx:id="lblStatus" styleClass="page-subtitle" text="STATUS" />
+            <Label fx:id="lblJobType" styleClass="page-subtitle" />
             <Region HBox.hgrow="ALWAYS" />
             <Button fx:id="btnChangeStatus" mnemonicParsing="false" onAction="#handleChangeStatus" styleClass="btn-primary" text="%ticket.change.status" visible="false" managed="false"/>
          </children>
@@ -220,6 +221,7 @@
             </FlowPane>
             <FlowPane alignment="CENTER_RIGHT" hgap="10.0" vgap="8.0">
                <children>
+                  <Button fx:id="btnMaintenance" onAction="#editMaintenance" styleClass="btn-secondary" text="İş türü ve sonraki bakım" />
                   <Button fx:id="btnCancelService" mnemonicParsing="false" onAction="#handleCancelService" styleClass="btn-danger" text="%ticket.cancel" />
                   <Button fx:id="btnCompleteService" mnemonicParsing="false" onAction="#handleCompleteService" styleClass="btn-success" text="%ticket.complete" />
                </children>

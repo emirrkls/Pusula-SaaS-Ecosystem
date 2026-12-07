@@ -39,13 +39,13 @@ class CustomerRepository @Inject constructor(
         customerId: Long,
         description: String,
         notes: String,
-        assignedTechnicianId: Long?
+        assignedTechnicianId: Long?, jobType: String = "OTHER"
     ) = apiService.createTicket(
         CreateTicketRequest(
             customerId = customerId,
             description = description,
             notes = notes.ifBlank { null },
-            assignedTechnicianId = assignedTechnicianId
+            assignedTechnicianId = assignedTechnicianId, jobType = jobType
         )
     )
 }

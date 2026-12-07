@@ -125,7 +125,7 @@ public class RetailSaleService {
         sales.saveAndFlush(sale);
         String ref="Satış #"+sale.getId();
         if(o.install()){
-            var t=new ServiceTicket();t.setCompanyId(company);t.setCustomerId(customer.getId());t.setStatus(ServiceTicket.TicketStatus.PENDING);
+            var t=new ServiceTicket();t.setJobType(com.pusula.backend.entity.JobType.INSTALLATION);t.setCompanyId(company);t.setCustomerId(customer.getId());t.setStatus(ServiceTicket.TicketStatus.PENDING);
             t.setDescription(ref+" · Montaj (ürün bedeli satışta işlendi)\n"+String.join("\n",sale.getLines().stream().map(l->l.getLabel()+" × "+l.getQuantity().stripTrailingZeros().toPlainString()+(l.getSerial().isBlank()?"":" · "+l.getSerial())).toList()));
             t.setCollectedAmount(BigDecimal.ZERO);t.setScheduledDate(date.atStartOfDay());
             sale.setInstallationTicketId(tickets.save(t).getId());features.incrementUsage(company,"TICKETS");

@@ -60,12 +60,6 @@ public class ScheduledJobs {
         log.info("Automatic daily closing completed.");
     }
 
-    @Scheduled(cron = "0 0 9 * * *") // Every day at 9 AM
-    public void checkAnnualMaintenance() {
-        log.info("Checking for annual maintenance reminders...");
-        // Logic: Find tickets completed 1 year ago, create new reminder ticket or
-        // notify.
-    }
 
     @Scheduled(cron = "0 0 10 * * *") // Every day at 10 AM
     public void checkWarrantyExpirations() {

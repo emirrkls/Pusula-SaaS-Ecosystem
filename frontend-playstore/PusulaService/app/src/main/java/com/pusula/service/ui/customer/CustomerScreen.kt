@@ -1,5 +1,8 @@
 package com.pusula.service.ui.customer
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+
 import com.pusula.service.ui.guide.LocalGuideTour
 
 import androidx.compose.foundation.layout.Arrangement
@@ -306,12 +309,12 @@ fun CustomerScreen(
             technicians = uiState.technicians,
             saving = uiState.creatingTicket,
             onDismiss = { showCreateTicketDialog = false },
-            onCreate = { description, notes, techId ->
+            onCreate = { description, notes, techId, job ->
                 viewModel.createTicket(
                     customerId = selectedCustomer!!.id!!,
                     description = description,
                     notes = notes,
-                    technicianId = techId
+                    technicianId = techId, jobType = job
                 )
             }
         )
@@ -437,8 +440,9 @@ private fun CreateTicketDialog(
     technicians: List<TechnicianDTO>,
     saving: Boolean,
     onDismiss: () -> Unit,
-    onCreate: (description: String, notes: String, technicianId: Long?) -> Unit
+    onCreate: (description: String, notes: String, technicianId: Long?, job: String) -> Unit
 ) {
+    var job by remember(customer.id) { mutableStateOf("OTHER") }
     var description by remember(customer.id) { mutableStateOf("") }
     var notes by remember(customer.id) { mutableStateOf("") }
     var expanded by remember(customer.id) { mutableStateOf(false) }
@@ -447,9 +451,9 @@ private fun CreateTicketDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Servis Fişi Oluştur") },
+        title = { Column {Text("Servis Fişi Oluştur");com.pusula.service.ui.maintenance.JobPicker(job){job=it}} },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Column(if(com.pusula.service.ui.guide.LocalGuideTour.current) Modifier else Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Müşteri: ${customer.name}", fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
                     value = description,
@@ -500,7 +504,7 @@ private fun CreateTicketDialog(
         confirmButton = {
             TextButton(
                 enabled = description.isNotBlank() && !saving,
-                onClick = { onCreate(description.trim(), notes.trim(), selectedTechId) }
+                onClick = { onCreate(description.trim(), notes.trim(), selectedTechId, job) }
             ) {
                 Text(if (saving) "Oluşturuluyor..." else "Oluştur")
             }

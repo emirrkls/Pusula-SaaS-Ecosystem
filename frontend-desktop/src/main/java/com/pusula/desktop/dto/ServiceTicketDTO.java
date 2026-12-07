@@ -5,6 +5,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public class ServiceTicketDTO {
+    private String jobType, nextMaintenanceDate;
+    private Long equipmentId;
+    private Integer maintenanceLeadDays;
+    public void setJobType(String value){jobType=value;}
+    public String getJobType(){return jobType;}
+    public String getNextMaintenanceDate(){return nextMaintenanceDate;}
+    public Long getEquipmentId(){return equipmentId;}
+    public Integer getMaintenanceLeadDays(){return maintenanceLeadDays;}
     private Long id;
     private Long companyId;
     private java.util.List<QuoteLine> quoteLines;

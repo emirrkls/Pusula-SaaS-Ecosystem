@@ -29,6 +29,7 @@
       </VBox>
       <VBox spacing="5.0">
          <children>
+            <Label text="İş türü" /><ComboBox fx:id="jobTypeBox" maxWidth="Infinity" />
             <Label text="%ticket.create.description" />
             <TextField fx:id="descriptionField" promptText="%ticket.create.description" />
          </children>

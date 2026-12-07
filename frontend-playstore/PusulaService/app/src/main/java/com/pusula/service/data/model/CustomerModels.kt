@@ -13,6 +13,7 @@ data class CreateTicketRequest(
     val description: String,
     val notes: String? = null,
     val technicianPrivateNote: String? = null,
+    val jobType: String = "OTHER",
     val status: String = "PENDING",
     val assignedTechnicianId: Long? = null
 )

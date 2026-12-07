@@ -837,6 +837,7 @@ struct TicketCardView: View {
 // MARK: - Create Ticket Sheet
 
 struct CreateTicketSheet: View {
+    @State private var jobType = "OTHER"
     let customers: [CustomerDTO]
     let technicians: [TechnicianDTO]
     let onCustomerCreated: (CustomerDTO) -> Void
@@ -982,6 +983,7 @@ struct CreateTicketSheet: View {
                 .guideTourTarget("create-customer")
                 
                 Section("İş Detayı") {
+                    JobKindPicker(selection: $jobType)
                     TextField("Açıklama", text: $description, axis: .vertical)
                         .lineLimit(3...6)
                     TextField("Notlar (opsiyonel)", text: $notes, axis: .vertical)
@@ -1068,7 +1070,7 @@ struct CreateTicketSheet: View {
         }
         isSaving = true
         do {
-            let request = CreateTicketRequest(
+            var request = CreateTicketRequest(
                 customerId: customerId,
                 description: description,
                 notes: notes.isEmpty ? nil : notes,
@@ -1077,6 +1079,7 @@ struct CreateTicketSheet: View {
                 scheduledDate: backendDateTime(start),
                 scheduledEndDate: backendDateTime(end)
             )
+            request.jobType = jobType
             _ = try await TicketService.createTicket(request, requestId: submissionId)
             await onCreated()
             await MainActor.run { dismiss() }

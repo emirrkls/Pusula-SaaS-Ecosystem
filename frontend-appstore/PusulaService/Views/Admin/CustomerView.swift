@@ -914,6 +914,7 @@ struct CustomerEditorSheet: View {
 }
 
 struct CreateTicketFromCustomerSheet: View {
+    @State private var jobType = "OTHER"
     let customer: CustomerDTO
     let onCreated: () async -> Void
     
@@ -931,6 +932,7 @@ struct CreateTicketFromCustomerSheet: View {
                     Text(customer.name)
                 }
                 Section("İş") {
+                    JobKindPicker(selection: $jobType)
                     TextField("Açıklama", text: $description, axis: .vertical)
                     TextField("Notlar", text: $notes, axis: .vertical)
                 }
@@ -964,7 +966,8 @@ struct CreateTicketFromCustomerSheet: View {
         isCreating = true
         defer { isCreating = false }
         do {
-            let request = CreateTicketRequest(customerId: customerId, description: description, notes: notes.nilIfEmpty)
+            var request = CreateTicketRequest(customerId: customerId, description: description, notes: notes.nilIfEmpty)
+            request.jobType = jobType
             _ = try await TicketService.createTicket(request, requestId: submissionId)
             await onCreated()
             dismiss()

@@ -82,7 +82,7 @@ import com.pusula.service.ui.theme.Spacing
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-private val secondaryModuleTabs = setOf("Müşteriler", "Teklifler", "Stok")
+private val secondaryModuleTabs = setOf("Müşteriler", "Teklifler", "Stok", "Bakım takibi")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -196,6 +196,7 @@ fun MainScreen(
     val quickActions = listOf(
         MainTab("Müşteriler", Icons.Default.Group),
         MainTab("Teklifler", Icons.Default.RequestQuote),
+        MainTab("Bakım takibi", Icons.Default.RequestQuote, featureKey = "SERVICE_TICKETS"),
         MainTab("Stok", Icons.Default.Inventory2, featureKey = "BASIC_INVENTORY"),
         MainTab("Servis Görselleri", Icons.Default.PhotoLibrary)
     ).filter { tab ->
@@ -424,6 +425,7 @@ fun MainScreen(
                     } else {
                         PlaceholderPanel(title = selectedTab)
                     }
+                    "Bakım takibi" -> if(session.isAdmin) com.pusula.service.ui.maintenance.Office(session.isReadOnly) else PlaceholderPanel(title=selectedTab)
                     "Teklifler" -> if (session.isAdmin) {
                         ProposalScreen()
                     } else {

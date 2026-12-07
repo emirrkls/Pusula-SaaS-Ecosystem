@@ -31,6 +31,7 @@ import java.util.Locale;
 import java.util.ResourceBundle;
 
 public class TicketDialogController {
+    @FXML private ComboBox<MaintenanceDialog.Job> jobTypeBox;
 
     @FXML
     private ComboBox<CustomerDTO> customerComboBox;
@@ -67,6 +68,7 @@ public class TicketDialogController {
 
     @FXML
     public void initialize() {
+        jobTypeBox.getItems().setAll(MaintenanceDialog.Job.values());jobTypeBox.setValue(MaintenanceDialog.Job.OTHER);
         bundle = ResourceBundle.getBundle("i18n.messages", Locale.forLanguageTag("tr-TR"), new UTF8Control());
         allCustomers = FXCollections.observableArrayList();
         filteredCustomers = FXCollections.observableArrayList();
@@ -247,6 +249,7 @@ public class TicketDialogController {
         ServiceTicketDTO newTicket = new ServiceTicketDTO();
         newTicket.setCustomerId(selectedCustomer.getId());
         newTicket.setDescription(description);
+        newTicket.setJobType(jobTypeBox.getValue().name());
         newTicket.setNotes(notesArea.getText());
         newTicket.setTechnicianPrivateNote(technicianPrivateNoteArea.getText());
         newTicket.setStatus("PENDING");

@@ -209,7 +209,7 @@ class TicketViewModel @Inject constructor(
         description: String,
         notes: String,
         technicianPrivateNote: String,
-        technicianId: Long?
+        technicianId: Long?, jobType: String = "OTHER"
     ) = viewModelScope.launch {
         _uiState.update { it.copy(creatingTicket = true, error = null) }
         runCatching {
@@ -218,7 +218,7 @@ class TicketViewModel @Inject constructor(
                 description = description,
                 notes = notes,
                 technicianPrivateNote = technicianPrivateNote,
-                assignedTechnicianId = technicianId
+                assignedTechnicianId = technicianId, jobType = jobType
             )
         }
             .onSuccess { created ->

@@ -48,6 +48,7 @@ class NetworkTicketLifecycleIntegrationTest {
     @Import({
         ServiceNetworkService.class,
         ServiceTicketService.class,
+        MaintenanceLifecycle.class, MaintenanceOffice.class,
         NetworkTicketListener.class,
         AdminNotificationService.class,
         CurrentAccountLedgerService.class,
@@ -83,6 +84,7 @@ class NetworkTicketLifecycleIntegrationTest {
     }
     @Autowired ServiceNetworkService network;
     @Autowired ServiceTicketService ticketService;
+    @Autowired MaintenanceOffice maintenance;
     @Autowired CompanyRepository companies;
     @Autowired UserRepository users;
     @Autowired ServiceTicketRepository tickets;
@@ -667,6 +669,29 @@ class NetworkTicketLifecycleIntegrationTest {
         assertThrows(IllegalArgumentException.class,()->ticketService.recordWarranty(id,UUID.randomUUID(),"LABOR","bad","","MANUFACTURER",1));
         assertEquals(0,n("3").compareTo(inventory.findById(part).orElseThrow().getQuantity()));
         assertEquals(0,n("70").compareTo(result.getInvoiceTotal()));
+    }
+    @Test void installationToOfficeReminderToConfirmedAppointmentUsesNormalTicketLifecycle(){
+        login(parentAdmin);
+        Long cid=parent.getId();
+        var c=customers.saveAndFlush(Customer.builder().companyId(cid).name("Demo müşteri").phone("000000").build());
+        var today=LocalDate.now(ZoneId.of("Europe/Istanbul"));
+        var dto=new ServiceTicketDTO();dto.setCustomerId(c.getId());dto.setDescription("Klima montajı");
+        dto.setScheduledDate(today.atTime(9,0));dto.setJobType(JobType.INSTALLATION);
+        dto.setNewEquipmentLabel("Salon · split");dto.setNextMaintenanceDate(today.plusDays(6));dto.setMaintenanceLeadDays(7);
+        var installed=ticketService.createTicket(dto);
+        assertTrue(maintenance.office(cid).isEmpty());
+        ticketService.completeService(installed.getId(),n("0"),n("0"),PaymentMethod.CASH,null);
+        var row=maintenance.office(cid).get(0);assertEquals("UPCOMING",row.status());assertEquals("000000",row.customerPhone());
+        maintenance.notifyOffice(cid,row.id(),today);
+        var updated=maintenance.office(cid).get(0);
+        var req=new MaintenanceOffice.Change(updated.revision(),updated.sourceTicketId(),null,null,today.plusDays(5).atTime(11,30));
+        var booked=maintenance.book(cid,row.id(),req);assertEquals(booked,maintenance.book(cid,row.id(),req));
+        var visit=ticketService.getTicketById(booked.id());
+        assertEquals(JobType.MAINTENANCE,visit.getJobType());assertEquals(installed.getEquipmentId(),visit.getEquipmentId());
+        assertEquals(req.appointment(),visit.getScheduledDate());assertNull(visit.getAssignedTechnicianId());
+        org.mockito.Mockito.verify(whatsapp,org.mockito.Mockito.never()).notifyServiceCreated(booked.id());
+        ticketService.completeService(booked.id(),n("0"),n("0"),PaymentMethod.CASH,null);
+        assertTrue(maintenance.office(cid).isEmpty());
     }
     private void login(User user){SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user,null,user.getAuthorities()));}
 }

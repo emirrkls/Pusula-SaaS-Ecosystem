@@ -185,6 +185,7 @@ struct TicketDetailView: View {
                 heroCard.guideTourTarget("ticket-schedule")
                 customerCard.guideTourTarget("ticket-customer").guideTourTarget("customer-contact")
                 
+                if let kind=currentTicket.jobType { Text("İş türü: "+JobKindPicker.title(kind)).frame(maxWidth:.infinity,alignment:.leading) }
                 if let desc = currentTicket.description, !desc.isEmpty {
                     infoCard(title: "İş Açıklaması", icon: "doc.text", content: desc)
                 }
@@ -230,6 +231,9 @@ struct TicketDetailView: View {
                             }
                         }
                     }.padding()
+                }
+                if isEditable && !SessionManager.shared.isReadOnly {
+                    MaintenanceTicketButton(ticket: currentTicket) { currentTicket = $0 }
                 }
                 if isAdmin && currentTicket.statusEnum == .completed && !SessionManager.shared.isReadOnly {
                     ManualWarrantyRow(ticketId:ticket.id, parts:usedParts) { updated in currentTicket=updated;await onComplete() }

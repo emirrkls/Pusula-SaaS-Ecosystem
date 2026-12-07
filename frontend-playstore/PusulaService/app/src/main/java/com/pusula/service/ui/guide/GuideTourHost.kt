@@ -176,7 +176,7 @@ fun Modifier.guideTourTarget(key:String):Modifier = composed {
                             "customerDetail" -> TicketListScreen(onOpenTicket={},tourCustomerId=selectedCustomer?.id)
                             "customerContact" -> if(role=="TECHNICIAN"&&selectedTicket!=null)TourTicket(selectedTicket,vm) else CustomerScreen(tourCustomer=selectedCustomer)
                             "tickets" -> TicketListScreen(onOpenTicket={})
-                            "ticketCreate" -> CreateTicketFromOperationDialog(state.customers,state.technicians,state.customersLoading,false,false,{}, {}, {_,_,_,_->}, {_,_,_,_,_->})
+                            "ticketCreate" -> CreateTicketFromOperationDialog(state.customers,state.technicians,state.customersLoading,false,false,{}, {}, {_,_,_,_->}, {_,_,_,_,_,_->})
                             "ticketDetail","reschedule" -> selectedTicket?.let{TourTicket(it,vm)}
                             "collection" -> selectedTicket?.let{CollectionScreen(it,{}, {},vm)}
                             "photos" -> selectedTicket?.let{ServicePhotoScreen(it,{}, {},vm)}

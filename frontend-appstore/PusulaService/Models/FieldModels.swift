@@ -3,6 +3,10 @@ import Foundation
 // MARK: - Enriched Ticket DTO (matching backend ServiceTicketDTO)
 
 struct FieldTicketDTO: Codable, Identifiable, Sendable {
+    var jobType: String? = nil
+    var equipmentId: Int? = nil
+    var nextMaintenanceDate: String? = nil
+    var maintenanceLeadDays: Int? = nil
     let id: Int
     let customerId: Int?
     let customerName: String?
@@ -118,6 +122,7 @@ struct SignatureRequest: Codable {
 }
 
 struct CreateTicketRequest: Codable {
+    var jobType = "OTHER"
     let customerId: Int
     let description: String
     let notes: String?

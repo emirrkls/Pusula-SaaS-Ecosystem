@@ -77,9 +77,9 @@ class CustomerViewModel @Inject constructor(
         }
     }
 
-    fun createTicket(customerId: Long, description: String, notes: String, technicianId: Long?) = viewModelScope.launch {
+    fun createTicket(customerId: Long, description: String, notes: String, technicianId: Long?, jobType: String = "OTHER") = viewModelScope.launch {
         _uiState.update { it.copy(creatingTicket = true, error = null) }
-        runCatching { repository.createTicketForCustomer(customerId, description, notes, technicianId) }
+        runCatching { repository.createTicketForCustomer(customerId, description, notes, technicianId, jobType) }
             .onSuccess {
                 _uiState.update { it.copy(creatingTicket = false, ticketCreatedAt = System.currentTimeMillis()) }
             }

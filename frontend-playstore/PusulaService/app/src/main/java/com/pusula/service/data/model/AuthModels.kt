@@ -83,6 +83,7 @@ data class LineUse(val used:Int,val serials:String,val covered:Boolean)
 data class RecordedWarranty(val key:String,val kind:String,val description:String,val serial:String,val provider:String,val startDate:String,val endDate:String,val months:Int)
 data class WarrantyRequest(val kind:String,val description:String,val serial:String,val provider:String,val months:Int,val usedPartId:Long?=null)
 data class ServiceTicketDTO(
+    val jobType:String?=null,val equipmentId:Long?=null,val nextMaintenanceDate:String?=null,val maintenanceLeadDays:Int?=null,
     val id: Long,
     val customerId: Long? = null,
     val description: String? = null,

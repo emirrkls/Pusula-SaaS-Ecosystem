@@ -128,14 +128,14 @@ class TicketRepository @Inject constructor(
         description: String,
         notes: String,
         technicianPrivateNote: String,
-        assignedTechnicianId: Long?
+        assignedTechnicianId: Long?, jobType: String = "OTHER"
     ): FieldTicketDTO = apiService.createTicket(
         CreateTicketRequest(
             customerId = customerId,
             description = description,
             notes = notes.ifBlank { null },
             technicianPrivateNote = technicianPrivateNote.ifBlank { null },
-            assignedTechnicianId = assignedTechnicianId
+            assignedTechnicianId = assignedTechnicianId, jobType = jobType
         )
     )
 
@@ -146,6 +146,7 @@ class TicketRepository @Inject constructor(
         toFieldTicket(apiService.updateTicket(ticketId, mapOf("status" to status)))
 
     private fun toFieldTicket(dto: com.pusula.service.data.model.ServiceTicketDTO): FieldTicketDTO = FieldTicketDTO(
+        jobType=dto.jobType,equipmentId=dto.equipmentId,nextMaintenanceDate=dto.nextMaintenanceDate,maintenanceLeadDays=dto.maintenanceLeadDays,
         id = dto.id,
         customerId = dto.customerId,
         customerName = dto.customerName,
