@@ -15,6 +15,11 @@ on:
       - 'scripts/test-ios-auth-contract.cjs'
       - 'scripts/test-ios-release-contract.cjs'
   workflow_dispatch:
+    inputs:
+      recheck_96:
+        description: Recheck the one outstanding iPad case against the verified build 96 baseline
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,7 +29,82 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  recheck-96:
+    name: Build 96 - verified iPad remainder
+    if: github.event_name == 'workflow_dispatch' && inputs.recheck_96
+    runs-on: macos-26-intel
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the unchanged app and all complementary results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          base=90952fa2208bc99af467a6ddf29d7a72dc0ae0c2
+          testcase=frontend-appstore/PusulaServiceScreenshots/CustomerRefreshTests.swift
+          git merge-base --is-ancestor "$base" HEAD
+          test "$(git rev-parse "HEAD:$testcase")" = f530111bf706660e3e33a7489df332464e400735
+          git diff --quiet "$base" HEAD -- . ":(exclude)$testcase" ':(exclude).github/workflows/ios-validation.yml' ':(exclude).github/workflows/ios-testflight.yml'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/48292508044/attempts/3/jobs" > "$RUNNER_TEMP/base-jobs.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16288070558/zip" > "$RUNNER_TEMP/base-results.zip"
+          cd "$RUNNER_TEMP"
+          echo '9a39e539c935fac1d02812d28236e15fcd81295b7380d5d7418c561ed20b6644  base-results.zip' | shasum -a 256 -c -
+          python3 - <<'PY'
+          import json, zipfile
+          jobs = {j["name"]: j for j in json.load(open("base-jobs.json"))["jobs"]}
+          assert set(jobs) == {"compile (iPhone)", "compile (iPad)"}
+          assert all(j["head_sha"] == "90952fa2208bc99af467a6ddf29d7a72dc0ae0c2" for j in jobs.values())
+          assert jobs["compile (iPhone)"]["conclusion"] == "success"
+          ipad = jobs["compile (iPad)"]
+          assert ipad["id"] == 148297994782 and ipad["conclusion"] == "failure"
+          assert [s["name"] for s in ipad["steps"] if s["conclusion"] not in ("success","skipped")] == ["Regress Apple sign-in and refresh failures on iPad"]
+          report = json.loads(zipfile.ZipFile("base-results.zip").read("pusula-ios-diagnostics/pusula-ios-social-ipad/summary.json"))
+          assert (report["passedTests"], report["failedTests"], report["skippedTests"]) == (19, 1, 0)
+          assert [e["testIdentifierString"] for e in report["testFailures"]] == ["CustomerRefreshTests/testCancelledRetryKeepsPreviousFailureInsteadOfRestoringStaleEmptyState()"]
+          PY
+      - name: Run only the outstanding iPad scenario and verify its result
+        run: |
+          set -euo pipefail
+          sim=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;print(next(d["udid"] for group in json.load(sys.stdin)["devices"].values() for d in group if d.get("isAvailable") and d["name"].startswith("iPad")))')
+          xcrun simctl bootstatus "$sim" -b
+          result="$RUNNER_TEMP/focused.xcresult"
+          xcodebuild -quiet -project frontend-appstore/PusulaService.xcodeproj -scheme PusulaService \
+            -configuration Debug -sdk iphonesimulator -destination "platform=iOS Simulator,id=$sim" \
+            -parallel-testing-enabled NO -resultBundlePath "$result" CODE_SIGNING_ALLOWED=NO \
+            -only-testing:PusulaServiceScreenshots/CustomerRefreshTests/testCancelledRetryKeepsPreviousFailureInsteadOfRestoringStaleEmptyState test
+          xcrun xcresulttool get test-results summary --path "$result" > "$RUNNER_TEMP/focused-summary.json"
+          xcrun xcresulttool get test-results tests --path "$result" > "$RUNNER_TEMP/focused-tests.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          p=Path(os.environ["RUNNER_TEMP"])
+          r=json.loads((p/"focused-summary.json").read_text())
+          assert r["result"] == "Passed" and (r["passedTests"],r["failedTests"],r["skippedTests"]) == (1,0,0)
+          assert r["devicesAndConfigurations"][0]["device"]["deviceName"].startswith("iPad")
+          assert "testCancelledRetryKeepsPreviousFailureInsteadOfRestoringStaleEmptyState" in (p/"focused-tests.json").read_text()
+          print("Verified exactly one iPad test passed; complementary iPad coverage: 19 passed; full iPhone gate: passed.")
+          PY
+      - name: Preserve scoped test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipad-focused-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/focused-*.json
+            ${{ runner.temp }}/focused.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
   compile:
+    if: github.event_name != 'workflow_dispatch' || !inputs.recheck_96
     # Use standard hosted machines only. Intel's iPhone AX daemon repeatedly
     # timed out before XCTest ran a single case; the iPad gate is healthy there.
     runs-on: ${{ matrix.device == 'iPhone' && 'macos-26' || 'macos-26-intel' }}

@@ -106,13 +106,15 @@ final class CustomerRefreshTests: XCTestCase {
         let predicate = NSPredicate(format: "exists == true AND value == %@", "\(expected):0")
         let ready = XCTNSPredicateExpectation(predicate: predicate, object: counter)
         let result = XCTWaiter.wait(for: [ready], timeout: 10)
-        let observed = counter.exists
-            ? "label=\(counter.label), value=\(String(describing: counter.value))"
-            : "counter missing"
-        if result != .completed { attachFailureState(in: app, reason: "Expected read \(expected); \(observed)") }
-        XCTAssertEqual(result, .completed,
-                       "Expected completed customer read \(expected); \(observed)",
-                       file: file, line: line)
+        var message = "Expected completed customer read \(expected)"
+        if result != .completed {
+            let observed = counter.exists
+                ? "label=\(counter.label), value=\(String(describing: counter.value))"
+                : "counter missing"
+            message += "; \(observed)"
+            attachFailureState(in: app, reason: message)
+        }
+        XCTAssertEqual(result, .completed, message, file: file, line: line)
     }
 
     private func pullToRefresh(in app: XCUIApplication,

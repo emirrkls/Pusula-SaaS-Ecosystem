@@ -40,9 +40,21 @@ jobs:
       - name: Guard manual release tooling
         run: node --test scripts/test-ios-testflight.cjs
       - name: Require a passing iPhone and iPad gate for this iOS source
+        id: validation
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/ios-release.cjs gate
+        run: |
+          set -euo pipefail
+          node scripts/ios-release.cjs gate
+          # For the named 96 recovery only, the same-source aggregate gate verified
+          # the original Swift/app contracts as well as the outstanding UI case.
+          if [[ "$BUILD_NUMBER" == 96 ]]; then
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios-validation.yml/runs?branch=main&event=workflow_dispatch&head_sha=$GITHUB_SHA&status=success" --jq '.workflow_runs[0].id // empty')
+            if [[ -n "$run" ]]; then
+              verified=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name == "Build 96 - verified iPad remainder" and .conclusion == "success")] | length')
+              if [[ "$verified" == 1 ]]; then echo 'reuse_app_checks=true' >> "$GITHUB_OUTPUT"; fi
+            fi
+          fi
       - name: Verify existing Apple credentials and current application
         id: apple
         env:
@@ -53,10 +65,10 @@ jobs:
           xcodebuild -version
           node scripts/ios-release.cjs preflight
       - name: Guard auth and release contracts
-        if: inputs.operation == 'upload'
+        if: inputs.operation == 'upload' && steps.validation.outputs.reuse_app_checks != 'true'
         run: node --test scripts/test-ios-auth-contract.cjs scripts/test-ios-release-contract.cjs
       - name: Test Swift policies
-        if: inputs.operation == 'upload'
+        if: inputs.operation == 'upload' && steps.validation.outputs.reuse_app_checks != 'true'
         run: swift test --package-path frontend-appstore
       - name: Create an isolated ephemeral signing keychain
         if: inputs.operation == 'upload'
