@@ -25,9 +25,9 @@ concurrency:
 
 jobs:
   compile:
-    # Standard Intel pool: arm64 capacity can cancel jobs before any test starts.
-    # This is not a premium -large/-xlarge runner and does not change release signing.
-    runs-on: macos-26-intel
+    # Use standard hosted machines only. Intel's iPhone AX daemon repeatedly
+    # timed out before XCTest ran a single case; the iPad gate is healthy there.
+    runs-on: ${{ matrix.device == 'iPhone' && 'macos-26' || 'macos-26-intel' }}
     # Includes clean Debug + Release builds, simulator cold boot and Xcode's
     # post-test cleanup. Individual UI responsiveness assertions stay unchanged.
     timeout-minutes: ${{ matrix.device == 'iPhone' && 65 || 45 }}
@@ -89,7 +89,10 @@ jobs:
         timeout-minutes: 12
         run: |
           set -euo pipefail
-          simulator_id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; print(next(d["udid"] for group in devices.values() for d in group if d.get("isAvailable") and d["name"].startswith("iPhone")))')
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          runtime=$(xcrun simctl list runtimes --json | python3 -c 'import json,sys; sdk=sys.argv[1].split(".")[:2]; print(next(r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and r["name"].startswith("iOS ") and r["version"].split(".")[:2]==sdk))' "$sdk")
+          simulator_id=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; group=json.load(sys.stdin)["devices"][sys.argv[1]]; print(next(d["udid"] for d in group if d["isAvailable"] and d["name"].startswith("iPhone")))' "$runtime")
+          echo "iPhone UI gate: $(uname -m); SDK $sdk; runtime $runtime"
           xcrun simctl bootstatus "$simulator_id" -b
           echo "PUSULA_UI_SIMULATOR=$simulator_id" >> "$GITHUB_ENV"
       - name: Regress login, refresh failures and 10000-ticket responsiveness on iPhone
