@@ -30,7 +30,7 @@ jobs:
     runs-on: macos-26-intel
     # Includes clean Debug + Release builds, simulator cold boot and Xcode's
     # post-test cleanup. Individual UI responsiveness assertions stay unchanged.
-    timeout-minutes: 45
+    timeout-minutes: ${{ matrix.device == 'iPhone' && 65 || 45 }}
     strategy:
       fail-fast: false
       matrix:
@@ -84,14 +84,22 @@ jobs:
             echo '::error::A simulator-only regression hook is present in Release'
             exit 1
           fi
+      - name: Boot the dedicated iPhone and wait for system services
+        if: matrix.device == 'iPhone'
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          simulator_id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; print(next(d["udid"] for group in devices.values() for d in group if d.get("isAvailable") and d["name"].startswith("iPhone")))')
+          xcrun simctl bootstatus "$simulator_id" -b
+          echo "PUSULA_UI_SIMULATOR=$simulator_id" >> "$GITHUB_ENV"
       - name: Regress login, refresh failures and 10000-ticket responsiveness on iPhone
         if: matrix.device == 'iPhone'
         run: |
-          set -o pipefail
-          simulator_id=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; print(next(d["udid"] for group in devices.values() for d in group if d.get("isAvailable") and d["name"].startswith("iPhone")))')
+          set -euo pipefail
           if xcodebuild -project frontend-appstore/PusulaService.xcodeproj \
             -scheme PusulaService -configuration Debug -sdk iphonesimulator \
-            -destination "platform=iOS Simulator,id=$simulator_id" \
+            -destination "platform=iOS Simulator,id=$PUSULA_UI_SIMULATOR" \
+            -parallel-testing-enabled NO \
             -derivedDataPath /tmp/pusula-derived CODE_SIGNING_ALLOWED=NO \
             -resultBundlePath /tmp/pusula-ios-smoke.xcresult \
             -only-testing:PusulaServiceScreenshots/StartupSmokeTests \
