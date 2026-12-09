@@ -180,6 +180,10 @@ fun FinanceScreen(
     var category by remember { mutableStateOf("OTHER") }
     var linkedFixedExpenseId by remember { mutableStateOf<Long?>(null) }
     var showSmartLinkDialog by remember { mutableStateOf(false) }
+    var receipt by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableStateOf(java.util.UUID.randomUUID().toString()) }
+    var receiptBusy by remember { mutableStateOf(false) }
+    val saved:()->Unit={ amountText="";description="";linkedFixedExpenseId=null;receipt=null;attempt=java.util.UUID.randomUUID().toString() }
     var smartLinkSelectionId by remember { mutableStateOf<Long?>(null) }
     var selectedTab by remember { mutableStateOf(if(com.pusula.service.core.GuideReadOnlyGate.active.value)tourTab?:"Günlük" else "Günlük") }
     var selectedAccountId by remember { mutableStateOf<Long?>(null) }
@@ -286,13 +290,14 @@ fun FinanceScreen(
                         when (selectedTab) {
                             "Günlük" -> {
                                 item {
+                                    ReceiptPicker(receipt,uiState.addingExpense,{receipt=it},{receiptBusy=it})
                                     AddExpenseCard(
                                         amountText = amountText,
                                         description = description,
                                         category = category,
                                         fixedExpenses = unpaidFixedMatches,
                                         linkedFixedExpenseId = linkedFixedExpenseId,
-                                        adding = uiState.addingExpense,
+                                        adding = uiState.addingExpense || receiptBusy,
                                         onAmountChange = { amountText = it },
                                         onDescriptionChange = { description = it },
                                         onCategoryChange = {
@@ -311,11 +316,8 @@ fun FinanceScreen(
                                                         amount = amount,
                                                         description = description.trim(),
                                                         category = category,
-                                                        fixedExpenseId = linkedFixedExpenseId
+                                                        fixedExpenseId = linkedFixedExpenseId, image=receipt,key=attempt,onSaved=saved
                                                     )
-                                                    amountText = ""
-                                                    description = ""
-                                                    linkedFixedExpenseId = null
                                                 }
                                             }
                                         }
@@ -352,6 +354,7 @@ fun FinanceScreen(
                                 } else {
                                     items(uiState.expenses, key = { it.id ?: it.description.orEmpty() }) { expense ->
                                         ExpenseRow(expense = expense)
+                                        if(expense.hasReceipt && expense.id!=null)ReceiptViewer(expense.id,viewModel)
                                     }
                                 }
                                 item {
@@ -599,11 +602,8 @@ fun FinanceScreen(
                             amount = amount,
                             description = description.trim(),
                             category = category,
-                            fixedExpenseId = smartLinkSelectionId
+                            fixedExpenseId = smartLinkSelectionId, image=receipt,key=attempt,onSaved=saved
                         )
-                        amountText = ""
-                        description = ""
-                        linkedFixedExpenseId = null
                     }
                     showSmartLinkDialog = false
                 }) {
@@ -619,11 +619,8 @@ fun FinanceScreen(
                                 amount = amount,
                                 description = description.trim(),
                                 category = category,
-                                fixedExpenseId = null
+                                fixedExpenseId = null, image=receipt,key=attempt,onSaved=saved
                             )
-                            amountText = ""
-                            description = ""
-                            linkedFixedExpenseId = null
                         }
                         showSmartLinkDialog = false
                     }) { Text("Bağlamadan kaydet") }

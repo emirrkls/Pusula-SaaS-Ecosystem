@@ -37,6 +37,7 @@ public class DailySummaryDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     public static class ExpenseItemDTO {
+        private boolean hasReceipt;
         private Long id;
         private String category;
         private String description;

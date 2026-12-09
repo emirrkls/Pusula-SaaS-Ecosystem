@@ -2,6 +2,12 @@ import XCTest
 @testable import PusulaTickets
 
 final class MaintenanceWireTests: XCTestCase {
+    func testManualPlanDoesNotReferenceOrModifyAServiceTicket() throws {
+        let p=ManualMaintenance(customerId:3,equipmentId:nil,label:"Salon",date:"2027-05-19",leadDays:0)
+        let json=try XCTUnwrap(JSONSerialization.jsonObject(with:JSONEncoder().encode(p)) as? [String:Any])
+        XCTAssertEqual(Set(json.keys),["customerId","label","date","leadDays"])
+        XCTAssertEqual(json["leadDays"] as? Int,0)
+    }
     func testPostponingNeverIncludesAppointmentAndRequiresOriginalCycle() throws {
         let change = OfficeChange(revision: 3, sourceTicketId: 50, date: "2027-02-01", appointment: nil)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(change)) as? [String:Any])

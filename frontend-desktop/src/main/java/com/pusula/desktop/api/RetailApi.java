@@ -12,7 +12,7 @@ public interface RetailApi {
         public static String stateLabel(String status){return switch(status){case "ACTIVE"->"Aktif";case "EXPIRING"->"30 gün içinde bitiyor";case "EXPIRED"->"Süresi doldu";case "PENDING"->"Henüz başlamadı";default->"Tarih belirsiz";};}
     }
     @GET("api/customers/{id}/warranties") Call<List<WarrantyRow>> warranties(@Path("id") Long id);
-    record Product(String kind,Long id,String label,BigDecimal price,BigDecimal stock){public String toString(){return label+" · "+price+" TL";}}
+    record Product(String kind,Long id,String label,BigDecimal price,BigDecimal stock){public boolean matches(String type,String query){var tr=java.util.Locale.forLanguageTag("tr");return kind.equals(type)&&label.toLowerCase(tr).contains(query.strip().toLowerCase(tr));}public String toString(){return label+" · "+price+" TL";}}
     record Line(String kind,Long productId,BigDecimal quantity,BigDecimal expectedUnitPrice,String serial,int months,String provider,BigDecimal negotiatedPrice){
         public Line(String kind,Long productId,BigDecimal quantity,BigDecimal expectedUnitPrice,String serial,int months,String provider){this(kind,productId,quantity,expectedUnitPrice,serial,months,provider,null);}
     }

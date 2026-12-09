@@ -21,7 +21,10 @@ data class IncomeItemDTO(
     val amount: Double? = null
 )
 
+data class ReceiptImage(val image:String)
+data class ExpenseEntry(val expense:ExpenseDTO,val fixedExpenseId:Long?,val image:String?)
 data class ExpenseItemDTO(
+    val hasReceipt:Boolean=false,
     val id: Long? = null,
     val category: String? = null,
     val description: String? = null,

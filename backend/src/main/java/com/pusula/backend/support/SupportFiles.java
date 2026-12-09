@@ -23,6 +23,10 @@ public class SupportFiles {
         if(bytes.length==0 || bytes.length>MAX_BYTES) throw new IllegalArgumentException("Her ek en fazla 2 MB olabilir.");
         if("application/json".equals(file.mediaType())) return diagnostic(bytes);
         if(!Set.of("image/jpeg","image/png").contains(file.mediaType())) throw new IllegalArgumentException("Yalnızca JPEG, PNG ve güvenli bağlantı raporu eklenebilir.");
+        return new SafeFile("ekran-goruntusu.jpg","image/jpeg",sanitizeImage(bytes));
+    }
+    public static byte[] sanitizeImage(byte[] bytes){
+        if(bytes==null || bytes.length==0 || bytes.length>MAX_BYTES)throw new IllegalArgumentException("Görsel en fazla 2 MB olmalı.");
         try(var input=new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
             var readers=ImageIO.getImageReaders(input);
             if(!readers.hasNext()) throw new IOException();
@@ -40,7 +44,7 @@ public class SupportFiles {
                 try { graphics.setColor(java.awt.Color.WHITE); graphics.fillRect(0,0,normalized.getWidth(),normalized.getHeight()); graphics.drawImage(image,0,0,normalized.getWidth(),normalized.getHeight(),null); }
                 finally { graphics.dispose(); }
                 var output=new ByteArrayOutputStream(); ImageIO.write(normalized,"jpeg",output);
-                return new SafeFile("ekran-goruntusu.jpg","image/jpeg",output.toByteArray());
+                return output.toByteArray();
             } finally { reader.dispose(); }
         } catch(IOException e) { throw new IllegalArgumentException("Görsel geçersiz veya boyutları çok büyük."); }
     }

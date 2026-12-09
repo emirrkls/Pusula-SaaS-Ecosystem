@@ -19,6 +19,10 @@ import java.util.Map;
  * FinanceApi - Retrofit interface for Finance endpoints
  */
 public interface FinanceApi {
+        record Entry(ExpenseDTO expense,Long fixedExpenseId,String image){}
+        record Photo(String image){}
+        @POST("/api/finance/expense-entries") Call<ExpenseDTO> createEntry(@retrofit2.http.Header("Idempotency-Key") String key,@Body Entry body);
+        @GET("/api/finance/expenses/{id}/receipt") Call<Photo> receipt(@Path("id") Long id);
 
         @GET("/api/finance/summary")
         Call<FinancialSummaryDTO> getSummary(

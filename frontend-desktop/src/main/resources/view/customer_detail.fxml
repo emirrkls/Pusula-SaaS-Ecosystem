@@ -30,7 +30,7 @@
          <Label styleClass="field-label" text="%customer.address" />
          <TextField fx:id="addressField" />
       </VBox>
-      <Button fx:id="btnRetailSales" onAction="#openRetailSales" text="Cihaz ve parça satışı" />
+      <Button fx:id="btnRetailSales" onAction="#openRetailSales" text="Satış" />
       <Button fx:id="btnWarrantyTracker" onAction="#openWarrantyTracker" text="Garanti takibi" />
       <VBox fx:id="warrantyPane" spacing="6" styleClass="form-card"/>
       <VBox fx:id="whatsappConsentPane" spacing="10.0" styleClass="form-card">

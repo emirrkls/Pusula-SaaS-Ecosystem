@@ -65,14 +65,39 @@ private fun today()=LocalDate.now(ZoneId.of("Europe/Istanbul"))
 }
 @Composable fun Office(readOnly:Boolean,vm:QuoteTools=hiltViewModel()){
     var rows by remember{mutableStateOf(emptyList<MaintUnit>())};var refresh by remember{mutableIntStateOf(0)}
+    var adding by remember{mutableStateOf(false)}
     var selected by remember{mutableStateOf<MaintUnit?>(null)};var error by remember{mutableStateOf("")}
     LaunchedEffect(refresh){try{rows=vm.api.maintenanceOffice();error=""}catch(e:CancellationException){throw e}catch(e:Exception){error="Bakımlar yüklenemedi."}}
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp)){item{TextButton(onClick={refresh++}){Text("Bakımları yenile")};if(error.isNotEmpty())Text(error) else if(rows.isEmpty())Text("Henüz bakım kaydı yok.")}
+    LazyColumn(Modifier.fillMaxSize().padding(16.dp)){item{if(!readOnly)Button(onClick={adding=true}){Text("Manuel bakım planla")};TextButton(onClick={refresh++}){Text("Bakımları yenile")};if(error.isNotEmpty())Text(error) else if(rows.isEmpty())Text("Henüz bakım kaydı yok.")}
         items(rows,key={it.id}){r->
             val state=r.bookedTicketId?.let{"Randevulu #$it"}?:when(r.status){"OVERDUE"->"Gecikmiş";"UPCOMING"->"Aranacak";else->"Planlandı"}
             ListItem(headlineContent={Text(r.customerName.orEmpty()+" · "+r.label)},supportingContent={Text(r.dueDate.orEmpty()+" · "+state)},trailingContent={if(!readOnly&&r.bookedTicketId==null)TextButton(onClick={selected=r}){Text("Planla")}});HorizontalDivider()
         }}
+    if(adding&&!readOnly) ManualOfficePlan(vm,{adding=false},{adding=false;refresh++})
     selected?.let{r->OfficeAction(r,{selected=null},{selected=null;refresh++},vm)}
+}
+@Composable private fun ManualOfficePlan(vm:QuoteTools,close:()->Unit,done:()->Unit){
+    var customers by remember{mutableStateOf(emptyList<CustomerDTO>())};var customer by remember{mutableStateOf<Long?>(null)}
+    var units by remember{mutableStateOf(emptyList<MaintUnit>())};var unit by remember{mutableStateOf<Long?>(null)}
+    var query by remember{mutableStateOf("")};var name by remember{mutableStateOf("")};var lead by remember{mutableStateOf("7")}
+    var day by remember{mutableStateOf(today().plusDays(1))};var loaded by remember{mutableStateOf<Long?>(null)}
+    var error by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)};var retry by remember{mutableIntStateOf(0)}
+    val scope=rememberCoroutineScope()
+    LaunchedEffect(retry){try{customers=vm.api.customers()}catch(e:CancellationException){throw e}catch(e:Exception){error="Müşteriler yüklenemedi."}}
+    LaunchedEffect(customer,retry){unit=null;name="";units=emptyList();loaded=null;customer?.let{id->try{units=vm.api.customerUnits(id);loaded=id;error=""}catch(e:CancellationException){throw e}catch(e:Exception){error="Cihazlar yüklenemedi."}}}
+    AlertDialog(onDismissRequest={if(!busy)close()},title={Text("Manuel bakım planla")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+        OutlinedTextField(query,{query=it},label={Text("Müşteri ara")})
+        Menu(customers.find{it.id==customer}?.name?:"Müşteri seç",customers.filter{it.id!=null&&it.name.contains(query,true)}.map{it.id.toString() to it.name}){customer=it.toLong()}
+        if(loaded!=null&&loaded==customer){Menu(units.find{it.id==unit}?.label?:"Yeni cihaz",listOf("" to "Yeni cihaz")+units.filter{it.dueDate==null}.map{it.id.toString() to it.label}){unit=it.toLongOrNull()}
+            if(unit==null)OutlinedTextField(name,{name=it},label={Text("Cihaz adı ve konumu")})
+            if(units.any{it.dueDate!=null})Text("Mevcut planları bakım takviminden erteleyebilirsiniz.")}
+        DateChoice(day){day=it};OutlinedTextField(lead,{lead=it.filter(Char::isDigit).take(3)},label={Text("Kaç gün önce ofise bildirilsin?")})
+        Text("Servis fişi açılmaz. Randevuyu ofis müşteriyle görüştükten sonra oluşturur.")
+        if(error.isNotEmpty()){Text(error);TextButton(onClick={retry++}){Text("Bilgileri yenile")}}
+    }},confirmButton={TextButton(enabled=!busy&&customer!=null&&loaded==customer&&day>today()&&lead.toIntOrNull() in 0..365&&(unit!=null||name.isNotBlank()),onClick={
+        val id=customer?:return@TextButton;val plan=ManualMaintenance(id,unit,name.takeIf{unit==null},day.toString(),lead.toInt())
+        busy=true;scope.launch{try{vm.api.manualMaintenance(plan);done()}catch(e:CancellationException){throw e}catch(e:Exception){error="Plan kaydedilemedi. Mevcut planı, cihazı ve tarihi kontrol edin."}finally{busy=false}}
+    }){Text(if(busy)"Kaydediliyor…" else "Planı kaydet")}},dismissButton={TextButton(enabled=!busy,onClick=close){Text("Kapat")}})
 }
 @Composable private fun OfficeAction(r:MaintUnit,close:()->Unit,done:()->Unit,vm:QuoteTools){
     var book by remember{mutableStateOf(true)};var day by remember{mutableStateOf(today().plusDays(1))}

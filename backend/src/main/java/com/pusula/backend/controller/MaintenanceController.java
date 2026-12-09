@@ -19,6 +19,8 @@ public class MaintenanceController {
     @GetMapping("/tickets/{id}/equipment") public List<Row> units(@AuthenticationPrincipal User u,@PathVariable Long id){return office.ticketUnits(u,id);}
     @PreAuthorize("hasAnyRole('COMPANY_ADMIN','SUPER_ADMIN','TECHNICIAN')")
     @PutMapping("/tickets/{id}/plan") public ServiceTicketDTO plan(@AuthenticationPrincipal User u,@PathVariable Long id,@RequestBody ServiceTicketDTO plan){return office.configure(u,id,plan);}
+    @GetMapping("/customers/{id}/equipment") public List<Row> equipment(@AuthenticationPrincipal User u,@PathVariable Long id){return office.equipment(u.getCompanyId(),id);}
+    @PostMapping("/plans") public Result manual(@AuthenticationPrincipal User u,@RequestBody Manual p){return office.manual(u.getCompanyId(),p);}
     @PostMapping("/{id}/postpone") public Result postpone(@AuthenticationPrincipal User u,@PathVariable Long id,@RequestBody Change c){return office.postpone(u.getCompanyId(),id,c);}
     @PostMapping("/{id}/book") public Result book(@AuthenticationPrincipal User u,@PathVariable Long id,@RequestBody Change c){return office.book(u.getCompanyId(),id,c);}
 }

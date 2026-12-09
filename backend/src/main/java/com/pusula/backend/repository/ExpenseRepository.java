@@ -10,6 +10,8 @@ import java.util.Optional;
 
 @Repository
 public interface ExpenseRepository extends JpaRepository<Expense, Long> {
+    @org.springframework.data.jpa.repository.Query("select coalesce(sum(e.receiptBytes),0) from Expense e where e.companyId=:company and e.receiptBytes>0")
+    long receiptBytes(@org.springframework.data.repository.query.Param("company") Long company);
     List<Expense> findByCompanyId(Long companyId);
 
     List<Expense> findByCompanyIdAndDateBetween(Long companyId, LocalDate startDate, LocalDate endDate);

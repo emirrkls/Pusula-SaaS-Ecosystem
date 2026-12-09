@@ -82,7 +82,7 @@ import com.pusula.service.ui.theme.Spacing
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-private val secondaryModuleTabs = setOf("Müşteriler", "Teklifler", "Stok", "Bakım takibi")
+private val secondaryModuleTabs = setOf("Müşteriler", "Teklifler", "Stok", "Bakım takibi", "Satış")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,7 +141,7 @@ fun MainScreen(
             delay(60_000)
         }
     }
-    val tabs = remember(session.isAdmin) {
+    val tabs = remember(session.isAdmin, session.features,session.isReadOnly,session.isTechnician) {
         if (session.isAdmin) {
             listOf(
                 MainTab("Özet", Icons.Default.Summarize),
@@ -150,10 +150,12 @@ fun MainScreen(
                 MainTab("Hesap", Icons.Default.Settings)
             )
         } else {
-            listOf(
-                MainTab("İşlerim", Icons.AutoMirrored.Filled.ListAlt),
-                MainTab("Hesap", Icons.Default.Person)
-            )
+            buildList {
+                add(MainTab("İşlerim", Icons.AutoMirrored.Filled.ListAlt))
+                if(session.isTechnician && session.features["BASIC_INVENTORY"]==true)add(MainTab("Stok",Icons.Default.Inventory2))
+                if(session.isTechnician && !session.isReadOnly && session.features["COMMERCIAL_DEVICES"]==true)add(MainTab("Satış",Icons.Default.RequestQuote))
+                add(MainTab("Hesap", Icons.Default.Person))
+            }
         }
     }
     var selectedTab by remember(session.isAdmin) { mutableStateOf(tabs.first().title) }
@@ -196,11 +198,12 @@ fun MainScreen(
     val quickActions = listOf(
         MainTab("Müşteriler", Icons.Default.Group),
         MainTab("Teklifler", Icons.Default.RequestQuote),
+        MainTab("Satış", Icons.Default.RequestQuote,featureKey="COMMERCIAL_DEVICES"),
         MainTab("Bakım takibi", Icons.Default.RequestQuote, featureKey = "SERVICE_TICKETS"),
         MainTab("Stok", Icons.Default.Inventory2, featureKey = "BASIC_INVENTORY"),
         MainTab("Servis Görselleri", Icons.Default.PhotoLibrary)
     ).filter { tab ->
-        tab.featureKey == null || (session.features[tab.featureKey] ?: false)
+        (tab.title!="Satış" || !session.isReadOnly) && (tab.featureKey == null || (session.features[tab.featureKey] ?: false))
     }
 
     Scaffold(
@@ -431,15 +434,10 @@ fun MainScreen(
                     } else {
                         PlaceholderPanel(title = selectedTab)
                     }
+                    "Satış" -> com.pusula.service.ui.proposal.SaleEntry()
                     "Stok" -> if (session.isAdmin) {
                         CatalogScreen(viewModel = adminViewModel)
-                    } else {
-                        TicketListScreen(
-                            onOpenTicket = onOpenTicket,
-                            requestedFilter = operationRequestedFilter,
-                            onRequestedFilterApplied = { operationRequestedFilter = null }
-                        )
-                    }
+                    } else if(session.isTechnician && session.features["BASIC_INVENTORY"]==true) com.pusula.service.ui.proposal.FieldStock()
                     else -> PlaceholderPanel(title = selectedTab)
                 }
             }

@@ -54,9 +54,20 @@ public class MaintenanceOffice {
         }
         plans.configure(t,d);return work.getTicketById(id);
     }
+    public record Manual(Long customerId,Long equipmentId,String label,LocalDate date,Integer leadDays){}
+    public Result manual(Long company,Manual p){
+        require(p!=null && p.customerId()!=null,"Müşteri seçin.");
+        plans.checkDate(p.date());int lead=MaintenanceLifecycle.lead(p.leadDays());
+        String label=Objects.toString(p.label(),"").strip();
+        require((p.equipmentId()==null)!=label.isEmpty(),"Kayıtlı cihaz seçin veya yeni cihaz girin.");
+        var e=p.equipmentId()==null?plans.newUnit(company,p.customerId(),label):plans.lock(company,p.equipmentId());
+        require(Objects.equals(e.getCustomerId(),p.customerId()),"Cihaz bu müşteriye ait değil.");
+        require(e.getDueDate()==null && e.getBookedTicketId()==null,"Bu cihazın zaten bakım planı var. Takvimden erteleyebilir veya randevu oluşturabilirsiniz.");
+        e.schedule(null,p.date(),lead);return new Result(e.getId());
+    }
     private CustomerEquipment cycle(Long company,Long id,Change c){
         var e=plans.lock(company,id);
-        require(c.sourceTicketId()!=null && Objects.equals(e.getSourceTicketId(),c.sourceTicketId()) && e.getDueDate()!=null,"Bakım dönemi değişti; listeyi yenileyin.");
+        require(c.revision()!=null && Objects.equals(e.getSourceTicketId(),c.sourceTicketId()) && e.getDueDate()!=null,"Bakım dönemi değişti; listeyi yenileyin.");
         return e;
     }
     private void revision(CustomerEquipment e,Change c){require(c.revision()!=null&&e.getRevision()==c.revision(),"Bakım kaydı değişti; listeyi yenileyin.");}
@@ -67,7 +78,13 @@ public class MaintenanceOffice {
         return new Result(id);
     }
     public Result book(Long company,Long id,Change c){
-        var e=cycle(company,id,c); if(e.getBookedTicketId()!=null)return new Result(e.getBookedTicketId());revision(e,c);
+        var e=cycle(company,id,c);
+        if(e.getBookedTicketId()!=null){
+            // Manual cycles share a null source. Only the booking revision (or its exact replay) is current.
+            require(e.getSourceTicketId()!=null || c.revision()==e.getRevision() || c.revision()==e.getRevision()-1,"Bakım dönemi değişti; listeyi yenileyin.");
+            return new Result(e.getBookedTicketId());
+        }
+        revision(e,c);
         require(c.appointment()!=null&&c.appointment().isAfter(LocalDateTime.now(plans.clock)),"Randevu için ileri bir tarih ve saat seçin.");
         var t=new ServiceTicketDTO();t.setCustomerId(e.getCustomerId());t.setEquipmentId(id);t.setJobType(JobType.MAINTENANCE);
         t.setDescription("Periyodik bakım: "+e.getLabel());t.setScheduledDate(c.appointment());

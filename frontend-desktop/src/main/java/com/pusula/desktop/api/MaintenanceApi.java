@@ -8,6 +8,9 @@ public interface MaintenanceApi {
         public String display(){return customerName+" · "+label+" · "+dueDate+" · "+(bookedTicketId!=null?"Randevulu #"+bookedTicketId:"OVERDUE".equals(status)?"Gecikmiş":"UPCOMING".equals(status)?"Aranacak":"Planlandı");}
     }
     record Plan(String jobType,Long equipmentId,String newEquipmentLabel,String nextMaintenanceDate,Integer maintenanceLeadDays){}
+    record Manual(Long customerId,Long equipmentId,String label,String date,int leadDays){}
+    @GET("api/maintenance/customers/{id}/equipment") Call<List<Unit>> customerUnits(@Path("id") Long id);
+    @POST("api/maintenance/plans") Call<Result> manual(@Body Manual p);
     record Change(long revision,Long sourceTicketId,String date,String appointment){}
     record Result(Long id){}
     @GET("api/maintenance") Call<List<Unit>> office();

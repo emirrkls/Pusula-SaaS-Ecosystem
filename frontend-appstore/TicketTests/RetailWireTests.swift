@@ -3,6 +3,8 @@ import XCTest
 @testable import PusulaTickets
 
 final class RetailWireTests:XCTestCase {
+    func testCatalogFiltersTypeBeforeMatchingName(){let p=StoreProduct(kind:"PART",id:1,label:"İç ünite",price:1,stock:1)
+        XCTAssertTrue(p.matches("PART"," iç "));XCTAssertFalse(p.matches("DEVICE","iç"));XCTAssertFalse(p.matches("PART","pompa"))}
     func testFractionalPartUsesDecimalAndNoInstallationByDefault() throws {
         XCTAssertEqual(RetailInput.quantity("0,125"),Decimal(string:"0.125"))
         XCTAssertNil(RetailInput.quantity("2adet")); XCTAssertNil(RetailInput.quantity("-1"))

@@ -52,6 +52,7 @@
                                                wrapText="true"/>
                                     </VBox>
                                     <VBox spacing="6">
+                                        <HBox spacing="8"><Button fx:id="receiptButton" text="Fiş görseli ekle (isteğe bağlı)" onAction="#handleReceipt"/><Button fx:id="clearReceipt" visible="false" managed="false" text="Kaldır" onAction="#clearPhoto"/></HBox>
                                         <Label styleClass="field-label" text="%unified_expense.daily.description"/>
                                         <TextArea fx:id="txtDescription" prefRowCount="4"
                                                   promptText="%unified_expense.daily.description_prompt"/>

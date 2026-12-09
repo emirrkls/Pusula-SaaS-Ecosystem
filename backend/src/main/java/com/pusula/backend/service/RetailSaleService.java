@@ -40,12 +40,23 @@ public class RetailSaleService {
 
     @Transactional(readOnly=true)
     public List<Product> catalog(Long company){
+        return catalog(company,false);
+    }
+    @Transactional(readOnly=true) public List<Product> catalog(Long company,boolean partsOnly){
         var out=new ArrayList<Product>();
-        for(var d:devices.findByCompanyId(company)) if(d.getSellingPrice()!=null && d.getQuantity()!=null && d.getQuantity()>0)
+        if(!partsOnly) for(var d:devices.findByCompanyId(company)) if(d.getSellingPrice()!=null && d.getQuantity()!=null && d.getQuantity()>0)
             out.add(new Product("DEVICE",d.getId(),d.getBrand()+" "+d.getModel(),d.getSellingPrice(),BigDecimal.valueOf(d.getQuantity())));
         for(var p:parts.findByCompanyId(company)) if(p.getSellPrice()!=null && p.getQuantity()!=null && p.getQuantity().signum()>0)
             out.add(new Product("PART",p.getId(),p.getPartName(),p.getSellPrice(),p.getQuantity()));
         out.sort(Comparator.comparing(Product::label)); return out;
+    }
+    public record Buyer(Long id,String name){}
+    @Transactional(readOnly=true) public List<Buyer> buyers(Long company){
+        return em.createQuery("select new com.pusula.backend.service.RetailSaleService$Buyer(c.id,c.name) from Customer c where c.companyId=:company order by c.name,c.id",Buyer.class)
+                .setParameter("company",company).getResultList();
+    }
+    @Transactional(readOnly=true) public List<Receipt> sellerHistory(Long company,Long user,Long customer){
+        return sales.findByCompanyIdAndSellerIdAndCustomerIdOrderByIdDesc(company,Objects.requireNonNull(user),customer).stream().map(this::view).toList();
     }
     private Receipt view(RetailSale s){return new Receipt(s.getId(),s.getRequestKey(),s.getSaleDate(),s.getTotal(),s.getPayment(),s.getInstallationTicketId(),List.copyOf(s.getLines()));}
     @Transactional(readOnly=true)
@@ -78,19 +89,28 @@ public class RetailSaleService {
 
     @Transactional
     public Receipt sell(Long company,UUID key,Order o) {
+        return process(company,null,false,key,o);
+    }
+    @Transactional public Receipt sell(User actor,UUID key,Order o){
+        boolean tech="TECHNICIAN".equals(actor.getRole());
+        if(tech && (o==null || o.install() || o.lines()==null || o.lines().stream().anyMatch(l->l==null || !"PART".equals(l.kind()) || l.negotiatedPrice()!=null)))
+            throw new org.springframework.security.access.AccessDeniedException("Teknisyen yalnız katalog fiyatıyla yedek parça satabilir.");
+        return process(actor.getCompanyId(),Objects.requireNonNull(actor.getId()),tech,key,o);
+    }
+    private Receipt process(Long company,Long seller,boolean tech,UUID key,Order o){
         check(key!=null && o!=null && o.customerId()!=null && o.payment()!=null && o.payment()!=PaymentMethod.WARRANTY,"Müşteri ve ödeme yöntemi seçin.");
         check(o.lines()!=null && !o.lines().isEmpty() && o.lines().size()<=100,"Sepette 1–100 kalem olmalı.");
         // Serialize receipt creation within the tenant, including the first request for a key.
         check(em.find(Company.class,company,LockModeType.PESSIMISTIC_WRITE)!=null,"İşletme bulunamadı.");
         String hash=fingerprint(o);var prior=sales.findByCompanyIdAndRequestKey(company,key);
-        if(prior.isPresent()){if(!prior.get().getFingerprint().equals(hash))throw new IllegalStateException("Bu işlem anahtarı başka bir sepet için kullanılmış.");return view(prior.get());}
+        if(prior.isPresent()){if(tech&&!Objects.equals(prior.get().getSellerId(),seller))throw new org.springframework.security.access.AccessDeniedException("İşlem başka kullanıcıya ait.");if(!prior.get().getFingerprint().equals(hash))throw new IllegalStateException("Bu işlem anahtarı başka bir sepet için kullanılmış.");return view(prior.get());}
         var customer=customers.findByIdAndCompanyId(o.customerId(),company).orElseThrow(()->new IllegalArgumentException("Müşteri bulunamadı."));
         if(o.install()) features.checkQuota(company,"TICKETS");
         LocalDate today=LocalDate.now(ZoneId.of("Europe/Istanbul"));
         LocalDate date=Objects.requireNonNullElse(o.saleDate(),today);
         check(!date.isAfter(today),"Satış tarihi gelecekte olamaz.");
         var sale=new RetailSale();sale.setCompanyId(company);sale.setCustomerId(customer.getId());sale.setRequestKey(key);
-        sale.setFingerprint(hash);sale.setPayment(o.payment());sale.setSaleDate(date);
+        sale.setSellerId(seller);sale.setFingerprint(hash);sale.setPayment(o.payment());sale.setSaleDate(date);
         BigDecimal total=BigDecimal.ZERO,cost=BigDecimal.ZERO;
         var lines=new ArrayList<>(o.lines());check(lines.stream().allMatch(l->l!=null && l.kind()!=null && l.productId()!=null),"Geçersiz satış kalemi.");
         // Same catalog lock order as quote reservation. Duplicate SKUs see the managed stock after each line.

@@ -54,12 +54,15 @@ import okhttp3.ResponseBody
 import okhttp3.MultipartBody
 
 interface ApiService {
+    @POST("api/maintenance/plans") suspend fun manualMaintenance(@Body data:com.pusula.service.data.model.ManualMaintenance):com.pusula.service.data.model.MaintResult
+    @GET("api/maintenance/customers/{id}/equipment") suspend fun customerUnits(@Path("id") id:Long):List<com.pusula.service.data.model.MaintUnit>
     @GET("api/maintenance") suspend fun maintenanceOffice():List<com.pusula.service.data.model.MaintUnit>
     @GET("/api/maintenance/tickets/{id}/equipment") suspend fun maintUnits(@Path("id") ticket:Long):List<com.pusula.service.data.model.MaintUnit>
     @PUT("/api/maintenance/tickets/{id}/plan") suspend fun maintPlan(@Path("id") id:Long,@Body data:com.pusula.service.data.model.MaintPlan):FieldTicketDTO
     @POST("api/maintenance/{id}/{action}") suspend fun maintChange(@Path("id") id:Long,@Path("action") action:String,@Body data:com.pusula.service.data.model.MaintChange):com.pusula.service.data.model.MaintResult
     @GET("/api/customers/{id}/warranties") suspend fun trackedWarranties(@Path("id") id:Long):List<com.pusula.service.data.model.TrackedWarranty>
     @PUT("/api/retail-sales/{id}/lines/{n}/claims/{key}") suspend fun retailClaim(@Path("id") id:Long,@Path("n") n:Int,@Path("key") key:String):com.pusula.service.data.model.RetailClaim
+    @GET("/api/retail-sales/customers") suspend fun saleBuyers():List<CustomerDTO>
     @GET("/api/retail-sales/catalog") suspend fun retailCatalog():List<com.pusula.service.data.model.RetailProduct>
     @GET("/api/retail-sales/customer/{id}") suspend fun retailHistory(@Path("id") id:Long):List<com.pusula.service.data.model.RetailReceipt>
     @PUT("/api/retail-sales/{key}") suspend fun retailSell(@Path("key") key:String,@Body order:com.pusula.service.data.model.RetailOrder):com.pusula.service.data.model.RetailReceipt
@@ -216,6 +219,11 @@ interface ApiService {
 
     @POST("/api/finance/expenses")
     suspend fun financeAddExpense(@Body request: ExpenseDTO): ExpenseDTO
+
+    @POST("/api/finance/expense-entries")
+    suspend fun createExpenseEntry(@retrofit2.http.Header("Idempotency-Key") key:String,@Body request:com.pusula.service.data.model.ExpenseEntry):ExpenseDTO
+    @GET("/api/finance/expenses/{id}/receipt")
+    suspend fun expenseReceipt(@Path("id") id:Long):com.pusula.service.data.model.ReceiptImage
 
     @GET("/api/finance/daily-totals")
     suspend fun financeDailyTotals(): List<DailyTotalDTO>

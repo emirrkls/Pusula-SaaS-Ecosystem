@@ -599,7 +599,7 @@ public class MainDashboardController {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/view/commercial_device_view.fxml"), bundle());
             Parent view = loader.load();
-            loadContent(view, bundle().getString("menu.commercial"), "Ticari cihaz satışları", btnCommercial);
+            loadContent(view, bundle().getString("menu.commercial"), "Cihaz ve yedek parça", btnCommercial);
         } catch (Exception e) {
             e.printStackTrace();
             AlertHelper.showAlert(Alert.AlertType.ERROR, contentArea.getScene().getWindow(),

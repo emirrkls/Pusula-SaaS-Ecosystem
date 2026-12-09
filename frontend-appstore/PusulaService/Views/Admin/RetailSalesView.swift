@@ -4,7 +4,13 @@ import SwiftUI
 struct RetailSalesView:View {
     let customerId:Int, scope:String
     let presetProduct:String?
-    init(customerId:Int,scope:String,presetProduct:String?=nil){self.customerId=customerId;self.scope=scope;self.presetProduct=presetProduct}
+    @ObservedObject private var session=SessionManager.shared
+    @State private var kind:String
+    @State private var query=""
+    init(customerId:Int,scope:String,presetProduct:String?=nil,initialKind:String="DEVICE"){
+        self.customerId=customerId;self.scope=scope;self.presetProduct=presetProduct
+        _kind=State(initialValue:SessionManager.shared.isTechnician ? "PART":initialKind)
+    }
     @State private var products:[StoreProduct]=[]
     @State private var history:[SaleReceipt]=[]
     @State private var cart:[CartLine]=[]
@@ -23,7 +29,10 @@ struct RetailSalesView:View {
     @State private var confirm=false
     @State private var acknowledged:SaleReceipt?
     @State private var claimMessage=""
-    private var keyName:String { "retail-attempt.\(scope).\(customerId)" }
+    private var keyName:String {
+        if session.isTechnician, let t=session.token, let c=session.companyId, let actor=SupportService.accountKey(t,company:c){return "retail-tech.\(actor).\(customerId)"}
+        return "retail-attempt.\(scope).\(customerId)"
+    }
     private var total:Decimal { cart.reduce(0){ $0+rounded($1.unitPrice * $1.quantity) } }
     private func rounded(_ input:Decimal)->Decimal{var x=input,y=Decimal();NSDecimalRound(&y,&x,2,.plain);return y}
     var body:some View {
@@ -33,10 +42,14 @@ struct RetailSalesView:View {
                     Button("Yeni satış"){UserDefaults.standard.removeObject(forKey:keyName);acknowledged=nil;cart=[];install=false;saleDay=Date();negotiated="";payment="CASH"}}
             } else if ready {
                 Section("Sepete ekle"){
-                    Picker("Ürün",selection:$pick){Text("Ürün seçin").tag("");ForEach(products,id:\.choice){p in Text("\(p.label) · \(p.price.formatted(.currency(code:"TRY")))").tag(p.choice)}}
+                    if !session.isTechnician {Picker("Satış türü",selection:$kind){Text("Cihaz").tag("DEVICE");Text("Yedek parça").tag("PART")}.pickerStyle(.segmented).onChange(of:kind){_,_ in pick="";query="";negotiated=""}}
+                    TextField(kind=="PART" ? "Yedek parça ara":"Cihaz ara",text:$query).onChange(of:query){_,_ in if !products.contains(where:{$0.choice==pick && $0.matches(kind,query)}){pick="";negotiated=""}}
+                    let visible=products.filter{$0.matches(kind,query)}
+                    if visible.isEmpty {Text("Eşleşen ürün bulunamadı.")}
+                    Picker("Ürün",selection:$pick){Text("Ürün seçin").tag("");ForEach(visible,id:\.choice){p in Text("\(p.label) · \(p.price.formatted(.currency(code:"TRY")))").tag(p.choice)}}
                     TextField("Miktar",text:$qty).keyboardType(.decimalPad)
-                    TextField("Satış birim fiyatı (boşsa katalog fiyatı)",text:$negotiated).keyboardType(.decimalPad)
-                        .onChange(of:pick){_,_ in negotiated=""}
+                    if !session.isTechnician {TextField("Satış birim fiyatı (boşsa katalog fiyatı)",text:$negotiated).keyboardType(.decimalPad)
+                        .onChange(of:pick){_,_ in negotiated=""}}
                     TextField("Seri numarası (isteğe bağlı)",text:$serial)
                     TextField("Garanti süresi (ay)",text:$months).keyboardType(.numberPad)
                     if (Int(months) ?? 0)>0 {Picker("Garanti sağlayıcısı",selection:$provider){Text("Servis").tag("SERVICE");Text("Üretici").tag("MANUFACTURER")}}
@@ -49,7 +62,7 @@ struct RetailSalesView:View {
                     Section("Ödeme"){Picker("Yöntem",selection:$payment){Text("Nakit").tag("CASH");Text("Kart").tag("CREDIT_CARD");Text("Cari").tag("CURRENT_ACCOUNT")}
                         DatePicker("Satış tarihi",selection:$saleDay,in:...Date(),displayedComponents:.date)
                             .environment(\.timeZone,RetailInput.businessCalendar.timeZone)
-                        Toggle("Ayrıca montaj fişi aç",isOn:$install)
+                        if !session.isTechnician {Toggle("Ayrıca montaj fişi aç",isOn:$install)}
                         Button(busy ? "Kaydediliyor…" : "Satışı tamamla"){confirm=true}}
                 }
             }
@@ -59,11 +72,11 @@ struct RetailSalesView:View {
                 DisclosureGroup("#\(r.id) · \(r.saleDate) · \(r.total.formatted(.currency(code:"TRY")))"){
                     if let t=r.installationTicketId {Text("Montaj fişi #\(t)")}
                     ForEach(r.lines.indices,id:\.self){n in let l=r.lines[n];Text("\(l.label) × \(l.quantity.formatted())"+((l.serial ?? "").isEmpty ? "" : " · \(l.serial ?? "")")+(l.warrantyEnd.map{" · \((l.provider=="MANUFACTURER") ? "Üretici" : "Servis") garantisi: \($0)"} ?? ""))
-                        if l.warrantyActive {Button("Garanti servisi aç"){Task{await claim(r.id,n)}}}
+                        if l.warrantyActive && !session.isTechnician {Button("Garanti servisi aç"){Task{await claim(r.id,n)}}}
                     }
                 }
             }}
-        }.disabled(busy).interactiveDismissDisabled(busy).navigationTitle("Cihaz ve parça satışı")
+        }.disabled(busy).interactiveDismissDisabled(busy).navigationTitle("Satış")
         .confirmationDialog("Satış kaydedilsin mi?",isPresented:$confirm){Button("Onayla"){Task{await send()}}}
         .task {await load()}
     }
@@ -78,12 +91,12 @@ struct RetailSalesView:View {
             history=h
             if let key=UserDefaults.standard.string(forKey:keyName){acknowledged=h.first{$0.requestKey.uuidString.lowercased()==key.lowercased()}}
             products=try await NetworkManager.shared.get("/api/retail-sales/catalog")
-            if pick.isEmpty,let presetProduct,products.contains(where:{$0.choice==presetProduct}){pick=presetProduct}
+            if pick.isEmpty,let presetProduct,products.contains(where:{$0.choice==presetProduct && $0.matches(kind,query)}){pick=presetProduct}
             ready=true;error=""
         }catch{self.error=error.localizedDescription}
     }
     private func addLine(){
-        guard let p=products.first(where:{$0.choice==pick}),let q=RetailInput.quantity(qty),q>0,
+        guard let p=products.first(where:{$0.choice==pick && $0.matches(kind,query)}),let q=RetailInput.quantity(qty),q>0,
               let m=Int(months.isEmpty ? "0" : months),(0...600).contains(m) else {error="Ürün, miktar ve garanti süresini kontrol edin.";return}
         if let issue=RetailInput.cartIssue(product:p,quantity:q,serial:serial,lines:cart){error=issue;return}
         let price = negotiated.isEmpty ? nil : RetailInput.unitPrice(negotiated)

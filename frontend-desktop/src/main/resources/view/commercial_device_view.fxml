@@ -10,6 +10,8 @@
         <Insets bottom="8.0" left="0.0" right="0.0" top="8.0" />
     </padding>
 
+    <HBox spacing="12" alignment="CENTER_LEFT"><Label text="Satış türü"/><ComboBox fx:id="saleKind"/><Button onAction="#customerSale" text="Müşteriden başlayarak satış yap"/></HBox>
+    <VBox fx:id="devicePane" spacing="12" VBox.vgrow="ALWAYS">
     <HBox alignment="CENTER_LEFT" spacing="16.0" styleClass="page-toolbar">
         <Region HBox.hgrow="ALWAYS" />
         <Button fx:id="btnAdd" onAction="#handleAdd" styleClass="btn-success" text="%commercial.add" />
@@ -53,4 +55,11 @@
         <Button fx:id="btnDelete" onAction="#handleDelete" styleClass="btn-danger" text="%commercial.delete" />
         <Button fx:id="btnSell" onAction="#handleSell" styleClass="btn-purple" text="%commercial.sell" />
     </FlowPane>
+    </VBox>
+    <VBox fx:id="partsPane" visible="false" managed="false" spacing="10" VBox.vgrow="ALWAYS">
+        <TextField fx:id="partQuery" promptText="Yedek parça ara"/>
+        <ListView fx:id="partList" VBox.vgrow="ALWAYS"/>
+        <Label fx:id="partStatus"/>
+        <HBox spacing="10"><Button onAction="#loadParts" text="Yenile"/><Button fx:id="sellPart" onAction="#partSale" text="Seçili parçayı sat"/></HBox>
+    </VBox>
 </VBox>

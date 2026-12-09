@@ -66,6 +66,8 @@ class ReliableMutationServiceIntegrationTest {
     @MockBean AdminNotificationService adminNotifications;
     @MockBean FeatureService features;
     @Autowired JdbcTemplate jdbc;
+    @Autowired CompanyRepository companies;
+    @Autowired FixedExpenseDefinitionRepository fixed;
     final AtomicInteger writes = new AtomicInteger();
     User actor;
 
@@ -98,6 +100,25 @@ class ReliableMutationServiceIntegrationTest {
         }, Customer::getId, id -> customers.findByIdAndCompanyId(id, company).orElse(null));
     }
 
+    @Test void receiptAndExpenseAreAtomicReplayableAndPrivate() throws Exception {
+        var company=new Company();company.setName("Receipt fixture");company.setOrgCode(UUID.randomUUID().toString().substring(0,12));company.setSubscriptionStatus("ACTIVE");
+        company=companies.saveAndFlush(company);actor.setCompanyId(company.getId());login(actor);
+        jdbc.execute("create table if not exists expense_receipts(expense_id bigint primary key references expenses(id) on delete cascade,image_bytes bytea not null)");
+        var api=new com.pusula.backend.controller.ExpenseReceiptController(finance,reliable,expenses,fixed,features,jdbc);
+        var expense=new ReliableExpenseCreateRequest(BigDecimal.TEN,"Fiş testi",LocalDate.now(),ExpenseCategory.OTHER,null,null);
+        String key=UUID.randomUUID().toString();var bytes=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(30,50,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",bytes);
+        var input=new com.pusula.backend.controller.ExpenseReceiptController.Submission(expense,null,Base64.getEncoder().encodeToString(bytes.toByteArray()));
+        assertThrows(IllegalArgumentException.class,()->api.create(actor,key,new com.pusula.backend.controller.ExpenseReceiptController.Submission(expense,null,"bm90IGFuIGltYWdl")));
+        assertEquals(0,expenses.count());assertEquals(0,receipts.count());
+        var sale=api.create(actor,key,input);assertTrue(sale.getHasReceipt());assertEquals(sale.getId(),api.create(actor,key,input).getId());assertEquals(1,expenses.count());
+        var served=api.read(actor,sale.getId());assertEquals("no-store",served.getHeaders().getCacheControl());
+        assertEquals(0xff,served.getBody().image()[0]&255);assertEquals(served.getBody().image().length,expenses.receiptBytes(company.getId()));
+        assertEquals(404,api.read(user(222,99999),sale.getId()).getStatusCode().value());
+        assertThrows(RuntimeException.class,()->api.create(actor,key,new com.pusula.backend.controller.ExpenseReceiptController.Submission(expense,null,null)));
+        var plain=api.create(actor,UUID.randomUUID().toString(),new com.pusula.backend.controller.ExpenseReceiptController.Submission(expense,null,null));assertFalse(plain.getHasReceipt());assertEquals(404,api.read(actor,plain.getId()).getStatusCode().value());
+        finance.deleteExpense(sale.getId(),company.getId());assertEquals(404,api.read(actor,sale.getId()).getStatusCode().value());
+    }
     @Test void lostResponseAndManualRetryReloadOneResource() {
         String key = UUID.randomUUID().toString();
         Long first = perform(key, "customer.create", Map.of("name", "Test")).getId();

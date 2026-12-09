@@ -30,7 +30,7 @@ class FinanceRepository @Inject constructor(
         description: String,
         category: String,
         fixedExpenseId: Long? = null,
-        date: LocalDate = LocalDate.now()
+        date: LocalDate = LocalDate.now(), image:String?=null, key:String=java.util.UUID.randomUUID().toString()
     ): ExpenseDTO {
         val payload = ExpenseDTO(
             amount = amount,
@@ -39,8 +39,10 @@ class FinanceRepository @Inject constructor(
             date = date.toString(),
             fixedExpenseId = fixedExpenseId
         )
-        return apiService.financeAddExpense(payload)
+        return apiService.createExpenseEntry(key,com.pusula.service.data.model.ExpenseEntry(payload,fixedExpenseId,image))
     }
+
+    suspend fun receipt(id:Long)=apiService.expenseReceipt(id).image
 
     suspend fun getDailyTotals(): List<DailyTotalDTO> = apiService.financeDailyTotals()
 

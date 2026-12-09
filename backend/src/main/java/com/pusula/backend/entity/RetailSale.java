@@ -19,6 +19,7 @@ public class RetailSale {
     @Enumerated(EnumType.STRING) @Column(nullable=false) private PaymentMethod payment;
     @Column(nullable=false,precision=19,scale=2) private BigDecimal total;
     private Long installationTicketId;
+    private Long sellerId;
     @ElementCollection @CollectionTable(name="retail_sale_lines",joinColumns=@JoinColumn(name="sale_id"))
     @OrderColumn(name="position") private List<Item> lines=new ArrayList<>();
     @Embeddable @Getter @Setter public static class Item {

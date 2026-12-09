@@ -608,6 +608,7 @@ public class FinanceController {
         try {
             ExpenseDTO expense = new ExpenseDTO();
             expense.setId(expenseItem.getId());
+            expense.setHasReceipt(expenseItem.getHasReceipt());
             expense.setCategory(expenseItem.getCategory());
             expense.setDescription(expenseItem.getDescription());
             expense.setAmount(expenseItem.getAmount());

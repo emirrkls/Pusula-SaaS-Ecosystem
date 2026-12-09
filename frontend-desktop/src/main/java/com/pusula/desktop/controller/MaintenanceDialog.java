@@ -62,9 +62,25 @@ final class MaintenanceDialog {
         var list=new ListView<Unit>();list.setPlaceholder(new Label("Takip edilecek bakım yok."));list.setCellFactory(v->new ListCell<>(){protected void updateItem(Unit r,boolean empty){super.updateItem(r,empty);setText(empty||r==null?null:r.display());}});
         var info=new Label();var refresh=new Button("Yenile");var next=new Button("Randevu / ertele");next.setDisable(true);
         list.getSelectionModel().selectedItemProperty().addListener((o,x,r)->next.setDisable(r==null||r.bookedTicketId()!=null));
-        var d=dialog(owner,"Bakım takibi",new VBox(8,new Label("Bakımı yaklaşan müşteriyi arayıp randevuyu kesinleştirin."),list,info,new HBox(8,refresh,next)));
+        var create=new Button("Manuel bakım planla");
+        var d=dialog(owner,"Bakım takibi",new VBox(8,new Label("Bakımı yaklaşan müşteriyi arayıp randevuyu kesinleştirin."),list,info,new HBox(8,create,refresh,next)));
         refresh.setOnAction(ev->call(d,refresh,info,api().office(),rows->list.getItems().setAll(rows)));
+        create.setOnAction(ev->{var win=d.getDialogPane().getScene().getWindow();OfficeCustomerPicker.choose(win).ifPresent(c->manual(win,c,refresh::fire));});
         next.setOnAction(ev->{var r=list.getSelectionModel().getSelectedItem();if(r!=null)action(d.getDialogPane().getScene().getWindow(),r,refresh::fire);});
+        d.setOnShown(e->refresh.fire());d.showAndWait();
+    }
+    private static void manual(Window owner,com.pusula.desktop.dto.CustomerDTO customer,Runnable updated){
+        var unit=new ComboBox<Unit>();var fresh=new Unit(null,0,customer.getId(),null,null,"Yeni cihaz",null,null,null,null);
+        var name=new TextField();name.setPromptText("Örn. Salon · Split klima");
+        var date=new DatePicker(today().plusDays(1));var lead=new Spinner<Integer>(0,365,7);
+        var save=new Button("Planı kaydet");save.setDisable(true);var refresh=new Button("Cihazları yenile");var msg=new Label();
+        var d=dialog(owner,"Manuel bakım planla",new VBox(8,new Label(customer.getName()),unit,name,new Label("Sonraki bakım tarihi"),date,new Label("Kaç gün önce ofise bildirilsin?"),lead,
+            new Label("Servis fişi açılmaz. Mevcut planları takvimden erteleyebilirsiniz."),msg,new HBox(8,refresh,save)));
+        unit.setOnAction(e->{name.setManaged(unit.getValue()==fresh);name.setVisible(name.isManaged());});
+        refresh.setOnAction(ev->{save.setDisable(true);call(d,refresh,msg,api().customerUnits(customer.getId()),rows->{unit.getItems().setAll(fresh);unit.getItems().addAll(rows.stream().filter(u->u.dueDate()==null).toList());unit.setValue(fresh);save.setDisable(false);});});
+        save.setOnAction(ev->{var u=unit.getValue();if(u==null || (u==fresh && name.getText().isBlank()) || date.getValue()==null || !date.getValue().isAfter(today())){msg.setText("Cihaz ve ileri bir tarih seçin.");return;}
+            refresh.setDisable(true);call(d,save,msg,api().manual(new Manual(customer.getId(),u.id(),u==fresh?name.getText():null,date.getValue().toString(),lead.getValue())),r->{d.close();updated.run();});});
+        save.disableProperty().addListener((o,a,b)->{if(!b)refresh.setDisable(false);});
         d.setOnShown(e->refresh.fire());d.showAndWait();
     }
     private static void action(Window owner,Unit r,Runnable updated){

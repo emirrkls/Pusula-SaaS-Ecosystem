@@ -204,6 +204,7 @@ struct ContentView: View {
 struct TechnicianTabView: View {
     @ObservedObject var onboarding: OnboardingManager
     @ObservedObject private var navigation = AppNavigation.shared
+    @ObservedObject private var session = SessionManager.shared
     @State private var selectedTab: TechnicianTab = .jobs
 
     var body: some View {
@@ -215,6 +216,12 @@ struct TechnicianTabView: View {
                 Label("İşlerim", systemImage: "wrench.and.screwdriver")
             }
             .tag(TechnicianTab.jobs)
+            if session.isFeatureEnabled("BASIC_INVENTORY") {
+                NavigationStack { FieldStockView() }.tabItem{Label("Stok",systemImage:"shippingbox")}.tag(TechnicianTab.stock)
+            }
+            if session.isFeatureEnabled("COMMERCIAL_DEVICES") && !session.isReadOnly {
+                NavigationStack { SalesCatalogEntry() }.tabItem{Label("Satış",systemImage:"cart")}.tag(TechnicianTab.sales)
+            }
             
             NavigationStack {
                 ProfileView()
@@ -319,9 +326,9 @@ struct AdminTabView: View {
             if session.isAdmin && session.isFeatureEnabled("SERVICE_TICKETS") { Button("Bakım takibi") { quickActionDestination = .maintenance } }
             if session.isFeatureEnabled("CUSTOMER_MANAGEMENT") {
                 Button("Garanti takibi") { quickActionDestination = .warranties }
-                if session.isFeatureEnabled("COMMERCIAL_DEVICES") && !session.isReadOnly {
-                    Button("Cihaz ve parça satışı") { quickActionDestination = .sales }
-                }
+            }
+            if session.isFeatureEnabled("COMMERCIAL_DEVICES") && !session.isReadOnly {
+                Button("Satış") { quickActionDestination = .sales }
             }
             if session.isFeatureEnabled("BASIC_INVENTORY") {
                 Button("Stok") { quickActionDestination = .catalog }

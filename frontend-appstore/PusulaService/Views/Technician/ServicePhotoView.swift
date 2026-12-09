@@ -302,7 +302,7 @@ struct ServicePhotoView: View {
     }
 }
 
-private func preparedServicePhotoData(raw: Data) throws -> Data {
+func preparedServicePhotoData(raw: Data) throws -> Data {
     guard let source = CGImageSourceCreateWithData(raw as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
           let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,

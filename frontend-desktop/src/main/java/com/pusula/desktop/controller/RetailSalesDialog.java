@@ -19,6 +19,13 @@ public final class RetailSalesDialog {
     private final Preferences prefs=Preferences.userNodeForPackage(RetailSalesDialog.class);
     private final String pref;
     private final Dialog<Void> dialog=new Dialog<>();
+    private final ComboBox<String> kind=new ComboBox<>();
+    private final TextField search=new TextField();
+    private List<Product> catalog=List.of();
+    private void filter(){
+        products.setValue(null);
+        products.getItems().setAll(catalog.stream().filter(p->p.matches("Yedek parça".equals(kind.getValue())?"PART":"DEVICE",search.getText())).toList());
+    }
     private final ComboBox<Product> products=new ComboBox<>();
     private final ComboBox<String> provider=new ComboBox<>(), payment=new ComboBox<>();
     private final TextField qty=new TextField("1"), months=new TextField(),serial=new TextField();
@@ -30,10 +37,11 @@ public final class RetailSalesDialog {
     private final Button send=new Button("Satışı tamamla"),next=new Button("Yeni satış"),reload=new Button("Bilgileri yenile");
     private final VBox form=new VBox(8);
     private boolean busy,complete,ready;
-    public static void open(Window parent,Long id,Long initial,Runnable updated){new RetailSalesDialog(parent,id,initial,updated);}
-    private RetailSalesDialog(Window parent,Long id,Long initial,Runnable updated){
+    public static void open(Window parent,Long id,Long initial,Runnable updated){new RetailSalesDialog(parent,id,initial,"DEVICE",updated);}
+    static void open(Window parent,Long id,Long product,String type,Runnable updated){new RetailSalesDialog(parent,id,product,type,updated);}
+    private RetailSalesDialog(Window parent,Long id,Long initial,String type,Runnable updated){
         customer=id;pref="retail-"+SessionManager.getCompanyId()+"-"+id;
-        dialog.initOwner(parent);dialog.setTitle("Cihaz ve parça satışı");dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.initOwner(parent);dialog.setTitle("Satış");dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
         dialog.setOnCloseRequest(ev->{if(busy)ev.consume();});
         provider.getItems().setAll("Servis","Üretici");provider.setValue("Servis");payment.getItems().setAll("Nakit","Kredi kartı","Cari");payment.setValue("Nakit");
         months.setPromptText("Garanti süresi (ay)");serial.setPromptText("Seri numarası (isteğe bağlı)");
@@ -45,7 +53,10 @@ public final class RetailSalesDialog {
             list.getItems().add(p.label()+" × "+n+" · "+p.price()+" TL");months.clear();serial.clear();qty.setText("1");msg.setText("");refresh();
         }catch(Exception ex){msg.setText("Ürün, miktar ve garanti süresini kontrol edin.");}});
         remove.setOnAction(ev->{int n=list.getSelectionModel().getSelectedIndex();if(n>=0){lines.remove(n);list.getItems().remove(n);refresh();}});
-        form.getChildren().addAll(products,new HBox(8,new Label("Miktar"),qty),new HBox(8,months,provider),serial,add,list,remove,total,payment,install,send);
+        kind.getItems().setAll("Cihaz","Yedek parça");kind.setValue("PART".equals(type)?"Yedek parça":"Cihaz");
+        search.setPromptText("Ürün adıyla ara"); products.setPromptText("Ürün seçin");
+        kind.valueProperty().addListener((o,prev,value)->{search.clear();filter();});search.textProperty().addListener((o,a,b)->filter());
+        form.getChildren().addAll(kind,search,products,new HBox(8,new Label("Miktar"),qty),new HBox(8,months,provider),serial,add,list,remove,total,payment,install,send);
         next.setOnAction(ev->{prefs.remove(pref);complete=false;lines.clear();list.getItems().clear();install.setSelected(false);msg.setText("");reload.fire();});
         reload.setOnAction(ev->{ready=false;refresh();run(api.history(id),rows->{
             history.getItems().clear();claimActions.clear();String oldKey=prefs.get(pref,"");
@@ -54,7 +65,7 @@ public final class RetailSalesDialog {
                     if(l.warrantyActive())claimActions.put(history.getItems().size(),()->{busy=true;refresh();run(api.claim(r.id(),n,UUID.randomUUID().toString()),c->{busy=false;msg.setText("Garanti servisi #"+c.ticketId());refresh();});});
                     history.getItems().add("  "+l.label()+" × "+l.quantity()+(l.serial()==null||l.serial().isBlank()?"":" · "+l.serial())+(l.warrantyEnd()==null?"":" · "+("MANUFACTURER".equals(l.provider())?"Üretici":"Servis")+" garantisi: "+l.warrantyEnd()));}
                 if(oldKey.equalsIgnoreCase(r.requestKey())){complete=true;msg.setText("Satış #"+r.id()+" kaydedildi.");}}
-            run(api.catalog(),rows2->{products.getItems().setAll(rows2);if(initial!=null)rows2.stream().filter(p->p.kind().equals("DEVICE")&&initial.equals(p.id())).findFirst().ifPresent(products::setValue);ready=true;refresh();});});});
+            run(api.catalog(),rows2->{catalog=rows2;filter();if(initial!=null)products.getItems().stream().filter(p->p.kind().equals(type)&&initial.equals(p.id())).findFirst().ifPresent(products::setValue);ready=true;refresh();});});});
         send.setOnAction(ev->{if(busy||complete||!ready||lines.isEmpty())return;
             String k=prefs.get(pref,null);if(k==null)k=UUID.randomUUID().toString();
             try{prefs.put(pref,k);prefs.flush();}catch(Exception ex){msg.setText("Satış anahtarı kaydedilemedi.");return;}

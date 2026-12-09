@@ -386,7 +386,7 @@ struct CustomerDetailSheet: View {
                     NavigationLink("Garanti takibi"){CustomerWarrantyCenter(customerId:id)}
                 }
                 if !guideTourMode, !isReadFixture, session.isAdmin, !session.isReadOnly, session.isFeatureEnabled("COMMERCIAL_DEVICES"), let id=customer.id {
-                    NavigationLink("Cihaz ve parça satışı"){RetailSalesView(customerId:id,scope:session.onboardingAccountIdentifier)}
+                    NavigationLink("Satış"){RetailSalesView(customerId:id,scope:session.onboardingAccountIdentifier)}
                 }
                 if hasLoaded {
                     Section("Cihaz, parça ve işçilik garantileri") {

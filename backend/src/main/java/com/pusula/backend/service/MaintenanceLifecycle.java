@@ -20,6 +20,13 @@ public class MaintenanceLifecycle {
     static int lead(Integer days){int n=days==null?7:days;require(n>=0&&n<=365,"Hatırlatma süresi 0–365 gün olmalı.");return n;}
     void checkDate(LocalDate d){require(d!=null&&d.isAfter(today())&&d.getYear()<=9999,"Sonraki bakım ileri bir tarih olmalı.");}
     CustomerEquipment lock(Long company,Long id){return units.findByCompanyIdAndId(company,id).orElseThrow(()->new IllegalArgumentException("Cihaz bulunamadı."));}
+    CustomerEquipment newUnit(Long company,Long customer,String raw){
+        require(!raw.isBlank() && raw.length()<=160,"Cihaz adı 1–160 karakter olmalı.");
+        customers.findByCompanyIdAndId(company,customer).orElseThrow(()->new IllegalArgumentException("Müşteri bulunamadı."));
+        var key=java.text.Normalizer.normalize(raw,java.text.Normalizer.Form.NFKC).toLowerCase(Locale.forLanguageTag("tr")).replaceAll("\\s+"," ");
+        require(key.length()<=200&&!units.existsByCompanyIdAndCustomerIdAndLabelKey(company,customer,key),"Bu cihaz adı kayıtlı; listeden seçin veya konumla ayırt edin.");
+        var e=new CustomerEquipment();e.setCompanyId(company);e.setCustomerId(customer);e.setLabel(raw);e.setLabelKey(key);return units.saveAndFlush(e);
+    }
     public void configure(ServiceTicket t,ServiceTicketDTO d){
         String raw=d.getNewEquipmentLabel()==null?"":d.getNewEquipmentLabel().strip();
         require(raw.isEmpty()||d.getEquipmentId()==null,"Kayıtlı cihaz seçin veya yeni cihaz girin.");
@@ -28,11 +35,7 @@ public class MaintenanceLifecycle {
             var e=lock(t.getCompanyId(),d.getEquipmentId());require(e.getCustomerId().equals(t.getCustomerId()),"Cihaz bu müşteriye ait değil.");t.setEquipmentId(e.getId());
         }
         if(!raw.isEmpty()){
-            require(raw.length()<=160,"Cihaz adı en fazla 160 karakter olabilir.");
-            customers.findByCompanyIdAndId(t.getCompanyId(),t.getCustomerId()).orElseThrow(()->new IllegalArgumentException("Müşteri bulunamadı."));
-            var key=java.text.Normalizer.normalize(raw,java.text.Normalizer.Form.NFKC).toLowerCase(Locale.forLanguageTag("tr")).replaceAll("\\s+"," ");
-            require(key.length()<=200&&!units.existsByCompanyIdAndCustomerIdAndLabelKey(t.getCompanyId(),t.getCustomerId(),key),"Bu cihaz adı kayıtlı; listeden seçin veya konumla ayırt edin.");
-            var e=new CustomerEquipment();e.setCompanyId(t.getCompanyId());e.setCustomerId(t.getCustomerId());e.setLabel(raw);e.setLabelKey(key);t.setEquipmentId(units.saveAndFlush(e).getId());
+            t.setEquipmentId(newUnit(t.getCompanyId(),t.getCustomerId(),raw).getId());
         }
         if(d.getJobType()!=null)t.setJobType(d.getJobType());
         if(d.getNextMaintenanceDate()!=null){

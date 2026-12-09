@@ -574,6 +574,25 @@ class NetworkTicketLifecycleIntegrationTest {
         return new RetailSaleService.Line(kind,id,n(count),n(price),"",months,months>0?"SERVICE":null);
     }
 
+    @Test void technicianSaleOnlyAcceptsOwnTenantPartsAtCatalogPriceAndScopesReceipts(){
+        var q=quote(3);var c=child.getId();var buyer=q.getCustomerId();var part=q.getItems().get(1).getInventoryId();
+        assertTrue(retail.buyers(c).stream().anyMatch(b->b.id().equals(buyer)));
+        assertTrue(retail.buyers(parent.getId()).stream().noneMatch(b->b.id().equals(buyer)));
+        var catalog=retail.catalog(c,true);assertFalse(catalog.isEmpty());assertTrue(catalog.stream().allMatch(p->p.kind().equals("PART")));
+        var line=row("PART",part,"1","30",0);var key=UUID.randomUUID();
+        var order=new RetailSaleService.Order(buyer,PaymentMethod.CASH,false,java.util.List.of(line));
+        var receipt=retail.sell(technician,key,order);assertEquals(receipt.id(),retail.sell(technician,key,order).id());
+        var other=user(child,"TECHNICIAN");assertTrue(retail.sellerHistory(c,other.getId(),buyer).isEmpty());
+        assertEquals(receipt.id(),retail.sellerHistory(c,technician.getId(),buyer).get(0).id());
+        var denied=org.springframework.security.access.AccessDeniedException.class;
+        assertThrows(denied,()->retail.sell(other,key,order));
+        assertThrows(denied,()->retail.sell(technician,UUID.randomUUID(),new RetailSaleService.Order(buyer,PaymentMethod.CASH,true,java.util.List.of(line))));
+        assertThrows(denied,()->retail.sell(technician,UUID.randomUUID(),new RetailSaleService.Order(buyer,PaymentMethod.CASH,false,java.util.List.of(row("DEVICE",part,"1","30",0)))));
+        var override=new RetailSaleService.Line("PART",part,n("1"),n("30"),"",0,null,n("1"));
+        assertThrows(denied,()->retail.sell(technician,UUID.randomUUID(),new RetailSaleService.Order(buyer,PaymentMethod.CASH,false,java.util.List.of(override))));
+        assertThrows(IllegalArgumentException.class,()->retail.sell(technician,UUID.randomUUID(),new RetailSaleService.Order(buyer,PaymentMethod.CASH,false,java.util.List.of(row("PART",part,"1","1",0)))));
+        assertEquals(2,expenses.findByCompanyId(c).size());
+    }
     @Test void concurrentCounterSaleCreatesOnlyOneReceiptPaymentAndStockMovement() throws Exception {
         var q=quote(3); Long c=child.getId(),device=q.getItems().get(0).getDeviceId(),part=q.getItems().get(1).getInventoryId();
         var order=new RetailSaleService.Order(q.getCustomerId(),PaymentMethod.CASH,false,java.util.List.of(

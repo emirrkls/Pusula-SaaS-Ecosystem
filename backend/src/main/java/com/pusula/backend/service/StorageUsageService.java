@@ -15,6 +15,8 @@ import java.util.List;
 public class StorageUsageService {
 
     private final UserRepository userRepository;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.pusula.backend.repository.ExpenseRepository expenses;
     private final Path uploadRoot;
 
     public StorageUsageService(UserRepository userRepository,
@@ -31,7 +33,7 @@ public class StorageUsageService {
         for (User user : users) {
             total += directorySize(uploadRoot.resolve("signatures").resolve(user.getId().toString()));
         }
-        return total;
+        return total+(expenses==null?0:expenses.receiptBytes(companyId));
     }
 
     private long directorySize(Path directory) {

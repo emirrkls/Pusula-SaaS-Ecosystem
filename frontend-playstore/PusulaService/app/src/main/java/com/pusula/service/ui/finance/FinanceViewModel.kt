@@ -118,11 +118,12 @@ class FinanceViewModel @Inject constructor(
         amount: Double,
         description: String,
         category: String,
-        fixedExpenseId: Long? = null
+        fixedExpenseId: Long? = null,image:String?,key:String,onSaved:()->Unit
     ) = viewModelScope.launch {
+        if(_uiState.value.addingExpense)return@launch
         _uiState.update { it.copy(addingExpense = true, error = null) }
-        runCatching { financeRepository.addExpense(amount, description, category, fixedExpenseId = fixedExpenseId) }
-            .onSuccess { loadDashboard(refresh = true) }
+        runCatching { financeRepository.addExpense(amount, description, category, fixedExpenseId = fixedExpenseId,image=image,key=key) }
+            .onSuccess { _uiState.update { it.copy(addingExpense=false) };onSaved();loadDashboard(refresh = true) }
             .onFailure { throwable ->
                 _uiState.update {
                     it.copy(
@@ -132,6 +133,8 @@ class FinanceViewModel @Inject constructor(
                 }
             }
     }
+
+    suspend fun receipt(id:Long)=financeRepository.receipt(id)
 
     fun payDebt(accountId: Long, paymentAmount: Double, discount: Double) = viewModelScope.launch {
         _uiState.update { it.copy(payingAccountId = accountId, error = null) }

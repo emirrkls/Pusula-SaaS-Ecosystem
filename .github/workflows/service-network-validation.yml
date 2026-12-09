@@ -39,6 +39,22 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Validate sales and expense migrations against the previous schema
+        working-directory: backend
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -h localhost -U network_test -d network_integration <<'SQL'
+          BEGIN;
+          CREATE SCHEMA receipt_migration_test;
+          SET LOCAL search_path=receipt_migration_test;
+          CREATE TABLE expenses(id bigint PRIMARY KEY);
+          CREATE TABLE retail_sales(id bigint PRIMARY KEY, company_id bigint, customer_id bigint);
+          INSERT INTO expenses VALUES (7);
+          INSERT INTO retail_sales VALUES (8, 1, 2);
+          \i src/main/resources/db/migration/V56__retail_seller.sql
+          \i src/main/resources/db/migration/V57__expense_receipts.sql
+          DO $$ BEGIN IF (SELECT receipt_bytes FROM expenses WHERE id=7) <> 0 OR (SELECT seller_id FROM retail_sales WHERE id=8) IS NOT NULL THEN RAISE EXCEPTION 'Unsafe legacy defaults'; END IF; END $$;
+          ROLLBACK;
+          SQL
       - name: PostgreSQL tenant isolation, concurrency and migration tests
         working-directory: backend
         env:

@@ -37,7 +37,8 @@ object AppModule {
                         HttpLoggingInterceptor { message ->
                             Log.d("OkHttp", SensitiveHttpLogRedactor.redact(message))
                         }.apply {
-                            level = HttpLoggingInterceptor.Level.BODY
+                            // Financial documents and customer data must not enter device logs, even in debug builds.
+                            level = HttpLoggingInterceptor.Level.BASIC
                             redactHeader("Authorization")
                         }
                     )

@@ -59,6 +59,12 @@ public class Expense {
     @Column(name = "financial_treatment", nullable = false)
     private ExpenseTreatment financialTreatment = ExpenseTreatment.OPERATING_EXPENSE;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name="receipt_bytes",nullable=false)
+    private int receiptBytes;
+    @com.fasterxml.jackson.annotation.JsonProperty(access=com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    public boolean getHasReceipt(){return receiptBytes>0;}
+
     @PrePersist
     void applyFinancialTreatmentDefault() {
         if (financialTreatment == null) {

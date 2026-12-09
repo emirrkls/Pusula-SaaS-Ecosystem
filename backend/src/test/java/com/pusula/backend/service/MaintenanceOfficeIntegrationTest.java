@@ -59,6 +59,29 @@ class MaintenanceOfficeIntegrationTest {
         var due=units.due(day,PageRequest.of(0,200));assertTrue(due.stream().anyMatch(r->r[1].equals(a.getEquipmentId())));assertFalse(due.stream().anyMatch(r->r[1].equals(b.getEquipmentId())));
         verifyNoInteractions(alerts);verify(work,never()).createMaintenanceAppointment(any());
     }
+    @Test void manualPlanNeverCreatesOrChangesARepairAndAllowsOfficeBooking(){
+        var repair=ticket(JobType.REPAIR);var count=tickets.count();
+        var res=office.manual(company,new MaintenanceOffice.Manual(customer,null,"  Salon klima ",day.plusDays(30),7));
+        var r=only();assertEquals(res.id(),r.id());assertNull(r.sourceTicketId());assertEquals(day.plusDays(23),r.notifyOn());
+        assertEquals(count,tickets.count());assertEquals(JobType.REPAIR,tickets.findById(repair.getId()).orElseThrow().getJobType());
+        assertThrows(IllegalArgumentException.class,()->office.manual(company,new MaintenanceOffice.Manual(customer,null,"SALON KLİMA",day.plusDays(30),7)));
+        assertThrows(IllegalArgumentException.class,()->office.manual(company,new MaintenanceOffice.Manual(customer,r.id(),null,day.plusDays(90),7)));
+        office.postpone(company,r.id(),change(r));var fresh=only();assertThrows(IllegalArgumentException.class,()->office.book(company,r.id(),change(r)));
+        when(work.createMaintenanceAppointment(any())).thenAnswer(call->{ServiceTicketDTO d=call.getArgument(0);assertEquals(r.id(),d.getEquipmentId());assertEquals(JobType.MAINTENANCE,d.getJobType());d.setId(789L);return d;});
+        var cmd=change(fresh);assertEquals(789L,office.book(company,r.id(),cmd).id());assertEquals(789L,office.book(company,r.id(),cmd).id());
+        assertThrows(IllegalArgumentException.class,()->office.book(company,r.id(),change(r)));verify(work,times(1)).createMaintenanceAppointment(any());
+    }
+    @Test void manualPlanValidatesTenantCustomerAndReminderBeforeWriting(){
+        var repair=ticket(JobType.REPAIR);var d=new ServiceTicketDTO();d.setNewEquipmentLabel("İç ünite");d.setJobType(JobType.REPAIR);
+        office.configure(user("COMPANY_ADMIN",1L),repair.getId(),d);var id=office.equipment(company,customer).get(0).id();
+        for(var cmd:List.of(new MaintenanceOffice.Manual(customer+1000,id,null,day.plusDays(5),7),
+                new MaintenanceOffice.Manual(customer,id,"Başka",day.plusDays(5),7),
+                new MaintenanceOffice.Manual(customer,id,null,day,7),new MaintenanceOffice.Manual(customer,id,null,day.plusDays(5),366))){
+            assertThrows(IllegalArgumentException.class,()->office.manual(company,cmd));}
+        var cmd=new MaintenanceOffice.Manual(customer,id,null,day.plusDays(5),0);
+        assertThrows(IllegalArgumentException.class,()->office.manual(company+1000,cmd));assertTrue(office.office(company).isEmpty());
+        office.manual(company,cmd);assertEquals(id,only().id());assertEquals(only().dueDate(),only().notifyOn());assertNull(only().sourceTicketId());
+    }
     @Test void lateWorkerRemindsOfficeOnceAndPostponementRearmsIt(){
         var t=plan("Klima",2,1);close(t);var row=only();
         office.notifyOffice(company,row.id(),day);verifyNoInteractions(alerts);

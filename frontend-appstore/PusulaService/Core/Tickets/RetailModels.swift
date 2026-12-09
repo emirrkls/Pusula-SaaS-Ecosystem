@@ -2,6 +2,10 @@ import Foundation
 
 struct StoreProduct: Decodable, Identifiable {
     let kind:String, id:Int, label:String, price:Decimal, stock:Decimal
+    func matches(_ type:String,_ query:String)->Bool {
+        let q=query.trimmingCharacters(in:.whitespacesAndNewlines)
+        return kind==type && (q.isEmpty || label.range(of:q,options:[.caseInsensitive,.diacriticInsensitive],locale:Locale(identifier:"tr_TR")) != nil)
+    }
     var choice:String { "\(kind):\(id)" }
 }
 struct CartLine:Codable {

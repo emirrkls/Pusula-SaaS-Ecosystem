@@ -63,6 +63,24 @@ public class CommercialDeviceViewController {
     @FXML
     private Button btnSell;
 
+    @FXML private ComboBox<String> saleKind;
+    @FXML private javafx.scene.layout.VBox devicePane,partsPane;
+    @FXML private TextField partQuery;
+    @FXML private ListView<com.pusula.desktop.api.RetailApi.Product> partList;
+    @FXML private Label partStatus;
+    @FXML private Button sellPart;
+    private List<com.pusula.desktop.api.RetailApi.Product> retail=List.of();
+    private boolean parts(){return "Yedek parça".equals(saleKind.getValue());}
+    private void filterParts(){partList.getItems().setAll(retail.stream().filter(p->p.matches("PART",partQuery.getText())).toList());}
+    @FXML private void customerSale(){var win=saleKind.getScene().getWindow();OfficeCustomerPicker.choose(win).ifPresent(c->RetailSalesDialog.open(win,c.getId(),null,parts()?"PART":"DEVICE",()->{loadDevices();loadParts();}));}
+    @FXML private void partSale(){var p=partList.getSelectionModel().getSelectedItem();if(p==null)return;var win=saleKind.getScene().getWindow();
+        OfficeCustomerPicker.choose(win).ifPresent(c->RetailSalesDialog.open(win,c.getId(),p.id(),"PART",this::loadParts));}
+    @FXML void loadParts(){var token=SessionManager.getToken();RetrofitClient.getClient().create(com.pusula.desktop.api.RetailApi.class).catalog().enqueue(new Callback<>(){
+        public void onResponse(Call<List<com.pusula.desktop.api.RetailApi.Product>> c,Response<List<com.pusula.desktop.api.RetailApi.Product>> r){Platform.runLater(()->{
+            if(!Objects.equals(SessionManager.getToken(),token))return;
+            if(r.isSuccessful()&&r.body()!=null){retail=r.body();filterParts();partStatus.setText("");}else partStatus.setText("Parçalar yüklenemedi.");});}
+        public void onFailure(Call<List<com.pusula.desktop.api.RetailApi.Product>> c,Throwable t){Platform.runLater(()->partStatus.setText("Bağlantı kurulamadı."));}
+    });}
     private CommercialDeviceApi api;
     private ObservableList<CommercialDeviceDTO> allDevices = FXCollections.observableArrayList();
     private ObservableList<CommercialDeviceDTO> filteredDevices = FXCollections.observableArrayList();
@@ -73,6 +91,7 @@ public class CommercialDeviceViewController {
         bundle = ResourceBundle.getBundle("i18n.messages", Locale.forLanguageTag("tr-TR"), new UTF8Control());
         api = RetrofitClient.getClient().create(CommercialDeviceApi.class);
 
+        setupSaleKinds();
         setupTable();
         setupFilters();
         loadDevices();
@@ -88,6 +107,11 @@ public class CommercialDeviceViewController {
         }
     }
 
+    void setupSaleKinds(){
+        saleKind.getItems().setAll("Cihaz","Yedek parça");saleKind.setValue("Cihaz");
+        saleKind.valueProperty().addListener((o,oldValue,newValue)->{boolean p=parts();devicePane.setVisible(!p);devicePane.setManaged(!p);partsPane.setVisible(p);partsPane.setManaged(p);if(p)loadParts();});
+        partQuery.textProperty().addListener((o,a,b)->filterParts());sellPart.disableProperty().bind(partList.getSelectionModel().selectedItemProperty().isNull());
+    }
     private void setupTable() {
         colBrand.setCellValueFactory(
                 cellData -> new javafx.beans.property.SimpleStringProperty(cellData.getValue().getBrand()));

@@ -86,6 +86,32 @@ public class UnifiedExpenseDialogController {
     // Edit mode support for daily expenses
     private ExpenseDTO expenseToEdit = null;
     private boolean isEditMode = false;
+    private final String entryKey=java.util.UUID.randomUUID().toString();
+    private String receiptImage;
+    @FXML private Button receiptButton,clearReceipt;
+    @FXML private void clearPhoto(){receiptImage=null;receiptButton.setText("Fiş görseli ekle (isteğe bağlı)");clearReceipt.setVisible(false);clearReceipt.setManaged(false);}
+    @FXML private void handleReceipt(){
+        var window=receiptButton.getScene().getWindow();
+        if(isEditMode){
+            financeApi.receipt(expenseToEdit.getId()).enqueue(new Callback<>(){
+                public void onResponse(Call<FinanceApi.Photo> call,Response<FinanceApi.Photo> r){Platform.runLater(()->{
+                    if(!window.isShowing())return;
+                    if(r.isSuccessful() && r.body()!=null){
+                        byte[] bytes=java.util.Base64.getDecoder().decode(r.body().image());
+                        var img=new javafx.scene.image.ImageView(new javafx.scene.image.Image(new java.io.ByteArrayInputStream(bytes)));
+                        img.setPreserveRatio(true);img.setFitWidth(650);var scroll=new ScrollPane(img);scroll.setPrefViewportHeight(550);
+                        var d=new Dialog<Void>();d.initOwner(window);d.setTitle("Gider fişi");d.getDialogPane().setContent(scroll);d.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);d.showAndWait();
+                    }else AlertHelper.showAlert(Alert.AlertType.ERROR,window,"Fiş","Fiş açılamadı.");});}
+                public void onFailure(Call<FinanceApi.Photo> c,Throwable t){Platform.runLater(()->AlertHelper.showAlert(Alert.AlertType.ERROR,window,"Fiş","Bağlantı kurulamadı."));}
+            });return;
+        }
+        var picker=new javafx.stage.FileChooser();picker.setTitle("Fiş görseli seç (JPEG veya PNG, en fazla 2 MB)");
+        picker.getExtensionFilters().add(new javafx.stage.FileChooser.ExtensionFilter("JPEG / PNG","*.jpg","*.jpeg","*.png","*.JPG","*.JPEG","*.PNG"));
+        var file=picker.showOpenDialog(window);if(file==null)return;
+        try(var stream=java.nio.file.Files.newInputStream(file.toPath())){byte[] data=stream.readNBytes(2097153);if(data.length==0||data.length>2097152)throw new java.io.IOException();
+            receiptImage=java.util.Base64.getEncoder().encodeToString(data);receiptButton.setText("Fiş ekli · Değiştir");clearReceipt.setVisible(true);clearReceipt.setManaged(true);
+        }catch(java.io.IOException e){AlertHelper.showAlert(Alert.AlertType.WARNING,window,"Fiş","2 MB veya daha küçük bir JPEG/PNG seçin.");}
+    }
 
     @FXML
     public void initialize() {
@@ -251,7 +277,8 @@ public class UnifiedExpenseDialogController {
 
         Call<ExpenseDTO> call = isEditMode
                 ? financeApi.updateExpense(expense.getId(), expense)
-                : financeApi.addExpense(expense);
+                : financeApi.createEntry(entryKey,new FinanceApi.Entry(expense,expense.getFixedExpenseId(),receiptImage));
+        modeTabPane.setDisable(true);
 
         call.enqueue(new Callback<ExpenseDTO>() {
             @Override
@@ -266,6 +293,7 @@ public class UnifiedExpenseDialogController {
                             txtAmount.getScene().getWindow(),
                             bundle.getString("unified_expense.error.save_failed"),
                             bundle.getString("unified_expense.error.save_failed") + ": " + response.code()));
+                    Platform.runLater(()->modeTabPane.setDisable(false));
                 }
             }
 
@@ -275,6 +303,7 @@ public class UnifiedExpenseDialogController {
                         txtAmount.getScene().getWindow(),
                         bundle.getString("unified_expense.error.connection"),
                         bundle.getString("unified_expense.error.connection") + ": " + t.getMessage()));
+                Platform.runLater(()->modeTabPane.setDisable(false));
             }
         });
     }
@@ -593,6 +622,7 @@ public class UnifiedExpenseDialogController {
     public void setExpenseToEdit(ExpenseDTO expense) {
         this.expenseToEdit = expense;
         this.isEditMode = true;
+        receiptButton.setManaged(expense.getHasReceipt());receiptButton.setVisible(expense.getHasReceipt());receiptButton.setText("Fiş görselini aç");
 
         comboCategory.setValue(expense.getCategory());
         txtAmount.setRawValue(expense.getAmount());

@@ -347,6 +347,7 @@ public class FinanceService {
                 List<DailySummaryDTO.ExpenseItemDTO> expenseDetails = regularExpenses.stream()
                                 .map(expense -> DailySummaryDTO.ExpenseItemDTO.builder()
                                                 .id(expense.getId())
+                                                .hasReceipt(expense.getHasReceipt())
                                                 .category(expense.getCategory().name())
                                                 .description(expense.getDescription())
                                                 .amount(expense.getAmount())

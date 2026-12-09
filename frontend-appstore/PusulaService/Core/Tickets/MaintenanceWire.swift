@@ -10,4 +10,5 @@ struct UnitRow: Decodable, Identifiable {
 }
 struct UnitResult:Decodable {let id:Int}
 struct UnitPlan:Encodable { let jobType:String;let equipmentId:Int?;let newEquipmentLabel:String?;let nextMaintenanceDate:String?;let maintenanceLeadDays:Int? }
+struct ManualMaintenance:Encodable {let customerId:Int;let equipmentId:Int?;let label:String?;let date:String;let leadDays:Int}
 struct OfficeChange:Encodable {let revision:Int;let sourceTicketId:Int?;let date:String?;let appointment:String?}

@@ -1,10 +1,13 @@
 package com.pusula.service.data.model
 import com.google.gson.Gson
 import com.google.gson.JsonParser
+import com.pusula.service.ui.proposal.matchesSale
 import java.math.BigDecimal
 import org.junit.Assert.*
 import org.junit.Test
 class RetailWireTest {
+    @Test fun searchRequiresBothKindAndMatchingName(){val p=RetailProduct("PART",1,"İç ünite",BigDecimal.ONE,BigDecimal.ONE)
+        assertTrue(p.matchesSale("PART"," iç "));assertFalse(p.matchesSale("DEVICE","iç"));assertFalse(p.matchesSale("PART","pompa"))}
     @Test fun cartAndReplayReceiptRoundTrip(){
         val line=RetailLine("PART",42,BigDecimal("0.125"),BigDecimal("80.50"),"",6,"SERVICE")
         val json=JsonParser.parseString(Gson().toJson(RetailOrder(7,"CASH",false,listOf(line)))).asJsonObject

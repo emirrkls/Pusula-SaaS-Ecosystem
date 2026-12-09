@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import PhotosUI
 
 struct FinanceView: View {
     var body: some View {
@@ -156,6 +157,7 @@ struct FinanceDailyTab: View {
                           HStack {
                             VStack(alignment: .leading) {
                                 Text(item.description)
+                                if item.hasReceipt == true {Label("Fiş ekli",systemImage:"paperclip").font(.caption)}
                                 Text(ExpenseCategory(rawValue: item.category)?.label ?? item.category).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
@@ -728,6 +730,10 @@ struct AddExpenseSheet: View {
     @State private var category = ExpenseCategory.other
     @State private var treatment = FinancialTreatment.operatingExpense
     @State private var selectedDate: Date
+    @State private var selection:PhotosPickerItem?
+    @State private var receipt:Data?
+    @State private var reading=false
+    @State private var preview:UIImage?
     @State private var submissionId = UUID()
     @State private var isSaving = false
     @State private var errorMessage: String?
@@ -745,6 +751,14 @@ struct AddExpenseSheet: View {
                 TextField("Tutar", text: $amount)
                     .keyboardType(.decimalPad)
                 TextField("Açıklama", text: $description)
+                if expense == nil {
+                    PhotosPicker(selection:$selection,matching:.images){Label(receipt == nil ? "Fiş görseli ekle (isteğe bağlı)" : "Fiş görselini değiştir",systemImage:"paperclip")}
+                    if reading {ProgressView("Görsel hazırlanıyor…")}
+                    if let receipt,let image=UIImage(data:receipt){Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:180);Button("Görseli kaldır"){selection=nil;self.receipt=nil}}
+                } else if expense?.hasReceipt == true,let id=expense?.id {
+                    Button("Fiş görselini aç"){Task{do{let photo:ReceiptImage=try await NetworkManager.shared.get("/api/finance/expenses/\(id)/receipt");preview=UIImage(data:photo.image)}catch{errorMessage=error.localizedDescription}}}
+                    if let preview {Image(uiImage:preview).resizable().scaledToFit()}
+                }
                 DatePicker("Gider tarihi", selection: $selectedDate, displayedComponents: .date)
                 Picker("Kategori", selection: $category) {
                     ForEach(ExpenseCategory.allCases, id: \.self) { cat in
@@ -768,7 +782,7 @@ struct AddExpenseSheet: View {
                     Button("Kaydet") {
                         Task { await save() }
                     }
-                    .disabled(isSaving || parsedAmount <= 0 || !parsedAmount.isFinite
+                    .disabled(isSaving || reading || (selection != nil && receipt == nil) || parsedAmount <= 0 || !parsedAmount.isFinite
                               || description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
@@ -776,7 +790,13 @@ struct AddExpenseSheet: View {
                 Button("Tamam", role: .cancel) { errorMessage = nil }
             } message: { Text(errorMessage ?? "") }
         }
-        .onAppear {
+        .task(id:selection){let item=selection;receipt=nil;reading=item != nil;guard let item else{return}
+            do{guard let raw=try await item.loadTransferable(type:Data.self) else{throw NetworkError.invalidResponse}
+                let bytes=try await Task.detached{try preparedServicePhotoData(raw:raw)}.value
+                guard !Task.isCancelled else{return};guard bytes.count<=2*1024*1024 else{throw NetworkError.invalidResponse};receipt=bytes
+            }catch{if !Task.isCancelled{errorMessage="Görsel okunamadı. Daha küçük bir fotoğraf seçin.";selection=nil}}
+            if !Task.isCancelled{reading=false}
+        }.onAppear {
             guard let expense else { return }
             amount = String(expense.amount); description = expense.description
             category = ExpenseCategory(rawValue: expense.category) ?? .other
@@ -798,7 +818,8 @@ struct AddExpenseSheet: View {
         let value = ExpenseDTO(id: expense?.id, amount: parsedAmount, description: description, date: financeDate(selectedDate), category: category.rawValue, fixedExpenseId: expense?.fixedExpenseId, paymentMethod: expense?.paymentMethod, financialTreatment: treatment.rawValue)
         do {
             if expense == nil {
-                _ = try await FinanceService.addExpense(value, requestId: submissionId)
+                if let receipt {let _:ExpenseDTO=try await NetworkManager.shared.post("/api/finance/expense-entries",body:ExpenseSubmission(expense:value,fixedExpenseId:value.fixedExpenseId,image:receipt),idempotencyKey:submissionId)}
+                else {_ = try await FinanceService.addExpense(value, requestId: submissionId)}
             } else {
                 _ = try await FinanceService.updateExpense(value)
             }

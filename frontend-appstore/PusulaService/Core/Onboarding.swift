@@ -270,6 +270,7 @@ extension View {
 }
 
 enum TechnicianTab: Hashable {
+    case stock, sales
     case jobs
     case account
 }

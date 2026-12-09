@@ -7,6 +7,9 @@ import java.math.BigDecimal;
  * serialization issues in Java 21
  */
 public class ExpenseDTO {
+    private boolean hasReceipt;
+    public boolean getHasReceipt(){return hasReceipt;}
+    public void setHasReceipt(boolean value){hasReceipt=value;}
     private Long id;
     private Long companyId;
     private BigDecimal amount;

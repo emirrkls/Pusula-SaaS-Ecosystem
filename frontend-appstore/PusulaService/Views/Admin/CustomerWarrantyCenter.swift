@@ -5,7 +5,8 @@ enum CustomerWorkspace:Equatable { case sales, warranties }
 struct CustomerWorkspacePicker:View {
     let workspace:CustomerWorkspace
     let presetProduct:String?
-    init(workspace:CustomerWorkspace,presetProduct:String?=nil){self.workspace=workspace;self.presetProduct=presetProduct}
+    let initialKind:String
+    init(workspace:CustomerWorkspace,presetProduct:String?=nil,initialKind:String="DEVICE"){self.workspace=workspace;self.presetProduct=presetProduct;self.initialKind=initialKind}
     @ObservedObject private var session=SessionManager.shared
     @State private var customers:[CustomerDTO]=[]
     @State private var search = ""
@@ -23,7 +24,7 @@ struct CustomerWorkspacePicker:View {
                     ForEach(visible){c in
                         if let id=c.id {
                             NavigationLink(c.name){
-                                if workspace == .sales { RetailSalesView(customerId:id,scope:session.onboardingAccountIdentifier,presetProduct:presetProduct) }
+                                if workspace == .sales { RetailSalesView(customerId:id,scope:session.onboardingAccountIdentifier,presetProduct:presetProduct,initialKind:initialKind) }
                                 else { CustomerWarrantyCenter(customerId:id) }
                             }
                         }
@@ -31,11 +32,11 @@ struct CustomerWorkspacePicker:View {
                 }
             }
         }.searchable(text:$search,prompt:"Müşteri ara")
-        .navigationTitle(workspace == .sales ? "Cihaz ve parça satışı" : "Garanti takibi")
+        .navigationTitle(workspace == .sales ? "Satış" : "Garanti takibi")
         .task(id:"\(session.authenticatedSnapshot?.revision.uuidString ?? "")-\(attempt)") {
             customers=[];error="";loading=true
             guard let snapshot=session.authenticatedSnapshot else {loading=false;return}
-            do {let list=try await CustomerService.getCustomers(authToken:snapshot.token)
+            do {let list:[CustomerDTO]; if workspace == .sales {list=try await NetworkManager.shared.request(.GET,path:"/api/retail-sales/customers",authTokenOverride:snapshot.token)} else {list=try await CustomerService.getCustomers(authToken:snapshot.token)}
                 guard !Task.isCancelled,session.isCurrent(snapshot) else{return};customers=list
             } catch {guard !Task.isCancelled,session.isCurrent(snapshot) else{return};self.error="Müşteriler yüklenemedi."}
             loading=false

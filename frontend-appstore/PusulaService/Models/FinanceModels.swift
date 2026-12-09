@@ -48,7 +48,10 @@ struct FixedExpenseDefinitionDTO: Codable, Identifiable {
     }
 }
 
+struct ReceiptImage: Decodable { let image:Data }
+struct ExpenseSubmission: Encodable { let expense:ExpenseDTO;let fixedExpenseId:Int?;let image:Data? }
 struct ExpenseDTO: Codable {
+    var hasReceipt:Bool? = nil
     var id: Int?
     var amount: Double
     var description: String
