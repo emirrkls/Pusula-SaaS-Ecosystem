@@ -48,8 +48,10 @@ jobs:
           node scripts/ios-release.cjs gate
           # For the named 96 recovery only, the same-source aggregate gate verified
           # the original Swift/app contracts as well as the outstanding UI case.
-          if [[ "$BUILD_NUMBER" == 96 ]]; then
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios-validation.yml/runs?branch=main&event=workflow_dispatch&head_sha=$GITHUB_SHA&status=success" --jq '.workflow_runs[0].id // empty')
+          proof=3688230c91147fc3ab0d53dea288355359978443
+          if [[ "$BUILD_NUMBER" == 96 ]] && git merge-base --is-ancestor "$proof" "$GITHUB_SHA" &&
+             git diff --quiet "$proof" "$GITHUB_SHA" -- . ':(exclude).github/workflows/ios-testflight.yml'; then
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ios-validation.yml/runs?branch=main&event=workflow_dispatch&head_sha=$proof&status=success" --jq '.workflow_runs[0].id // empty')
             if [[ -n "$run" ]]; then
               verified=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name == "Build 96 - verified iPad remainder" and .conclusion == "success")] | length')
               if [[ "$verified" == 1 ]]; then echo 'reuse_app_checks=true' >> "$GITHUB_OUTPUT"; fi
@@ -83,12 +85,8 @@ jobs:
           security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
           security default-keychain -d user -s "$keychain"
           unset password
-      - name: Archive current source with Apple automatic provisioning
+      - name: Prepare local archive without provisioning a development certificate
         if: inputs.operation == 'upload'
-        env:
-          ASC_KEY_PATH: ${{ steps.apple.outputs.key_path }}
-          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         shell: bash
         run: |
           set -euo pipefail
@@ -96,10 +94,9 @@ jobs:
             -scheme PusulaService -configuration Release -destination 'generic/platform=iOS' \
             -archivePath "$RELEASE_DIR/PusulaService.xcarchive" \
             -derivedDataPath "$RELEASE_DIR/DerivedData" \
-            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" DEVELOPMENT_TEAM=DDV3HCZRP6 \
-            CODE_SIGN_STYLE=Automatic archive > "$RELEASE_DIR/archive.log" 2>&1 || {
+            CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            archive > "$RELEASE_DIR/archive.log" 2>&1 || {
               # Print only actionable diagnostics, not provisioning/signing payloads.
               grep -E 'error:|ARCHIVE FAILED|No signing certificate|No profiles|maximum number' "$RELEASE_DIR/archive.log" || true
               exit 1
