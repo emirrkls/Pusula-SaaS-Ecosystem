@@ -1,10 +1,14 @@
 package com.pusula.desktop.util;
 
 import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
 import javafx.animation.PauseTransition;
+import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
-import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -26,22 +30,27 @@ import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import javafx.util.Duration;
-import javafx.geometry.Rectangle2D;
+import org.kordamp.ikonli.Ikon;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignA;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignD;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignH;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignI;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignL;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 /** Central, branded feedback system for every desktop workflow. */
 public final class NotificationService {
     private static final double MIN_DIALOG_WIDTH = 360;
-    private static final double PREFERRED_DIALOG_WIDTH = 520;
-    private static final double MAX_DIALOG_WIDTH = 620;
-    private static final int LONG_MESSAGE_THRESHOLD = 420;
+    private static final double PREFERRED_DIALOG_WIDTH = 488;
 
     public enum Kind { SUCCESS, INFO, WARNING, ERROR }
 
@@ -54,104 +63,34 @@ public final class NotificationService {
     }
 
     public static void modal(Window owner, Kind kind, String title, String message) {
-        runOnFxThread(() -> showModal(resolveOwner(owner), kind, title, message, false));
+        runOnFxThread(() -> showModal(resolveOwner(owner), kind, title, message, false, null));
     }
 
     public static boolean confirm(Window owner, String title, String message) {
         if (!Platform.isFxApplicationThread()) {
             throw new IllegalStateException("Onay penceresi JavaFX uygulama iş parçacığında açılmalıdır.");
         }
-        return showModal(resolveOwner(owner), Kind.WARNING, title, message, true);
+        return showModal(resolveOwner(owner), Kind.INFO, title, message, true, null);
     }
 
     public static Optional<String> promptSecret(Window owner, String title, String message) {
         if (!Platform.isFxApplicationThread()) {
             throw new IllegalStateException("Şifre penceresi JavaFX uygulama iş parçacığında açılmalıdır.");
         }
-        Window resolvedOwner = resolveOwner(owner);
-        Stage stage = new Stage(StageStyle.TRANSPARENT);
-        stage.initModality(resolvedOwner == null ? Modality.APPLICATION_MODAL : Modality.WINDOW_MODAL);
-        if (resolvedOwner != null) stage.initOwner(resolvedOwner);
-        StageHelper.setIcon(stage);
-        stage.setTitle(safe(title));
-        stage.setResizable(false);
-
-        AtomicReference<String> result = new AtomicReference<>();
-        Label icon = new Label("●");
-        icon.getStyleClass().addAll("feedback-modal-icon", "feedback-icon-info");
-        Label heading = new Label(safe(title));
-        heading.getStyleClass().add("feedback-modal-title");
-        heading.setWrapText(true);
-        Label body = new Label(safe(message));
-        body.getStyleClass().add("feedback-modal-message");
-        body.setWrapText(true);
         PasswordField password = new PasswordField();
         password.setPromptText("Şifre");
         password.setAccessibleText("Şifre");
         password.getStyleClass().add("feedback-modal-field");
-        VBox copy = new VBox(8, heading, body, password);
-        copy.setMinWidth(0);
-        copy.setMaxWidth(Double.MAX_VALUE);
-
-        Button closeButton = new Button("✕");
-        closeButton.getStyleClass().add("feedback-modal-close");
-        closeButton.setAccessibleText("Pencereyi kapat");
-        closeButton.setFocusTraversable(false);
-        closeButton.setOnAction(event -> stage.close());
-        HBox content = new HBox(16, icon, copy, closeButton);
-        HBox.setHgrow(copy, Priority.ALWAYS);
-        content.setAlignment(Pos.TOP_LEFT);
-        content.getStyleClass().add("feedback-modal-content");
-
-        Button cancel = actionButton("Vazgeç", "button-secondary");
-        cancel.setCancelButton(true);
-        cancel.setOnAction(event -> stage.close());
-        Button submit = actionButton("Devam Et", "button-primary");
-        submit.setDefaultButton(true);
-        submit.disableProperty().bind(password.textProperty().isEmpty());
-        submit.setOnAction(event -> {
-            result.set(password.getText());
-            stage.close();
-        });
-        HBox actions = new HBox(10, cancel, submit);
-        actions.setAlignment(Pos.CENTER_RIGHT);
-        actions.getStyleClass().add("feedback-modal-actions");
-
-        VBox card = new VBox(content, actions);
-        card.getStyleClass().addAll("feedback-modal-card", "feedback-modal-info");
-        card.setMinWidth(MIN_DIALOG_WIDTH);
-        card.setPrefWidth(preferredModalWidth(resolvedOwner));
-        card.setMaxWidth(MAX_DIALOG_WIDTH);
-        StackPane root = new StackPane(card);
-        root.setPadding(new Insets(24));
-        root.getStyleClass().add("feedback-modal-stage");
-        if (ThemeHelper.isDarkMode()) root.getStyleClass().add("dark-theme");
-        Scene scene = new Scene(root);
-        scene.setFill(Color.TRANSPARENT);
-        ThemeHelper.ensureStylesheets(scene);
-        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() == KeyCode.ESCAPE) {
-                stage.close();
-                event.consume();
-            }
-        });
-        stage.setScene(scene);
-        stage.setOnShown(event -> {
-            fitModalToScreen(stage, resolvedOwner);
-            Platform.runLater(password::requestFocus);
-        });
-        stage.showAndWait();
-        return Optional.ofNullable(result.get());
+        boolean submitted = showModal(resolveOwner(owner), Kind.INFO, title, message, false, password);
+        return submitted ? Optional.of(password.getText()) : Optional.empty();
     }
 
-    /**
-     * Shows feedback in a Pusula-owned surface instead of JavaFX DialogPane. DialogPane delegates
-     * action placement to the platform ButtonBar, which made actions cling to outer corners and
-     * produced different layouts on different Windows display scales.
-     */
-    private static boolean showModal(Window owner, Kind kind, String title,
-                                     String message, boolean confirmation) {
+    /** Titles, messages and the optional password field share one keyboard and layout contract. */
+    private static boolean showModal(Window owner, Kind kind, String title, String message,
+                                     boolean confirmation, PasswordField password) {
         String displayMessage = kind == Kind.ERROR ? ApiErrorHelper.userFacing(message) : safe(message);
+        String destructiveLabel = confirmation ? destructiveAction(title) : null;
+        boolean destructive = destructiveLabel != null;
         Stage stage = new Stage(StageStyle.TRANSPARENT);
         stage.initModality(owner == null ? Modality.APPLICATION_MODAL : Modality.WINDOW_MODAL);
         if (owner != null) stage.initOwner(owner);
@@ -159,89 +98,57 @@ public final class NotificationService {
         stage.setTitle(safe(title));
         stage.setResizable(false);
 
-        AtomicBoolean confirmed = new AtomicBoolean(false);
+        Ikon symbol = iconFor(kind);
+        if (password != null) symbol = MaterialDesignL.LOCK_OUTLINE;
+        if (confirmation) symbol = MaterialDesignH.HELP_CIRCLE_OUTLINE;
+        if (destructive) symbol = "Sil".equals(destructiveLabel)
+                ? MaterialDesignD.DELETE_OUTLINE : MaterialDesignA.ALERT_OUTLINE;
+        StackPane icon = feedbackIcon(destructive ? Kind.ERROR : kind, symbol, false);
+        Label heading = wrappedLabel(title, "feedback-modal-title");
+        HBox.setHgrow(heading, Priority.ALWAYS);
+        Button close = new Button(null, FontIcon.of(MaterialDesignC.CLOSE, 18));
+        close.getStyleClass().add("feedback-modal-close");
+        close.setAccessibleText("Pencereyi kapat");
+        close.setFocusTraversable(false);
+        close.setOnAction(event -> stage.close());
+        HBox header = new HBox(14, icon, heading, close);
+        header.setAlignment(Pos.CENTER_LEFT);
 
-        Label icon = new Label(iconFor(kind));
-        icon.getStyleClass().addAll("feedback-modal-icon", "feedback-icon-" + kind.name().toLowerCase(java.util.Locale.ROOT));
-        Label heading = new Label(safe(title));
-        heading.getStyleClass().add("feedback-modal-title");
-        heading.setWrapText(true);
-        heading.setTextOverrun(OverrunStyle.CLIP);
-        heading.setMinHeight(Region.USE_PREF_SIZE);
-        heading.setMaxWidth(Double.MAX_VALUE);
-        Label body = new Label(displayMessage);
-        body.setWrapText(true);
-        body.setMinWidth(0);
-        body.setMinHeight(Region.USE_PREF_SIZE);
-        body.setMaxWidth(Double.MAX_VALUE);
-        body.setTextOverrun(OverrunStyle.CLIP);
-        body.getStyleClass().add("feedback-modal-message");
-
-        VBox copy = new VBox(7);
-        copy.getChildren().add(heading);
-        if (displayMessage.length() > LONG_MESSAGE_THRESHOLD || displayMessage.contains("\n")) {
-            ScrollPane messageViewport = new ScrollPane(body);
-            messageViewport.setFitToWidth(true);
-            messageViewport.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-            messageViewport.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-            messageViewport.setMaxHeight(240);
-            messageViewport.getStyleClass().add("feedback-modal-scroll");
-            copy.getChildren().add(messageViewport);
-        } else {
-            copy.getChildren().add(body);
-        }
-        copy.setMinWidth(0);
-        copy.setMaxWidth(Double.MAX_VALUE);
-        Button closeButton = new Button("✕");
-        closeButton.getStyleClass().add("feedback-modal-close");
-        closeButton.setAccessibleText("Pencereyi kapat");
-        closeButton.setFocusTraversable(false);
-        closeButton.setOnAction(event -> stage.close());
-
-        HBox content = new HBox(16, icon, copy, closeButton);
-        HBox.setHgrow(copy, Priority.ALWAYS);
-        content.setAlignment(Pos.TOP_LEFT);
+        VBox content = new VBox(14, header);
         content.getStyleClass().add("feedback-modal-content");
+        if (!displayMessage.isBlank()) content.getChildren().add(messageViewport(displayMessage));
+        if (password != null) content.getChildren().add(password);
 
         HBox actions = new HBox(10);
         actions.setAlignment(Pos.CENTER_RIGHT);
         actions.getStyleClass().add("feedback-modal-actions");
-
-        if (confirmation) {
-            String normalizedTitle = safe(title).toLowerCase(java.util.Locale.ROOT);
-            boolean destructive = normalizedTitle.contains("sil") || normalizedTitle.contains("iptal")
-                    || normalizedTitle.contains("kaldır") || normalizedTitle.contains("geri al");
-            Button cancelButton = actionButton("Vazgeç", "button-secondary");
-            cancelButton.setCancelButton(true);
-            cancelButton.setOnAction(event -> stage.close());
-            Button confirmButton = actionButton("Onayla", destructive ? "button-danger" : "button-success");
-            confirmButton.setDefaultButton(!destructive);
-            cancelButton.setDefaultButton(destructive);
-            confirmButton.setOnAction(event -> {
-                confirmed.set(true);
-                stage.close();
-            });
-            actions.getChildren().addAll(cancelButton, confirmButton);
-        } else {
-            Button okButton = actionButton("Tamam", "button-primary");
-            okButton.setDefaultButton(true);
-            okButton.setOnAction(event -> stage.close());
-            actions.getChildren().add(okButton);
+        Button cancel = actionButton("Vazgeç", "button-secondary");
+        if (confirmation || password != null) {
+            cancel.setCancelButton(true);
+            cancel.setDefaultButton(destructive);
+            cancel.setOnAction(event -> stage.close());
+            actions.getChildren().add(cancel);
         }
+        AtomicBoolean submitted = new AtomicBoolean(false);
+        String submitLabel = confirmation ? "Onayla" : password != null ? "Devam et" : "Tamam";
+        Button submit = actionButton(destructive ? destructiveLabel : submitLabel,
+                destructive ? "button-danger" : "button-primary");
+        submit.setDefaultButton(!destructive);
+        if (password != null) submit.disableProperty().bind(password.textProperty().isEmpty());
+        submit.setOnAction(event -> {
+            submitted.set(true);
+            stage.close();
+        });
+        actions.getChildren().add(submit);
 
         VBox card = new VBox(content, actions);
-        card.getStyleClass().addAll("feedback-modal-card", "feedback-modal-" + kind.name().toLowerCase(java.util.Locale.ROOT));
-        card.setMinWidth(MIN_DIALOG_WIDTH);
-        card.setPrefWidth(preferredModalWidth(owner));
-        card.setMaxWidth(MAX_DIALOG_WIDTH);
-
+        card.getStyleClass().add("feedback-modal-card");
+        card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        card.setPrefWidth(PREFERRED_DIALOG_WIDTH);
         StackPane root = new StackPane(card);
-        root.setPadding(new Insets(24));
         root.getStyleClass().add("feedback-modal-stage");
-        if (ThemeHelper.isDarkMode()) root.getStyleClass().add("dark-theme");
-
-        Scene scene = new Scene(root);
-        scene.setFill(Color.TRANSPARENT);
+        ThemeHelper.toggleDarkClass(root, ThemeHelper.isDarkMode());
+        Scene scene = new Scene(root, Color.TRANSPARENT);
         ThemeHelper.ensureStylesheets(scene);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
@@ -250,14 +157,68 @@ public final class NotificationService {
             }
         });
         stage.setScene(scene);
-        stage.setOnShown(event -> fitModalToScreen(stage, owner));
+        fitModalToScreen(stage, owner, card);
+        Node initialFocus = password != null ? password : destructive ? cancel : submit;
+        stage.setOnShown(event -> {
+            initialFocus.requestFocus();
+            AnimationHelper.fadeIn(card, 145);
+            TranslateTransition reveal = new TranslateTransition(Duration.millis(165), card);
+            reveal.setFromY(6);
+            reveal.setToY(0);
+            reveal.setInterpolator(Interpolator.EASE_OUT);
+            reveal.play();
+        });
         stage.showAndWait();
-        return confirmed.get();
+        return submitted.get();
     }
 
-    private static double preferredModalWidth(Window owner) {
-        if (owner == null || owner.getWidth() <= 0) return PREFERRED_DIALOG_WIDTH;
-        return Math.min(MAX_DIALOG_WIDTH, Math.max(MIN_DIALOG_WIDTH, owner.getWidth() * 0.46));
+    // Turkish case folding keeps “İptal” recognizable. Whole words keep “Tahsilat” neutral.
+    static String destructiveAction(String title) {
+        String words = " " + safe(title).toLowerCase(Locale.forLanguageTag("tr-TR"))
+                .replaceAll("[^\\p{L}]+", " ") + " ";
+        if (words.contains(" sil ")) return "Sil";
+        if (words.contains(" iptal ")) return "İptal et";
+        if (words.contains(" kaldır ")) return "Kaldır";
+        if (words.contains(" geri al ")) return "Geri al";
+        if (words.contains(" geri çek ")) return "Geri çek";
+        if (words.contains(" reddet ")) return "Reddet";
+        return null;
+    }
+
+    private static Label wrappedLabel(String text, String styleClass) {
+        Label label = new Label(safe(text));
+        label.getStyleClass().add(styleClass);
+        label.setWrapText(true);
+        label.setMinWidth(0);
+        label.setMaxWidth(Double.MAX_VALUE);
+        label.setMinHeight(Region.USE_PREF_SIZE);
+        label.setTextOverrun(OverrunStyle.CLIP);
+        return label;
+    }
+
+    private static ScrollPane messageViewport(String message) {
+        Label body = wrappedLabel(message, "feedback-modal-message");
+        // ScrollPane normally measures an unconstrained label as a single line.
+        // Measure at the available width so wrapping determines the card height.
+        ScrollPane viewport = new ScrollPane(body) {
+            @Override public Orientation getContentBias() { return Orientation.HORIZONTAL; }
+            @Override protected double computePrefHeight(double width) {
+                return Math.min(240, body.prefHeight(width > 0 ? width : MIN_DIALOG_WIDTH));
+            }
+        };
+        viewport.setFitToWidth(true);
+        viewport.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        viewport.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        viewport.setMinHeight(0);
+        viewport.getStyleClass().add("feedback-modal-scroll");
+        return viewport;
+    }
+
+    private static StackPane feedbackIcon(Kind kind, Ikon symbol, boolean toast) {
+        StackPane tile = new StackPane(FontIcon.of(symbol, toast ? 20 : 24));
+        tile.getStyleClass().addAll(toast ? "toast-icon" : "feedback-modal-icon",
+                "feedback-icon-" + kind.name().toLowerCase(Locale.ROOT));
+        return tile;
     }
 
     private static Button actionButton(String text, String styleClass) {
@@ -276,24 +237,36 @@ public final class NotificationService {
         return button;
     }
 
-    private static void fitModalToScreen(Stage stage, Window owner) {
-        if (stage.getScene() == null || stage.getScene().getRoot() == null) return;
-        stage.getScene().getRoot().applyCss();
-        stage.getScene().getRoot().layout();
-        Rectangle2D bounds = boundsFor(owner == null ? stage : owner);
-        double availableWidth = Math.max(360, bounds.getWidth() - 48);
-        double availableHeight = Math.max(300, bounds.getHeight() - 48);
+    /** Cover only the visible client area. Small or absent owners get a free-standing card. */
+    private static void fitModalToScreen(Stage stage, Window owner, VBox card) {
+        Rectangle2D bounds = owner == null ? Screen.getPrimary().getVisualBounds() : boundsFor(owner);
+        Scene ownerScene = owner == null ? null : owner.getScene();
+        if (ownerScene != null && owner.isShowing()) {
+            double x = owner.getX() + ownerScene.getX();
+            double y = owner.getY() + ownerScene.getY();
+            double left = Math.max(x, bounds.getMinX());
+            double top = Math.max(y, bounds.getMinY());
+            double width = Math.min(x + ownerScene.getWidth(), bounds.getMaxX()) - left;
+            double height = Math.min(y + ownerScene.getHeight(), bounds.getMaxY()) - top;
+            if (width >= MIN_DIALOG_WIDTH + 48 && height >= 320) {
+                card.setPrefWidth(Math.min(PREFERRED_DIALOG_WIDTH, width - 48));
+                card.getParent().getStyleClass().add("feedback-backdrop");
+                stage.setX(left);
+                stage.setY(top);
+                stage.setWidth(width);
+                stage.setHeight(height);
+                return;
+            }
+        }
         stage.sizeToScene();
-        stage.setWidth(Math.min(availableWidth, stage.getWidth()));
-        if (stage.getHeight() > availableHeight) stage.setHeight(availableHeight);
-        double targetX = owner == null
-                ? bounds.getMinX() + (bounds.getWidth() - stage.getWidth()) / 2
-                : owner.getX() + (owner.getWidth() - stage.getWidth()) / 2;
-        double targetY = owner == null
-                ? bounds.getMinY() + (bounds.getHeight() - stage.getHeight()) / 2
-                : owner.getY() + (owner.getHeight() - stage.getHeight()) / 2;
-        stage.setX(Math.max(bounds.getMinX(), Math.min(targetX, bounds.getMaxX() - stage.getWidth())));
-        stage.setY(Math.max(bounds.getMinY(), Math.min(targetY, bounds.getMaxY() - stage.getHeight())));
+        stage.setWidth(Math.min(bounds.getWidth(), PREFERRED_DIALOG_WIDTH + 48));
+        double centerX = owner == null ? bounds.getMinX() + bounds.getWidth() / 2 : owner.getX() + owner.getWidth() / 2;
+        double centerY = owner == null ? bounds.getMinY() + bounds.getHeight() / 2 : owner.getY() + owner.getHeight() / 2;
+        stage.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWN, event -> {
+            stage.setHeight(Math.min(stage.getHeight(), bounds.getHeight()));
+            stage.setX(Math.clamp(centerX - stage.getWidth() / 2, bounds.getMinX(), bounds.getMaxX() - stage.getWidth()));
+            stage.setY(Math.clamp(centerY - stage.getHeight() / 2, bounds.getMinY(), bounds.getMaxY() - stage.getHeight()));
+        });
     }
 
     private static Rectangle2D boundsFor(Window window) {
@@ -305,26 +278,19 @@ public final class NotificationService {
     private static void showToast(Window owner, Kind kind, String title, String message) {
         if (owner == null || !owner.isShowing()) return;
 
-        Label icon = new Label(iconFor(kind));
-        icon.getStyleClass().addAll("toast-icon", "feedback-icon-" + kind.name().toLowerCase(java.util.Locale.ROOT));
-        Label heading = new Label(safe(title));
-        heading.getStyleClass().add("toast-title");
-        heading.setWrapText(true);
-        heading.setMinHeight(Region.USE_PREF_SIZE);
-        Label body = new Label(safe(message));
-        body.setWrapText(true);
-        body.setMinHeight(Region.USE_PREF_SIZE);
+        StackPane icon = feedbackIcon(kind, iconFor(kind), true);
+        Label heading = wrappedLabel(title, "toast-title");
+        Label body = wrappedLabel(message, "toast-message");
         body.setMaxWidth(340);
-        body.getStyleClass().add("toast-message");
-        VBox copy = new VBox(3, heading, body);
+        VBox copy = new VBox(3, heading);
+        if (!body.getText().isBlank()) copy.getChildren().add(body);
         copy.setMinWidth(0);
         copy.setMaxWidth(Double.MAX_VALUE);
         HBox card = new HBox(12, icon, copy);
         HBox.setHgrow(copy, Priority.ALWAYS);
-        card.setAlignment(Pos.TOP_LEFT);
-        card.getStyleClass().addAll("root", "toast-card", "toast-" + kind.name().toLowerCase(java.util.Locale.ROOT));
-        card.getStylesheets().add(NotificationService.class.getResource("/css/styles.css").toExternalForm());
-
+        card.setAlignment(Pos.CENTER_LEFT);
+        card.getStyleClass().addAll("root", "toast-card", "toast-" + kind.name().toLowerCase(Locale.ROOT));
+        ThemeHelper.addStylesheets(card.getStylesheets());
         ThemeHelper.toggleDarkClass(card, ThemeHelper.isDarkMode());
 
         Popup popup = new Popup();
@@ -339,24 +305,27 @@ public final class NotificationService {
         double targetWidth = Math.max(300, Math.min(420, owner.getWidth() - 48));
         card.setPrefWidth(targetWidth);
         double x = owner.getX() + owner.getWidth() - targetWidth - 24;
-        double y = owner.getY() + 74 + (active.size() * 92);
+        double y = owner.getY() + 74 + active.stream().mapToDouble(item -> item.getHeight() + 8).sum();
         popup.show(owner, Math.max(owner.getX() + 16, x), y);
         active.add(popup);
-
-        FadeTransition fadeIn = new FadeTransition(Duration.millis(160), card);
-        card.setOpacity(0);
-        fadeIn.setFromValue(0);
-        fadeIn.setToValue(1);
-        fadeIn.play();
+        AnimationHelper.fadeIn(card, 160);
 
         PauseTransition visible = new PauseTransition(Duration.seconds(kind == Kind.ERROR ? 6 : 4));
+        card.setOnMouseEntered(event -> visible.pause());
+        card.setOnMouseExited(event -> visible.play());
+        popup.setOnHidden(event -> {
+            visible.stop();
+            active.remove(popup);
+            double nextY = owner.getY() + 74;
+            for (Popup item : active) {
+                item.setY(nextY);
+                nextY += item.getHeight() + 8;
+            }
+        });
         visible.setOnFinished(event -> {
             FadeTransition fadeOut = new FadeTransition(Duration.millis(220), card);
             fadeOut.setToValue(0);
-            fadeOut.setOnFinished(done -> {
-                popup.hide();
-                active.remove(popup);
-            });
+            fadeOut.setOnFinished(done -> popup.hide());
             fadeOut.play();
         });
         visible.play();
@@ -371,12 +340,12 @@ public final class NotificationService {
                 .orElseGet(() -> Window.getWindows().stream().filter(Window::isShowing).findFirst().orElse(null));
     }
 
-    private static String iconFor(Kind kind) {
+    private static Ikon iconFor(Kind kind) {
         return switch (kind) {
-            case SUCCESS -> "✓";
-            case INFO -> "i";
-            case WARNING -> "!";
-            case ERROR -> "×";
+            case SUCCESS -> MaterialDesignC.CHECK_CIRCLE_OUTLINE;
+            case INFO -> MaterialDesignI.INFORMATION_OUTLINE;
+            case WARNING -> MaterialDesignA.ALERT_OUTLINE;
+            case ERROR -> MaterialDesignA.ALERT_CIRCLE_OUTLINE;
         };
     }
 

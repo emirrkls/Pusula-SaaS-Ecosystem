@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <VBox fx:controller="com.pusula.desktop.controller.PartSelectionDialogController"
       prefHeight="500.0" prefWidth="600.0" spacing="15.0" styleClass="dialog-root"
@@ -10,7 +11,11 @@
    <padding>
       <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
    </padding>
-   <Label styleClass="dialog-title" text="%part.selection.title" />
+   <Label styleClass="dialog-title" text="%part.selection.title">
+       <graphic>
+           <StackPane styleClass="form-heading-icon"><FontIcon iconLiteral="mdi2c-cube-outline"/></StackPane>
+       </graphic>
+   </Label>
    <TextField fx:id="searchField" promptText="%part.selection.search" />
    <TableView fx:id="partsTable" styleClass="premium-table" VBox.vgrow="ALWAYS">
       <columns>

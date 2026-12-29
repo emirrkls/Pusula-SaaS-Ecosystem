@@ -1,90 +1,86 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.ComboBox?>
-<?import javafx.scene.control.DatePicker?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.TextArea?>
-<?import javafx.scene.control.TextField?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<ScrollPane fitToWidth="true" hbarPolicy="NEVER" prefViewportHeight="680.0" prefViewportWidth="560.0" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.pusula.desktop.controller.TicketDialogController">
+<ScrollPane fitToWidth="true" prefViewportHeight="580" prefViewportWidth="760"
+            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.pusula.desktop.controller.TicketDialogController">
    <content>
-      <VBox spacing="16.0" styleClass="dialog-root">
-         <children>
-      <Label styleClass="dialog-title" text="%ticket.create.title" />
-      <VBox spacing="5.0">
-         <children>
-            <Label text="%ticket.create.customer" />
-            <HBox spacing="8.0">
-               <children>
-                  <ComboBox fx:id="customerComboBox" maxWidth="1.7976931348623157E308" promptText="%ticket.create.customer" HBox.hgrow="ALWAYS" />
-                  <Button mnemonicParsing="false" onAction="#handleAddCustomer" prefWidth="40.0" styleClass="btn-primary" text="+" />
-               </children>
+      <VBox styleClass="dialog-root, entry-form">
+         <HBox alignment="CENTER_LEFT" spacing="14">
+            <StackPane styleClass="form-heading-icon">
+               <FontIcon iconLiteral="mdi2c-clipboard-plus-outline" iconSize="24"/>
+            </StackPane>
+            <Label styleClass="dialog-title" text="Yeni servis işi"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label styleClass="form-hint" text="* Zorunlu alan"/>
+         </HBox>
+         <VBox spacing="6">
+            <Label styleClass="field-label" text="Müşteri *"/>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+               <ComboBox fx:id="customerComboBox" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                         accessibleText="Müşteri" promptText="Ad veya telefon numarasıyla arayın"/>
+               <Button onAction="#handleAddCustomer" styleClass="btn-secondary, add-customer" text="Yeni müşteri">
+                  <graphic><FontIcon iconLiteral="mdi2p-plus" iconSize="18"/></graphic>
+               </Button>
             </HBox>
-         </children>
-      </VBox>
-      <VBox spacing="5.0">
-         <children>
-            <Label text="İş türü" /><ComboBox fx:id="jobTypeBox" maxWidth="Infinity" />
-            <Label text="%ticket.create.description" />
-            <TextField fx:id="descriptionField" promptText="%ticket.create.description" />
-         </children>
-      </VBox>
-      <VBox spacing="5.0">
-         <children>
-            <Label text="%ticket.create.date" />
-            <DatePicker fx:id="datePicker" maxWidth="1.7976931348623157E308" />
-         </children>
-      </VBox>
-      <HBox spacing="10.0">
-         <children>
-            <VBox spacing="5.0" HBox.hgrow="ALWAYS">
-               <children>
-                  <Label text="Başlangıç Saati" />
-                  <ComboBox fx:id="startTimeComboBox" maxWidth="1.7976931348623157E308" />
-               </children>
+         </VBox>
+         <HBox spacing="14">
+            <VBox spacing="6" prefWidth="180">
+               <Label styleClass="field-label" text="İş türü"/>
+               <ComboBox fx:id="jobTypeBox" maxWidth="Infinity" accessibleText="İş türü"/>
             </VBox>
-            <VBox spacing="5.0" HBox.hgrow="ALWAYS">
-               <children>
-                  <Label text="Bitiş Saati" />
-                  <ComboBox fx:id="endTimeComboBox" maxWidth="1.7976931348623157E308" />
-               </children>
+            <VBox spacing="6" HBox.hgrow="ALWAYS" minWidth="0">
+               <Label styleClass="field-label" text="Açıklama *"/>
+               <TextField fx:id="descriptionField" accessibleText="Servis açıklaması" promptText="Örn. Salondaki klima soğutmuyor"/>
             </VBox>
-         </children>
-      </HBox>
-      <VBox spacing="5.0">
-         <children>
-            <Label text="Teknisyen (Opsiyonel)" />
-            <ComboBox fx:id="technicianComboBox" maxWidth="1.7976931348623157E308" promptText="Atama yok" />
-         </children>
-      </VBox>
-      <VBox spacing="5.0" VBox.vgrow="ALWAYS">
-         <children>
-            <Label text="%ticket.create.notes" />
-            <TextArea fx:id="notesArea" prefHeight="100.0" promptText="%ticket.create.notes" wrapText="true" VBox.vgrow="ALWAYS" />
-         </children>
-      </VBox>
-      <VBox spacing="5.0" VBox.vgrow="ALWAYS">
-         <children>
-            <Label text="Teknisyene Özel Not" />
-            <TextArea fx:id="technicianPrivateNoteArea" prefHeight="82.0" promptText="Ön fiyat, özel talimat veya teknisyenin bilmesi gereken bilgi" wrapText="true" VBox.vgrow="ALWAYS" />
-            <Label styleClass="muted-label" text="Yalnızca yönetici ve atanan teknisyen görür; müşteri formunda ve PDF'de yer almaz." wrapText="true" />
-         </children>
-      </VBox>
-      <HBox alignment="CENTER_RIGHT" spacing="10.0" styleClass="dialog-action-bar">
-         <children>
-            <Button mnemonicParsing="false" onAction="#handleCancel" styleClass="btn-secondary" text="%button.cancel" />
-            <Button defaultButton="true" mnemonicParsing="false" onAction="#handleSave" styleClass="btn-success" text="%button.save" />
-         </children>
-         <VBox.margin>
-            <Insets top="10.0" />
-         </VBox.margin>
-      </HBox>
-         </children>
+         </HBox>
+         <GridPane styleClass="schedule-fields" hgap="14" vgap="12">
+            <columnConstraints>
+               <ColumnConstraints percentWidth="46"/>
+               <ColumnConstraints percentWidth="27"/>
+               <ColumnConstraints percentWidth="27"/>
+            </columnConstraints>
+            <VBox spacing="6">
+               <Label styleClass="field-label" text="Randevu tarihi"/>
+               <DatePicker fx:id="datePicker" minWidth="0" maxWidth="Infinity" accessibleText="Randevu tarihi"/>
+            </VBox>
+            <VBox spacing="6" GridPane.columnIndex="1">
+               <Label styleClass="field-label" text="Başlangıç"/>
+               <ComboBox fx:id="startTimeComboBox" minWidth="0" maxWidth="Infinity" accessibleText="Başlangıç saati"/>
+            </VBox>
+            <VBox spacing="6" GridPane.columnIndex="2">
+               <Label styleClass="field-label" text="Bitiş"/>
+               <ComboBox fx:id="endTimeComboBox" minWidth="0" maxWidth="Infinity" accessibleText="Bitiş saati"/>
+            </VBox>
+            <VBox spacing="6" GridPane.rowIndex="1" GridPane.columnSpan="3">
+               <Label styleClass="field-label" text="Teknisyen"/>
+               <ComboBox fx:id="technicianComboBox" minWidth="0" maxWidth="Infinity" accessibleText="Teknisyen" promptText="Atama yok"/>
+            </VBox>
+         </GridPane>
+         <GridPane hgap="16" vgap="6">
+            <columnConstraints>
+               <ColumnConstraints percentWidth="50"/>
+               <ColumnConstraints percentWidth="50"/>
+            </columnConstraints>
+            <Label styleClass="field-label" text="Servis notları"/>
+            <Label styleClass="field-label" text="Teknisyene özel not" graphicTextGap="5" GridPane.columnIndex="1">
+               <graphic><FontIcon iconLiteral="mdi2l-lock-outline" iconSize="15"/></graphic>
+            </Label>
+            <TextArea fx:id="notesArea" minWidth="0" prefHeight="84" wrapText="true" GridPane.rowIndex="1"
+                      accessibleText="Servis notları" promptText="Servisle ilgili ek bilgiler"/>
+            <TextArea fx:id="technicianPrivateNoteArea" minWidth="0" prefHeight="84" wrapText="true"
+                      GridPane.columnIndex="1" GridPane.rowIndex="1" accessibleText="Teknisyene özel not"
+                      promptText="Ön fiyat veya özel talimatlar"/>
+            <Label styleClass="form-hint" wrapText="true" GridPane.columnIndex="1" GridPane.rowIndex="2"
+                   text="Yalnızca yönetici ve atanan teknisyen görür. Müşteri formunda ve PDF’de yer almaz."/>
+         </GridPane>
+         <HBox alignment="CENTER_RIGHT" spacing="10" styleClass="dialog-action-bar">
+            <Button cancelButton="true" onAction="#handleCancel" styleClass="btn-secondary" text="%button.cancel"/>
+            <Button defaultButton="true" onAction="#handleSave" styleClass="btn-success" text="Servis işi oluştur"/>
+         </HBox>
       </VBox>
    </content>
 </ScrollPane>

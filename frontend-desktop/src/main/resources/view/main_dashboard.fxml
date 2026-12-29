@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.image.Image?>
+<?import javafx.scene.shape.Rectangle?>
 <?import javafx.scene.image.ImageView?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
@@ -16,13 +17,15 @@
       <VBox fx:id="sidebar" styleClass="sidebar" BorderPane.alignment="CENTER">
          <children>
             <HBox alignment="CENTER_LEFT" spacing="10" styleClass="sidebar-brand">
-               <ImageView fitWidth="36" fitHeight="36" preserveRatio="true" smooth="true">
+               <ImageView fx:id="brandMark" fitWidth="40" fitHeight="40" preserveRatio="true" smooth="true">
+                  <clip><Rectangle width="40" height="40" arcWidth="18" arcHeight="18"/></clip>
                   <image><Image url="@../pusula-mark.png"/></image>
                </ImageView>
-               <VBox fx:id="sidebarBrandCopy" alignment="CENTER_LEFT">
+               <VBox fx:id="sidebarBrandCopy" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS">
                   <Label styleClass="sidebar-brand-title" text="Pusula"/>
                   <Label styleClass="sidebar-brand-subtitle" text="Servis Yönetimi"/>
                </VBox>
+               <Button fx:id="btnSidebarToggle" mnemonicParsing="false" onAction="#toggleSidebar" styleClass="icon-button, sidebar-toggle" />
             </HBox>
             <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="sidebar-scroll" VBox.vgrow="ALWAYS">
                <content>
@@ -48,13 +51,8 @@
                         </VBox>
                         <VBox fx:id="assetsNavGroup" styleClass="sidebar-nav-group">
                            <children>
-                              <Label fx:id="assetsNavLabel" styleClass="sidebar-section-label" text="VARLIKLAR" />
+                              <Label fx:id="assetsNavLabel" styleClass="sidebar-section-label" text="İŞLETME" />
                               <Button fx:id="navInventory" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#showInventory" styleClass="nav-button" text="%menu.inventory" />
-                           </children>
-                        </VBox>
-                        <VBox fx:id="financeNavGroup" styleClass="sidebar-nav-group">
-                           <children>
-                              <Label fx:id="financeNavLabel" styleClass="sidebar-section-label" text="FİNANS" />
                               <Button fx:id="btnFinance" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#showFinance" styleClass="nav-button" text="%menu.finance" />
                            </children>
                         </VBox>
@@ -83,8 +81,7 @@
          <children>
             <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="top-bar">
                <children>
-                  <Button fx:id="btnSidebarToggle" mnemonicParsing="false" onAction="#toggleSidebar" styleClass="icon-button" />
-                  <VBox spacing="2.0">
+                  <VBox alignment="CENTER_LEFT" minWidth="0" spacing="2.0">
                      <children>
                         <Label fx:id="pageTitleLabel" styleClass="page-title" text="%menu.dashboard" />
                         <Label fx:id="pageSubtitleLabel" styleClass="page-subtitle" text="" />
@@ -93,24 +90,24 @@
                   <Region HBox.hgrow="ALWAYS" />
                   <HBox alignment="CENTER_RIGHT" spacing="8.0" styleClass="topbar-actions">
                      <children>
+                        <Button fx:id="btnThemeToggle" mnemonicParsing="false" onAction="#toggleTheme" styleClass="icon-button" />
+                        <StackPane>
+                           <Button fx:id="btnNotifications" accessibleText="Bildirimler" mnemonicParsing="false" onAction="#showNotifications" styleClass="icon-button" />
+                           <Label fx:id="notificationBadge" text="0" visible="false" managed="false" mouseTransparent="true" styleClass="notification-badge" StackPane.alignment="TOP_RIGHT" />
+                        </StackPane>
+                        <Region styleClass="topbar-divider" />
                         <HBox fx:id="topbarIdentity" alignment="CENTER_LEFT" spacing="10.0" styleClass="topbar-identity">
                            <children>
                               <Label fx:id="topbarUserAvatar" alignment="CENTER" styleClass="topbar-avatar" text="K" />
                               <VBox fx:id="topbarUserCopy" spacing="1.0" styleClass="topbar-user-copy">
                                  <children>
-                                    <Label fx:id="topbarUserName" styleClass="topbar-user-name" text="Kullanıcı" />
+                                    <Label fx:id="topbarUserName" maxWidth="180" styleClass="topbar-user-name" text="Kullanıcı" />
                                     <Label fx:id="topbarUserRole" styleClass="topbar-user-role" text="Yönetici" />
                                  </children>
                               </VBox>
-                              <Label fx:id="topbarPlanLabel" styleClass="topbar-plan-badge" text="PATRON" />
+                              <Label fx:id="topbarPlanLabel" maxWidth="128" styleClass="topbar-plan-badge" text="PATRON" />
                            </children>
                         </HBox>
-                        <Region styleClass="topbar-divider" />
-                        <StackPane>
-                           <Button fx:id="btnNotifications" mnemonicParsing="false" onAction="#showNotifications" styleClass="icon-button" />
-                           <Label fx:id="notificationBadge" text="0" visible="false" managed="false" mouseTransparent="true" styleClass="notification-badge" StackPane.alignment="TOP_RIGHT" />
-                        </StackPane>
-                        <Button fx:id="btnThemeToggle" mnemonicParsing="false" onAction="#toggleTheme" styleClass="icon-button" />
                      </children>
                   </HBox>
                </children>

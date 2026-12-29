@@ -1,61 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.effect.DropShadow?>
-<?import javafx.scene.effect.GaussianBlur?>
-<?import javafx.scene.effect.Glow?>
 <?import javafx.scene.image.Image?>
 <?import javafx.scene.image.ImageView?>
-<?import javafx.scene.layout.Pane?>
-<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
-<?import javafx.scene.shape.Circle?>
+<?import javafx.scene.shape.Rectangle?>
 
-<StackPane xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
-           fx:controller="com.pusula.desktop.controller.ScreensaverController"
-           fx:id="rootPane" styleClass="screensaver-root">
-    
-    <!-- Vignette Effect for depth -->
-    <Region styleClass="screensaver-vignette"
-            mouseTransparent="true"/>
-    
-    <!-- Particle Layer (behind logo) -->
-    <Pane fx:id="particlePane" mouseTransparent="true"/>
-    
-    <!-- Rotating Logo container for centering -->
-    <StackPane>
-        <!-- Outer Glow Ring (Stationary) -->
-        <Circle radius="210" fill="transparent" stroke="#00bfff" strokeWidth="3" opacity="0.1" strokeType="OUTSIDE">
-             <effect>
-                <GaussianBlur radius="30"/>
-             </effect>
-        </Circle>
-        
-        <!-- Rotating Logo -->
-        <ImageView fx:id="logoImage" fitWidth="350" fitHeight="350" preserveRatio="true">
-            <image>
-                <Image url="@../transparentLogo.png"/>
-            </image>
-            <effect>
-                <DropShadow color="#00bfff" radius="60" spread="0.2">
-                    <input>
-                        <Glow level="0.7"/>
-                    </input>
-                </DropShadow>
-            </effect>
+<StackPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.pusula.desktop.controller.ScreensaverController" styleClass="screensaver-root">
+    <VBox spacing="10" alignment="CENTER">
+        <ImageView fitWidth="72" fitHeight="72" preserveRatio="true" smooth="true">
+            <clip><Rectangle width="72" height="72" arcWidth="32" arcHeight="32"/></clip>
+            <image><Image url="@../pusula-mark.png"/></image>
         </ImageView>
-    </StackPane>
-    
-    <!-- Text Container -->
-    <VBox alignment="CENTER" spacing="10" StackPane.alignment="BOTTOM_CENTER" translateY="-80">
-        <Label styleClass="screensaver-title" text="PUSULA SERVİS YÖNETİMİ"/>
-               
-        <Label styleClass="screensaver-status" text="Güvenli oturum etkin"/>
+        <Label text="Pusula Servis Yönetimi" styleClass="screensaver-title"/>
+        <Label fx:id="timeLabel" styleClass="screensaver-time"/>
+        <Label fx:id="dateLabel" styleClass="screensaver-date"/>
     </VBox>
-    
-    <!-- Hint text -->
-    <Label styleClass="screensaver-hint"
-           text="Devam etmek için ekrana tıklayın veya bir tuşa basın"
-           StackPane.alignment="BOTTOM_CENTER" translateY="-20"/>
+    <Label text="Devam etmek için tıklayın veya bir tuşa basın." styleClass="screensaver-hint"
+           StackPane.alignment="BOTTOM_CENTER"/>
 </StackPane>

@@ -31,7 +31,12 @@ public class SupportCenterView extends BorderPane {
     /** Package-local injection keeps UI regression tests on a synthetic loopback server. */
     SupportCenterView(SupportApi api,SupportDraftStore store){
         this.api=Objects.requireNonNull(api);this.store=Objects.requireNonNull(store);
-        setPadding(new Insets(18));feedback.setWrapText(true);setTop(feedback);
+        getStyleClass().add("support-center");
+        feedback.getStyleClass().add("support-feedback");
+        feedback.setWrapText(true);
+        feedback.visibleProperty().bind(feedback.textProperty().isNotEmpty());
+        feedback.managedProperty().bind(feedback.visibleProperty());
+        setTop(feedback);
         var scroll=new ScrollPane(content);scroll.setFitToWidth(true);setCenter(scroll);render();
         if(token!=null)IO.execute(()->{try{var saved=store.load(account);Platform.runLater(()->{if(current()){draft=saved;composer=saved.hasContent();draftReady=true;render();}});}catch(Exception e){Platform.runLater(()->{if(current()){feedback.setText("Korumalı taslak açılamadı. Üzerine yazmamak için e-posta ile ulaşın.");render();}});}});
         call(api.contact(),value->{contact=value;render();if(token!=null&&contact.enabled())load();});
@@ -51,7 +56,12 @@ public class SupportCenterView extends BorderPane {
     private Button button(String text,Runnable action){var b=new Button(text);b.setOnAction(e->action.run());return b;}
     private Label text(String text){var label=new Label(text);label.setWrapText(true);return label;}
     private void render(){
-        content.getChildren().clear();content.getChildren().addAll(text("Soru, hata veya önerinizi iletin. Parola ve müşteri/finans kaydı göndermeyin. Görseldeki hassas alanları göndermeden önce kendiniz kapatın."),button("E-posta ile ulaş: "+contact.email(),this::email));
+        content.getChildren().clear();
+        var intro = text("Soru, hata veya önerinizi iletin. Parola ve müşteri ya da finans kaydı göndermeyin. Görsellerdeki hassas bilgileri kapatın.");
+        intro.getStyleClass().add("section-caption");
+        var email = button("E-posta ile ulaş: " + contact.email(), this::email);
+        email.getStyleClass().add("support-email");
+        content.getChildren().addAll(intro, email);
         if(token==null){content.getChildren().add(text("Giriş yapamıyorsanız e-posta ile ulaşabilirsiniz."));return;}
         if(!contact.enabled()){content.getChildren().add(text("Talep merkezi henüz etkin değil. E-posta ile ulaşabilirsiniz."));return;}
         if(busy||!draftReady)content.getChildren().add(new ProgressIndicator());
@@ -99,7 +109,11 @@ public class SupportCenterView extends BorderPane {
             }));row.getChildren().add(remove);content.getChildren().add(row);
         }
         if(draft.frozen)content.getChildren().add(text("Gönderimin sonucu henüz doğrulanmadı. Aynı içerik ve anahtar korunuyor."));
-        var send=button(draft.frozen?"Aynı gönderimi tekrar dene":"Gönder",this::send);send.setDisable(busy);content.getChildren().addAll(send,button("Taslağı saklayıp kapat",()->{composer=false;render();}));
+        var send=button(draft.frozen?"Aynı gönderimi tekrar dene":"Gönder",this::send);
+        send.getStyleClass().add("btn-primary");
+        send.setDisable(busy);
+        var close = button("Taslağı saklayıp kapat", () -> {composer=false;render();});
+        content.getChildren().add(new FlowPane(10, 8, close, send));
     }
     private void saveLater(){
         long expected=++version;if(autosave!=null)autosave.cancel(false);var copy=gson.fromJson(gson.toJson(draft),Draft.class);

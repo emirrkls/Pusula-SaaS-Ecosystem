@@ -1,0 +1,210 @@
+/* Shared list workspace for service tickets and customers. */
+.service-page {
+    -fx-background-color: -pusula-surface;
+    -fx-border-color: -pusula-line;
+    -fx-background-radius: 16;
+    -fx-border-radius: 16;
+    -fx-padding: 0 0 12;
+}
+.service-page .service-tools { -fx-padding: 18 20; }
+.service-page .service-search .text-field { -fx-padding: 6 12 6 38; }
+.service-page .service-search .ikonli-font-icon,
+.service-page .service-tools .ikonli-font-icon,
+.service-page .ticket-card .ikonli-font-icon,
+.service-page .customer-options .ikonli-font-icon { -fx-icon-color: -pusula-text-muted; }
+.service-page .service-tools .btn-primary .ikonli-font-icon { -fx-icon-color: -pusula-on-accent; }
+.service-page .service-tools .service-refresh {
+    -fx-min-width: 38;
+    -fx-pref-width: 38;
+    -fx-padding: 0;
+    -fx-alignment: CENTER;
+}
+.service-page .filter-toggle {
+    -fx-background-color: -pusula-surface;
+    -fx-border-color: -pusula-border;
+    -fx-border-radius: 9;
+    -fx-background-radius: 9;
+    -fx-padding: 6 12;
+    -fx-min-height: 38;
+    -fx-graphic-text-gap: 7;
+}
+.service-page .filter-bar {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0 20 16;
+}
+.service-page .filter-chip-container { -fx-padding: 0 18 15; }
+.service-page .filter-chip {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -pusula-text-muted;
+    -fx-font-size: 13px;
+    -fx-padding: 6 11;
+    -fx-min-height: 32;
+    -fx-background-radius: 9;
+    -fx-border-radius: 9;
+    -fx-cursor: hand;
+}
+.service-page .filter-chip:hover, .service-page .filter-toggle:hover { -fx-background-color: -pusula-surface-muted; }
+.service-page .filter-chip:selected, .service-page .filter-toggle:selected {
+    -fx-background-color: -pusula-selected;
+    -fx-border-color: transparent;
+    -fx-text-fill: -pusula-primary;
+    -fx-font-weight: bold;
+}
+.service-page .filter-toggle:selected .ikonli-font-icon { -fx-icon-color: -pusula-primary; }
+.service-page .filter-chip:focus-visible, .service-page .filter-toggle:focus-visible { -fx-border-color: -pusula-primary; }
+.compact-ui .service-page .service-tools { -fx-padding: 14; -fx-spacing: 7; }
+.compact-ui .service-page .filter-chip-container { -fx-padding: 0 12 12; }
+.compact-ui .service-page .filter-chip { -fx-padding: 5 8; }
+.narrow-ui .service-page .filter-toggle { -fx-content-display: graphic-only; }
+
+/* Headers and virtualized rows share the same column measurements. */
+.service-page .service-head, .service-page .ticket-columns, .service-page .ticket-card,
+.service-page .customer-card { -fx-spacing: 14; }
+.service-page .service-head {
+    -fx-padding: 8 24 8 20;
+    -fx-background-color: -pusula-background;
+    -fx-border-color: -pusula-line transparent;
+    -fx-border-width: 1 0;
+}
+.service-page .service-head .label {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pusula-text-muted;
+}
+.service-page .service-head .service-count {
+    -fx-font-weight: normal;
+    -fx-background-color: -pusula-surface;
+    -fx-padding: 2 8;
+    -fx-background-radius: 20;
+}
+.service-page .tickets-list {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-border-width: 0;
+    -fx-effect: null;
+}
+.service-page .tickets-list .list-cell { -fx-padding: 0; -fx-border-width: 0; }
+.service-page .ticket-card, .service-page .customer-card {
+    -fx-border-color: transparent transparent -pusula-line transparent;
+    -fx-padding: 13 20;
+    -fx-alignment: CENTER_LEFT;
+}
+.service-page .customer-card-name, .service-page .ticket-card-customer {
+    -fx-font-size: 15px;
+    -fx-text-fill: -pusula-navy;
+}
+.service-page .ticket-number { -fx-font-size: 12px; -fx-text-fill: -pusula-text-muted; }
+.service-page .ticket-date { -fx-font-size: 13px; -fx-text-fill: -pusula-text; -fx-font-weight: bold; }
+.service-page .ticket-date-column { -fx-min-width: 128; -fx-pref-width: 128; }
+.service-page .ticket-tech-column { -fx-min-width: 156; -fx-pref-width: 156; -fx-text-fill: -pusula-text; }
+.service-page .ticket-status-column { -fx-min-width: 116; -fx-pref-width: 116; }
+.service-page .customer-phone-column { -fx-min-width: 166; -fx-pref-width: 166; -fx-text-fill: -pusula-text; }
+.service-page .customer-actions-column { -fx-min-width: 88; -fx-pref-width: 88; }
+.service-page .customer-avatar {
+    -fx-min-width: 38; -fx-max-width: 38;
+    -fx-min-height: 38; -fx-max-height: 38;
+    -fx-background-radius: 22;
+    -fx-font-size: 13px;
+}
+.service-page .customer-options, .service-page .customer-card .btn-whatsapp-icon {
+    -fx-min-width: 36;
+    -fx-min-height: 36;
+    -fx-pref-width: 36;
+    -fx-padding: 0;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-alignment: CENTER;
+}
+.service-page .customer-options > .label { -fx-padding: 0; -fx-alignment: CENTER; }
+.service-page .customer-options > .arrow-button, .service-page .customer-options .arrow {
+    -fx-padding: 0; -fx-shape: null;
+}
+.service-page .customer-options:hover, .service-page .customer-options:showing,
+.service-page .customer-card .btn-whatsapp-icon:hover { -fx-background-color: -pusula-surface; }
+.service-page .customer-options:focus-visible, .service-page .customer-card .btn-whatsapp-icon:focus-visible {
+    -fx-border-color: -pusula-accent;
+}
+.service-page .service-empty-icon {
+    -fx-padding: 13;
+    -fx-background-color: -pusula-selected;
+    -fx-background-radius: 16;
+}
+.service-page .service-empty-icon .ikonli-font-icon { -fx-icon-color: -pusula-primary; }
+
+/* Status color is paired with text in both the list and detail view. */
+.ticket-card .status-badge, .ticket-detail .status-badge {
+    -fx-padding: 5 10;
+    -fx-background-radius: 20;
+    -fx-graphic-text-gap: 6;
+    -fx-font-size: 12px;
+}
+.status-badge .status-dot {
+    -fx-min-width: 6; -fx-max-width: 6;
+    -fx-min-height: 6; -fx-max-height: 6;
+    -fx-background-color: -fx-text-fill;
+    -fx-background-radius: 6;
+}
+.ticket-card .status-badge-pending, .ticket-detail .status-badge-pending { -fx-text-fill: -pusula-warning; -fx-background-color: -pusula-warning-soft; }
+.ticket-card .status-badge-assigned, .ticket-detail .status-badge-assigned { -fx-text-fill: -pusula-violet; -fx-background-color: -pusula-violet-soft; }
+.ticket-card .status-badge-in-progress, .ticket-detail .status-badge-in-progress { -fx-text-fill: -pusula-primary; -fx-background-color: -pusula-selected; }
+.ticket-card .status-badge-completed, .ticket-detail .status-badge-completed { -fx-text-fill: -pusula-success; -fx-background-color: -pusula-success-soft; }
+.ticket-card .status-badge-cancelled, .ticket-detail .status-badge-cancelled { -fx-text-fill: -pusula-danger; -fx-background-color: -pusula-danger-soft; }
+
+/* Ticket details: keep contact information and actions available across tabs. */
+.ticket-detail .detail-header {
+    -fx-padding: 0;
+    -fx-border-width: 0;
+    -fx-background-color: transparent;
+}
+.ticket-detail .link-label { -fx-text-fill: -pusula-primary; }
+.ticket-detail .ticket-details-panel, .ticket-detail .ticket-financial-summary {
+    -fx-background-color: -pusula-background;
+    -fx-background-radius: 15;
+    -fx-border-width: 0;
+    -fx-padding: 15 18;
+}
+.ticket-detail .ticket-contact .field-label,
+.ticket-detail .ticket-summary-card .field-label {
+    -fx-text-fill: -pusula-text-muted;
+    -fx-font-weight: normal;
+    -fx-wrap-text: true;
+    -fx-graphic-text-gap: 6;
+}
+.ticket-detail .ticket-contact .field-label .ikonli-font-icon,
+.ticket-detail .timeline-entry-card .ikonli-font-icon { -fx-icon-color: -pusula-text-muted; }
+.ticket-detail .ticket-contact .field-value { -fx-font-size: 14px; -fx-text-fill: -pusula-navy; }
+.ticket-detail .ticket-contact .btn-whatsapp-icon {
+    -fx-padding: 1;
+    -fx-min-height: 20;
+    -fx-min-width: 20;
+}
+.ticket-detail .ticket-schedule .section-heading .ikonli-font-icon { -fx-icon-color: -pusula-primary; }
+.ticket-detail .ticket-tab-content {
+    -fx-padding: 6 8 4 2;
+    -fx-background-color: transparent;
+}
+.ticket-detail .tab-pane .tab-content-area { -fx-padding: 0; }
+.ticket-detail .tab-pane { -fx-tab-min-height: 30; }
+.ticket-detail .tab-pane > .tab-header-area .tab:selected {
+    -fx-background-color: -pusula-selected;
+    -fx-border-color: transparent;
+}
+.ticket-detail .tab-pane:focus-visible > .tab-header-area .tab:selected { -fx-border-color: -pusula-accent; }
+.ticket-detail .table-view .button.inline-icon-button {
+    -fx-padding: 4;
+    -fx-alignment: CENTER;
+}
+.ticket-detail .table-view .inline-icon-button.btn-success .ikonli-font-icon { -fx-icon-color: -pusula-on-accent; }
+.ticket-detail .ticket-summary-value-warning { -fx-text-fill: -pusula-warning; }
+.ticket-detail .text-area { -fx-min-height: 60; }
+.ticket-detail .timeline-entry-card {
+    -fx-background-color: -pusula-background;
+    -fx-background-radius: 14;
+    -fx-border-width: 0;
+}
+.ticket-detail .timeline-after { -fx-text-fill: -pusula-success; }
+.ticket-detail .btn-secondary .ikonli-font-icon,
+.ticket-action-bar .btn-secondary .ikonli-font-icon { -fx-icon-color: -pusula-text-muted; }
+.ticket-action-bar .btn-success .ikonli-font-icon { -fx-icon-color: -pusula-on-accent; }

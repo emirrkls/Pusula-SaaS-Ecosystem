@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import com.pusula.desktop.util.CurrencyTextField?>
 
 <VBox fx:controller="com.pusula.desktop.controller.CommercialDeviceDialogController"
@@ -12,7 +13,11 @@
         <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
     </padding>
 
-    <Label styleClass="dialog-title" text="%commercial.add"/>
+    <Label styleClass="dialog-title" text="%commercial.add">
+        <graphic>
+            <StackPane styleClass="form-heading-icon"><FontIcon iconLiteral="mdi2a-air-conditioner"/></StackPane>
+        </graphic>
+    </Label>
 
     <GridPane hgap="10.0" vgap="10.0">
         <columnConstraints>
@@ -24,11 +29,11 @@
         <Label GridPane.columnIndex="0" GridPane.rowIndex="1" styleClass="field-label" text="%commercial.model" />
         <TextField fx:id="txtModel" GridPane.columnIndex="1" GridPane.rowIndex="1" />
         <Label GridPane.columnIndex="0" GridPane.rowIndex="2" styleClass="field-label" text="%commercial.device_type" />
-        <ComboBox fx:id="cmbDeviceType" GridPane.columnIndex="1" GridPane.rowIndex="2" prefWidth="200.0" />
+        <ComboBox fx:id="cmbDeviceType" GridPane.columnIndex="1" GridPane.rowIndex="2" maxWidth="Infinity" />
         <Label GridPane.columnIndex="0" GridPane.rowIndex="3" styleClass="field-label" text="%commercial.btu" />
         <TextField fx:id="txtBtu" GridPane.columnIndex="1" GridPane.rowIndex="3" promptText="(opsiyonel)" />
         <Label GridPane.columnIndex="0" GridPane.rowIndex="4" styleClass="field-label" text="%commercial.gas" />
-        <ComboBox fx:id="cmbGasType" GridPane.columnIndex="1" GridPane.rowIndex="4" prefWidth="200.0" />
+        <ComboBox fx:id="cmbGasType" GridPane.columnIndex="1" GridPane.rowIndex="4" maxWidth="Infinity" />
         <Label GridPane.columnIndex="0" GridPane.rowIndex="5" styleClass="field-label" text="%commercial.quantity" />
         <TextField fx:id="txtQuantity" GridPane.columnIndex="1" GridPane.rowIndex="5" text="0" />
         <Label GridPane.columnIndex="0" GridPane.rowIndex="6" styleClass="field-label" text="%commercial.buying_price" />

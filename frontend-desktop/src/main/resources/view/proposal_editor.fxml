@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import com.pusula.desktop.util.CurrencyTextField?>
@@ -19,7 +20,9 @@
                     </padding>
 
                     <HBox alignment="CENTER_LEFT" spacing="15">
-                        <Label fx:id="titleLabel" styleClass="dialog-title" text="Yeni Teklif"/>
+                        <Label fx:id="titleLabel" styleClass="dialog-title" text="Yeni teklif">
+                            <graphic><StackPane styleClass="form-heading-icon"><FontIcon iconLiteral="mdi2f-file-document-outline"/></StackPane></graphic>
+                        </Label>
                     </HBox>
                     <Separator/>
 
@@ -126,7 +129,7 @@
 
     <bottom>
         <HBox alignment="CENTER_RIGHT" spacing="15" styleClass="dialog-action-bar">
-            <Button onAction="#handleCancel" styleClass="btn-secondary" text="İptal"/>
+            <Button cancelButton="true" onAction="#handleCancel" styleClass="btn-secondary" text="İptal"/>
             <Button fx:id="saveButton" onAction="#handleSave" styleClass="btn-primary" text="Kaydet"/>
         </HBox>
     </bottom>

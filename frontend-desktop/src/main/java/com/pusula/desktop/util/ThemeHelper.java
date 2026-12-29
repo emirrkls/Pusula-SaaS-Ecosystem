@@ -30,8 +30,9 @@ import java.util.List;
  */
 public final class ThemeHelper {
 
-    private static final String STYLES = "/css/styles.css";
-    private static final String TABLE_OVERRIDE = "/css/table-override.css";
+    private static final List<String> STYLESHEETS = List.of(
+            "/css/styles.css", "/css/dashboard.css", "/css/service.css",
+            "/css/dialogs.css", "/css/table-override.css");
 
     private ThemeHelper() {
     }
@@ -72,13 +73,13 @@ public final class ThemeHelper {
         if (scene == null) {
             return;
         }
-        String stylesUrl = ThemeHelper.class.getResource(STYLES).toExternalForm();
-        String tableUrl = ThemeHelper.class.getResource(TABLE_OVERRIDE).toExternalForm();
-        if (!scene.getStylesheets().contains(stylesUrl)) {
-            scene.getStylesheets().add(stylesUrl);
-        }
-        if (!scene.getStylesheets().contains(tableUrl)) {
-            scene.getStylesheets().add(tableUrl);
+        addStylesheets(scene.getStylesheets());
+    }
+
+    static void addStylesheets(List<String> target) {
+        for (String path : STYLESHEETS) {
+            String url = ThemeHelper.class.getResource(path).toExternalForm();
+            if (!target.contains(url)) target.add(url);
         }
     }
 
@@ -109,10 +110,7 @@ public final class ThemeHelper {
         if (owner != null && dialog.getOwner() == null) dialog.initOwner(owner);
         DialogPane pane = dialog.getDialogPane();
         if (profile != null) pane.getProperties().put("pusula.dialog.profile", profile);
-        String stylesUrl = ThemeHelper.class.getResource(STYLES).toExternalForm();
-        String tableUrl = ThemeHelper.class.getResource(TABLE_OVERRIDE).toExternalForm();
-        if (!pane.getStylesheets().contains(stylesUrl)) pane.getStylesheets().add(stylesUrl);
-        if (!pane.getStylesheets().contains(tableUrl)) pane.getStylesheets().add(tableUrl);
+        addStylesheets(pane.getStylesheets());
         if (!pane.getStyleClass().contains("modern-form-dialog")) pane.getStyleClass().add("modern-form-dialog");
         if (isDarkMode() && !pane.getStyleClass().contains("dark-theme")) pane.getStyleClass().add("dark-theme");
         dialog.setOnShown(event -> prepareVisibleDialog(dialog, owner));
@@ -245,11 +243,8 @@ public final class ThemeHelper {
             button.getStyleClass().add("button-secondary");
             return;
         }
-        String normalized = ((title == null ? "" : title) + " "
-                + (button.getText() == null ? "" : button.getText())).toLowerCase(java.util.Locale.ROOT);
-        boolean destructive = normalized.contains("sil") || normalized.contains("iptal")
-                || normalized.contains("reddet")
-                || normalized.contains("geri çek");
+        boolean destructive = NotificationService.destructiveAction(title) != null
+                || NotificationService.destructiveAction(button.getText()) != null;
         button.getStyleClass().add(destructive ? "button-danger" : "button-primary");
     }
 

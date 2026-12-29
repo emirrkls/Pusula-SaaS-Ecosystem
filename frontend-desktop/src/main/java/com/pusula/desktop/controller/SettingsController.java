@@ -468,8 +468,8 @@ public class SettingsController {
                 cellData -> new javafx.beans.property.SimpleStringProperty(cellData.getValue().getUsername()));
         colFullName.setCellValueFactory(cellData -> new javafx.beans.property.SimpleStringProperty(
                 cellData.getValue().getFullName() != null ? cellData.getValue().getFullName() : ""));
-        colRole.setCellValueFactory(
-                cellData -> new javafx.beans.property.SimpleStringProperty(cellData.getValue().getRole()));
+        colRole.setCellValueFactory(cellData -> new javafx.beans.property.SimpleStringProperty(
+                com.pusula.desktop.util.TableUiHelper.roleLabel(cellData.getValue().getRole())));
     }
 
     private void loadUsers() {

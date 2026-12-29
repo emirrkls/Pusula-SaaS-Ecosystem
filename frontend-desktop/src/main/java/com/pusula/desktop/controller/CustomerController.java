@@ -57,6 +57,9 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import org.kordamp.ikonli.javafx.FontIcon;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignD;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignP;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignT;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignW;
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -82,6 +85,8 @@ public class CustomerController {
     @FXML private TextField searchField;
 
     @FXML private Label resultCountLabel;
+    @FXML private Label phoneColumn;
+    @FXML private Label addressColumn;
 
     @FXML private VBox emptyStateBox;
     @FXML private ProgressIndicator loadingIndicator;
@@ -112,6 +117,11 @@ public class CustomerController {
 
 
 
+        var wide = customersListView.widthProperty().greaterThanOrEqualTo(760);
+        for (Label heading : List.of(phoneColumn, addressColumn)) {
+            heading.visibleProperty().bind(wide);
+            heading.managedProperty().bind(wide);
+        }
         customersListView.setItems(filteredList);
 
         customersListView.setCellFactory(lv -> new CustomerCardCell());
@@ -161,148 +171,123 @@ public class CustomerController {
 
         customersListView.setVisible(!empty);
 
-        resultCountLabel.setText(filteredList.size() + " müşteri");
+        resultCountLabel.setText(filteredList.size() + " sonuç");
 
     }
 
 
 
     private class CustomerCardCell extends ListCell<CustomerDTO> {
-
-        private final HBox card = new HBox(12);
-
+        private final HBox card = new HBox();
         private final Label avatar = new Label();
-
-        private final VBox content = new VBox(4);
-
         private final Label nameLabel = new Label();
-
         private final Label metaLabel = new Label();
-
+        private final Label phoneLabel = new Label();
+        private final Label addressLabel = new Label();
         private final Button whatsAppBtn = new Button();
 
-        private final MenuItem editBtn = new MenuItem();
-
-        private final MenuItem deleteBtn = new MenuItem();
-
         CustomerCardCell() {
+            setPrefWidth(0);
+            card.prefWidthProperty().bind(widthProperty());
+            card.getStyleClass().add("customer-card");
+            card.setAlignment(Pos.CENTER_LEFT);
+
             avatar.getStyleClass().add("customer-avatar");
             avatar.setAlignment(Pos.CENTER);
             nameLabel.getStyleClass().add("customer-card-name");
             metaLabel.getStyleClass().add("customer-card-meta");
-            metaLabel.setWrapText(true);
+            metaLabel.visibleProperty().bind(phoneColumn.visibleProperty().not());
+            metaLabel.managedProperty().bind(metaLabel.visibleProperty());
+            VBox content = new VBox(3, nameLabel, metaLabel);
+            content.setAlignment(Pos.CENTER_LEFT);
+            content.setMinWidth(0);
+            HBox.setHgrow(content, Priority.ALWAYS);
+            HBox identity = new HBox(12, avatar, content);
+            identity.setAlignment(Pos.CENTER_LEFT);
+            identity.setMinWidth(0);
+            identity.setPrefWidth(0);
+            HBox.setHgrow(identity, Priority.ALWAYS);
 
-            FontIcon whatsAppIcon = FontIcon.of(MaterialDesignW.WHATSAPP, 16);
-            whatsAppIcon.getStyleClass().add("contact-icon");
-            whatsAppBtn.setGraphic(whatsAppIcon);
-            whatsAppBtn.getStyleClass().addAll("btn-whatsapp", "btn-whatsapp-icon");
+            phoneLabel.getStyleClass().add("customer-phone-column");
+            addressLabel.getStyleClass().add("customer-card-meta");
+            for (Label field : List.of(phoneLabel, addressLabel)) {
+                field.visibleProperty().bind(phoneColumn.visibleProperty());
+                field.managedProperty().bind(field.visibleProperty());
+            }
+            addressLabel.setMinWidth(0);
+            addressLabel.setPrefWidth(0);
+            addressLabel.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(addressLabel, Priority.ALWAYS);
+
+            whatsAppBtn.setGraphic(FontIcon.of(MaterialDesignW.WHATSAPP, 19));
+            whatsAppBtn.getStyleClass().add("btn-whatsapp-icon");
             whatsAppBtn.setTooltip(new Tooltip("WhatsApp"));
             whatsAppBtn.setAccessibleText("Müşteriyle WhatsApp üzerinden iletişim kur");
-
-            editBtn.setText(bundle.getString("customer.action.edit"));
-            deleteBtn.setText(bundle.getString("customer.action.delete"));
-            deleteBtn.getStyleClass().add("destructive-menu-item");
-            MenuButton options = new MenuButton("İşlemler", null, editBtn, deleteBtn);
-            options.setAccessibleText("Müşteri işlemleri");
-            options.getStyleClass().add("action-menu-button");
-
             whatsAppBtn.setOnAction(e -> {
-
-                CustomerDTO c = getItem();
-
-                if (c != null && c.getPhone() != null) {
-
-                    WhatsAppHelper.openWhatsApp(c.getPhone());
-
+                CustomerDTO customer = getItem();
+                if (customer != null && customer.getPhone() != null) {
+                    WhatsAppHelper.openWhatsApp(customer.getPhone());
                     e.consume();
-
                 }
-
             });
 
+            MenuItem editBtn = new MenuItem(bundle.getString("customer.action.edit"),
+                    FontIcon.of(MaterialDesignP.PENCIL_OUTLINE, 16));
+            MenuItem deleteBtn = new MenuItem(bundle.getString("customer.action.delete"),
+                    FontIcon.of(MaterialDesignT.TRASH_CAN_OUTLINE, 16));
+            deleteBtn.getStyleClass().add("destructive-menu-item");
+            MenuButton options = new MenuButton("", FontIcon.of(MaterialDesignD.DOTS_HORIZONTAL, 20),
+                    editBtn, deleteBtn);
+            options.setAccessibleText("Müşteri işlemleri");
+            options.setTooltip(new Tooltip("Müşteri işlemleri"));
+            options.getStyleClass().add("customer-options");
             editBtn.setOnAction(e -> {
-                CustomerDTO customer = getItem();
-                if (customer != null) {
-                    handleEditCustomer(customer);
-                }
+                if (getItem() != null) handleEditCustomer(getItem());
                 e.consume();
             });
-
             deleteBtn.setOnAction(e -> {
-                CustomerDTO customer = getItem();
-                if (customer != null) {
-                    handleDeleteCustomer(customer);
-                }
+                if (getItem() != null) handleDeleteCustomer(getItem());
                 e.consume();
             });
 
-
-
-            content.getChildren().addAll(nameLabel, metaLabel);
-            content.setMinWidth(0);
-            card.getStyleClass().add("customer-card");
-            card.setAlignment(Pos.CENTER_LEFT);
-            HBox actions = new HBox(8, whatsAppBtn, options);
+            HBox actions = new HBox(6, whatsAppBtn, options);
             actions.setAlignment(Pos.CENTER_RIGHT);
-
-            card.getChildren().addAll(avatar, content, actions);
-
-            HBox.setHgrow(content, Priority.ALWAYS);
-
-
-
+            actions.getStyleClass().add("customer-actions-column");
+            card.getChildren().addAll(identity, phoneLabel, addressLabel, actions);
             card.setOnMouseClicked(e -> {
-                if (isEmpty() || getItem() == null || isButtonTarget(e.getTarget())) {
-                    return;
-                }
-
+                if (e.getButton() != javafx.scene.input.MouseButton.PRIMARY
+                        || isEmpty() || getItem() == null || isButtonTarget(e.getTarget())) return;
                 customersListView.getSelectionModel().select(getItem());
-
                 handleEditCustomer(getItem());
-
             });
-
-
         }
 
-
-
         @Override
-
         protected void updateItem(CustomerDTO customer, boolean empty) {
-
             super.updateItem(customer, empty);
-
+            setText(null);
             if (empty || customer == null) {
-
                 setGraphic(null);
                 setAccessibleText(null);
-
                 return;
-
             }
 
             String displayName = TableUiHelper.toTitleCase(customer.getName());
-
-            avatar.setText(TableUiHelper.avatarLetter(displayName));
-
+            int lastSpace = displayName.lastIndexOf(' ');
+            avatar.setText(TableUiHelper.avatarLetter(displayName)
+                    + (lastSpace < 0 ? "" : TableUiHelper.avatarLetter(displayName.substring(lastSpace + 1))));
             nameLabel.setText(displayName);
 
-            String phone = customer.getPhone() != null ? customer.getPhone() : "—";
-
-            String address = TableUiHelper.truncate(customer.getAddress(), 60);
-
-            metaLabel.setText(phone + "  ·  " + address);
+            boolean hasPhone = customer.getPhone() != null && !customer.getPhone().isBlank();
+            phoneLabel.setText(hasPhone ? customer.getPhone() : "—");
+            String address = customer.getAddress();
+            addressLabel.setText(address == null || address.isBlank() ? "—" : address.replaceAll("\\R+", " "));
+            metaLabel.setText(phoneLabel.getText() + "  ·  " + addressLabel.getText());
             setAccessibleText(displayName + ", " + metaLabel.getText());
-
-            whatsAppBtn.setVisible(customer.getPhone() != null && !customer.getPhone().isBlank());
-
-            whatsAppBtn.setManaged(whatsAppBtn.isVisible());
-
+            whatsAppBtn.setVisible(hasPhone);
+            whatsAppBtn.setManaged(hasPhone);
             setGraphic(card);
-
         }
-
     }
 
 

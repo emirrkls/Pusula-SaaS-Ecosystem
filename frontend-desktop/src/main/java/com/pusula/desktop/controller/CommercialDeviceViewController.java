@@ -1,5 +1,7 @@
 package com.pusula.desktop.controller;
 
+import com.pusula.desktop.util.TableUiHelper;
+
 import com.pusula.desktop.api.CommercialDeviceApi;
 import com.pusula.desktop.dto.CommercialDeviceDTO;
 import com.pusula.desktop.network.RetrofitClient;
@@ -88,6 +90,7 @@ public class CommercialDeviceViewController {
 
     @FXML
     public void initialize() {
+        TableUiHelper.fitColumnsWhenPossible(devicesTable);
         bundle = ResourceBundle.getBundle("i18n.messages", Locale.forLanguageTag("tr-TR"), new UTF8Control());
         api = RetrofitClient.getClient().create(CommercialDeviceApi.class);
 

@@ -3,6 +3,8 @@ package com.pusula.desktop.controller;
 
 
 import com.pusula.desktop.api.InventoryApi;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignP;
 
 import com.pusula.desktop.api.VehicleApi;
 
@@ -151,6 +153,7 @@ public class InventoryController {
     @FXML
 
     public void initialize() {
+        TableUiHelper.fitColumnsWhenPossible(inventoryTable);
 
         bundle = ResourceBundle.getBundle("i18n.messages", Locale.forLanguageTag("tr-TR"), new UTF8Control());
 
@@ -293,7 +296,7 @@ public class InventoryController {
 
         colActions.setCellFactory(col -> new TableCell<>() {
 
-            private final Button editBtn = new Button("✎");
+            private final Button editBtn = new Button("", FontIcon.of(MaterialDesignP.PENCIL_OUTLINE, 17));
 
             {
 

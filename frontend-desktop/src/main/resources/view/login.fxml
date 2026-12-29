@@ -1,57 +1,76 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.*?>
 <?import javafx.scene.image.Image?>
 <?import javafx.scene.image.ImageView?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.PasswordField?>
-<?import javafx.scene.control.TextField?>
-<?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.Rectangle?>
+<?import javafx.scene.shape.SVGPath?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane fx:id="loginRoot" prefHeight="640.0" prefWidth="960.0" styleClass="login-root" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.pusula.desktop.controller.LoginController">
-   <center>
-      <VBox alignment="CENTER" styleClass="login-form-panel" BorderPane.alignment="CENTER">
-         <children>
-            <VBox fx:id="alertContainer" managed="false" spacing="0.0" visible="false" styleClass="update-banner-container" />
-            <VBox fx:id="loginForm" alignment="CENTER_LEFT" spacing="14" maxWidth="390" styleClass="login-form-card">
-               <children>
-
-                  <HBox alignment="CENTER_LEFT" spacing="12">
-                     <ImageView fitWidth="40" fitHeight="40" preserveRatio="true"><image><Image url="@../pusula-mark.png"/></image></ImageView>
-                     <Label text="Pusula" styleClass="sidebar-brand-title"/>
-                  </HBox>
-                  <VBox spacing="4">
-                     <children>
-                        <Label styleClass="login-form-title" text="Oturum aç" />
-                     </children>
-                  </VBox>
-
-                  <VBox spacing="14.0">
-                     <children>
-                        <VBox spacing="6.0">
-                           <children>
-                              <Label text="%login.username" />
-                              <TextField fx:id="usernameField" maxWidth="1.7976931348623157E308" promptText="%login.username" />
-                           </children>
+<BorderPane fx:id="loginRoot" prefHeight="640" prefWidth="960" styleClass="login-root"
+            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.pusula.desktop.controller.LoginController">
+    <center>
+        <ScrollPane fitToWidth="true" fitToHeight="true" styleClass="login-scroll">
+            <VBox alignment="CENTER" styleClass="login-form-panel">
+                <VBox fx:id="alertContainer" managed="false" visible="false" styleClass="update-banner-container"/>
+                <HBox maxWidth="842" maxHeight="-Infinity" styleClass="login-form-card">
+                    <VBox minWidth="332" prefWidth="332" maxWidth="332" styleClass="login-brand">
+                        <HBox alignment="CENTER_LEFT" spacing="13" styleClass="login-brand-row">
+                            <ImageView fitWidth="52" fitHeight="52" preserveRatio="true" smooth="true">
+                                <clip><Rectangle width="52" height="52" arcWidth="22" arcHeight="22"/></clip>
+                                <image><Image url="@../pusula-mark.png"/></image>
+                            </ImageView>
+                            <VBox alignment="CENTER_LEFT">
+                                <Label text="Pusula" styleClass="sidebar-brand-title"/>
+                                <Label text="Servis Yönetimi" styleClass="sidebar-brand-subtitle"/>
+                            </VBox>
+                        </HBox>
+                        <VBox styleClass="login-headline">
+                            <Label text="İşinizin" styleClass="login-line"/>
+                            <Label text="yönü net." styleClass="login-line, login-accent"/>
                         </VBox>
-                        <VBox spacing="6.0">
-                           <children>
-                              <Label text="%login.password" />
-                              <PasswordField fx:id="passwordField" maxWidth="1.7976931348623157E308" promptText="%login.password" />
-                           </children>
+                        <Region VBox.vgrow="ALWAYS"/>
+                        <!-- Original linework, sized to the left panel. -->
+                        <Pane minHeight="184" prefHeight="184" maxHeight="184" mouseTransparent="true" styleClass="login-route">
+                            <clip><Rectangle y="-20" width="332" height="204" arcWidth="36" arcHeight="36"/></clip>
+                            <SVGPath styleClass="route-street" content="M-10 28 L100 68 Q119 75 131 56 L167 -10 M-8 77 L85 113 L147 193 M-6 131 L145 185 M60 42 L-7 171 M120 70 L58 190 M165 190 L114 118 L154 47 L228 78 L280 -13 M146 162 L183 96 L247 122 L324 16 M141 101 L188 18 L251 43 M188 18 L205 -12 M262 105 L350 145 M180 189 L261 54 L330 84 M220 191 L291 94 L349 124 M142 133 L233 169 L336 181 M299 186 L342 116 M272 153 L350 169 M67 10 L47 49 M78 13 L103 23 L82 62"/>
+                            <SVGPath styleClass="route-halo" content="M-8 113 L52 136 Q67 142 75 128 L105 74 Q111 64 122 69 L175 90 Q190 96 198 82 L228 34"/>
+                            <SVGPath styleClass="route-line" content="M-8 113 L52 136 Q67 142 75 128 L105 74 Q111 64 122 69 L175 90 Q190 96 198 82 L228 34"/>
+                            <SVGPath styleClass="route-stop" content="M52 136 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0 M157 86 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0"/>
+                            <SVGPath styleClass="route-pin" content="M228 40 C226 36 209 23 209 11 A19 19 0 1 1 247 11 C247 23 230 36 228 40 Z"/>
+                            <SVGPath styleClass="route-core" content="M221 11 a7 7 0 1 0 14 0 a7 7 0 1 0 -14 0"/>
+                        </Pane>
+                    </VBox>
+                    <VBox fx:id="loginForm" alignment="CENTER_LEFT" spacing="20" HBox.hgrow="ALWAYS" styleClass="login-fields">
+                        <Label styleClass="login-form-title" text="Oturum aç"/>
+                        <VBox spacing="7">
+                            <Label text="%login.username" styleClass="field-label"/>
+                            <StackPane alignment="CENTER_LEFT">
+                                <TextField fx:id="usernameField" accessibleText="%login.username" promptText="Kullanıcı adınız"/>
+                                <FontIcon iconLiteral="mdi2a-account-outline" iconSize="20" mouseTransparent="true"/>
+                            </StackPane>
                         </VBox>
-                     </children>
-                  </VBox>
-
-                  <Button fx:id="loginButton" maxWidth="1.7976931348623157E308" mnemonicParsing="false" onAction="#handleLogin" styleClass="login-primary-button" text="%login.button" />
-                  <Label fx:id="messageLabel" styleClass="label-muted" />
-                  <Label fx:id="appVersionLabel" styleClass="login-version-tag" text="v0.0.0" />
-                  <Button mnemonicParsing="false" onAction="#showSupport" text="Giriş için yardım al" styleClass="button-secondary" />
-               </children>
+                        <VBox spacing="7">
+                            <Label text="%login.password" styleClass="field-label"/>
+                            <StackPane alignment="CENTER_LEFT">
+                                <PasswordField fx:id="passwordField" accessibleText="%login.password" promptText="Şifreniz"/>
+                                <FontIcon iconLiteral="mdi2l-lock-outline" iconSize="19" mouseTransparent="true"/>
+                            </StackPane>
+                        </VBox>
+                        <Button fx:id="loginButton" maxWidth="Infinity" mnemonicParsing="false" onAction="#handleLogin"
+                                styleClass="login-primary-button" text="Giriş yap" contentDisplay="RIGHT">
+                            <graphic><FontIcon iconLiteral="mdi2a-arrow-right" iconSize="18"/></graphic>
+                        </Button>
+                        <HBox alignment="CENTER_LEFT">
+                            <Button mnemonicParsing="false" onAction="#showSupport" text="Giriş için yardım al" styleClass="login-help"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="appVersionLabel" styleClass="login-version-tag"/>
+                        </HBox>
+                    </VBox>
+                </HBox>
             </VBox>
-         </children>
-      </VBox>
-   </center>
+        </ScrollPane>
+    </center>
 </BorderPane>

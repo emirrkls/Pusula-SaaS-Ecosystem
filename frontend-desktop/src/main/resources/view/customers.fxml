@@ -1,33 +1,43 @@
-<?xml version="1.0" encoding="UTF-8"?>
-
-<?import javafx.geometry.Insets?>
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
-
-<VBox prefHeight="600.0" prefWidth="800.0" spacing="16.0" styleClass="page-view" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.pusula.desktop.controller.CustomerController">
-   <padding>
-      <Insets bottom="8.0" left="0.0" right="0.0" top="8.0" />
-   </padding>
-   <children>
-      <HBox alignment="CENTER_LEFT" spacing="16.0" styleClass="page-toolbar">
-         <VBox spacing="4.0" HBox.hgrow="ALWAYS">
-            <Label managed="false" styleClass="page-header-title" text="%customers.title" visible="false" />
-            <Label fx:id="resultCountLabel" styleClass="page-subtitle" text="" />
-         </VBox>
-         <FlowPane alignment="CENTER_RIGHT" hgap="10.0" vgap="8.0" styleClass="page-header-actions">
-            <TextField fx:id="searchField" prefWidth="200.0" promptText="%common.search" />
-            <Button mnemonicParsing="false" onAction="#handleAddCustomer" styleClass="btn-primary" text="Yeni müşteri" />
-            <Button mnemonicParsing="false" onAction="#handleRefresh" styleClass="btn-secondary" text="%btn.refresh" />
-         </FlowPane>
-      </HBox>
-
-      <StackPane VBox.vgrow="ALWAYS">
-         <ListView fx:id="customersListView" styleClass="tickets-list" VBox.vgrow="ALWAYS" />
-         <VBox fx:id="emptyStateBox" alignment="CENTER" managed="false" spacing="8.0" styleClass="empty-state" visible="false">
-            <Label styleClass="empty-state-title" text="Müşteri bulunamadı" />
-            <Label styleClass="empty-state-subtitle" text="Yeni müşteri ekleyin veya aramayı değiştirin." />
-         </VBox>
-         <ProgressIndicator fx:id="loadingIndicator" managed="false" maxHeight="44.0" maxWidth="44.0" visible="false" />
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<VBox prefHeight="600" prefWidth="800" styleClass="page-view, service-page" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.pusula.desktop.controller.CustomerController">
+   <HBox alignment="CENTER_LEFT" spacing="10" styleClass="service-tools">
+      <StackPane minWidth="152" prefWidth="328" maxWidth="410" alignment="CENTER_LEFT" HBox.hgrow="ALWAYS" styleClass="service-search">
+         <TextField fx:id="searchField" minWidth="0" promptText="Ad veya telefon ile ara" accessibleText="Müşterilerde ara"/>
+         <FontIcon iconLiteral="mdi2m-magnify" iconSize="19" mouseTransparent="true">
+            <StackPane.margin><Insets left="12"/></StackPane.margin>
+         </FontIcon>
       </StackPane>
-   </children>
+      <Region HBox.hgrow="ALWAYS"/>
+      <Button onAction="#handleRefresh" accessibleText="%btn.refresh" styleClass="btn-secondary, service-refresh">
+         <graphic><FontIcon iconLiteral="mdi2r-refresh" iconSize="19"/></graphic>
+         <tooltip><Tooltip text="%btn.refresh"/></tooltip>
+      </Button>
+      <Button onAction="#handleAddCustomer" styleClass="btn-primary" text="Yeni müşteri">
+         <graphic><FontIcon iconLiteral="mdi2p-plus" iconSize="18"/></graphic>
+      </Button>
+   </HBox>
+   <HBox alignment="CENTER_LEFT" styleClass="service-head">
+      <HBox prefWidth="0" minWidth="0" alignment="CENTER_LEFT" spacing="10" HBox.hgrow="ALWAYS">
+         <Label text="%ticket.customer"/>
+         <Label fx:id="resultCountLabel" styleClass="service-count"/>
+      </HBox>
+      <Label fx:id="phoneColumn" text="%customer.phone" styleClass="customer-phone-column"/>
+      <Label fx:id="addressColumn" text="%customer.address" prefWidth="0" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+      <Label text="%table.actions" alignment="CENTER_RIGHT" styleClass="customer-actions-column"/>
+   </HBox>
+   <StackPane VBox.vgrow="ALWAYS">
+      <ListView fx:id="customersListView" styleClass="tickets-list"/>
+      <VBox fx:id="emptyStateBox" alignment="CENTER" managed="false" spacing="8" styleClass="empty-state" visible="false">
+         <Label styleClass="service-empty-icon"><graphic><FontIcon iconLiteral="mdi2a-account-group-outline" iconSize="26"/></graphic></Label>
+         <Label styleClass="empty-state-title" text="Müşteri bulunamadı"/>
+         <Label styleClass="empty-state-subtitle" text="Yeni müşteri ekleyin veya aramayı değiştirin." wrapText="true"/>
+      </VBox>
+      <ProgressIndicator fx:id="loadingIndicator" managed="false" maxHeight="38" maxWidth="38" visible="false"/>
+   </StackPane>
 </VBox>

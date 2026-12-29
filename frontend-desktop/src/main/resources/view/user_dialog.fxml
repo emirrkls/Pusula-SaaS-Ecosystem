@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <VBox fx:controller="com.pusula.desktop.controller.UserDialogController"
       prefHeight="400" prefWidth="400" spacing="15" styleClass="dialog-root"
@@ -11,7 +12,11 @@
         <Insets bottom="20" left="20" right="20" top="20"/>
     </padding>
 
-    <Label styleClass="dialog-title" text="%settings.add_user"/>
+    <Label fx:id="titleLabel" styleClass="dialog-title" text="%settings.add_user">
+        <graphic>
+            <StackPane styleClass="form-heading-icon"><FontIcon iconLiteral="mdi2a-account-outline"/></StackPane>
+        </graphic>
+    </Label>
 
     <GridPane hgap="10" vgap="12">
         <columnConstraints>
@@ -25,7 +30,7 @@
         <Label fx:id="lblPassword" GridPane.columnIndex="0" GridPane.rowIndex="2" styleClass="field-label" text="%settings.password"/>
         <PasswordField fx:id="txtPassword" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
         <Label GridPane.columnIndex="0" GridPane.rowIndex="3" styleClass="field-label" text="%settings.role"/>
-        <ComboBox fx:id="cmbRole" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+        <ComboBox fx:id="cmbRole" GridPane.columnIndex="1" GridPane.rowIndex="3" maxWidth="Infinity"/>
         <Label GridPane.columnIndex="0" GridPane.rowIndex="4" styleClass="field-label" text="%settings.signature"/>
         <HBox GridPane.columnIndex="1" GridPane.rowIndex="4" spacing="10">
             <Button fx:id="btnSelectSignature" onAction="#handleSelectSignature" styleClass="btn-secondary" text="%settings.select_signature"/>

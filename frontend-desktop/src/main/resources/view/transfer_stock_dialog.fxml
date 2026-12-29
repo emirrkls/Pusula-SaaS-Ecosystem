@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <VBox fx:controller="com.pusula.desktop.controller.TransferStockDialogController"
       prefHeight="650.0" prefWidth="620.0" spacing="15.0" styleClass="dialog-root"
@@ -10,7 +11,11 @@
    <padding>
       <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
    </padding>
-   <Label styleClass="dialog-title" text="%stock_transfer.title" />
+   <Label styleClass="dialog-title" text="%stock_transfer.title">
+       <graphic>
+           <StackPane styleClass="form-heading-icon"><FontIcon iconLiteral="mdi2s-swap-horizontal"/></StackPane>
+       </graphic>
+   </Label>
    <Separator />
 
    <VBox spacing="6.0">

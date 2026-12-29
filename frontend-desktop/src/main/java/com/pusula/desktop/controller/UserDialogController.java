@@ -4,6 +4,7 @@ import com.pusula.desktop.api.UserApi;
 import com.pusula.desktop.dto.UserDTO;
 import com.pusula.desktop.network.RetrofitClient;
 import com.pusula.desktop.util.AlertHelper;
+import com.pusula.desktop.util.TableUiHelper;
 import com.pusula.desktop.util.UTF8Control;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
@@ -11,6 +12,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
+import javafx.util.StringConverter;
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
@@ -25,6 +27,8 @@ import java.util.ResourceBundle;
 
 public class UserDialogController {
 
+    @FXML
+    private Label titleLabel;
     @FXML
     private TextField txtUsername;
     @FXML
@@ -51,6 +55,19 @@ public class UserDialogController {
 
         // Populate role dropdown
         cmbRole.setItems(FXCollections.observableArrayList("COMPANY_ADMIN", "TECHNICIAN"));
+        cmbRole.setConverter(new StringConverter<>() {
+            @Override public String toString(String role) {
+                return role == null ? "" : TableUiHelper.roleLabel(role);
+            }
+            @Override public String fromString(String role) {
+                return switch (role) {
+                    case null -> null;
+                    case "Yönetici" -> "COMPANY_ADMIN";
+                    case "Teknisyen" -> "TECHNICIAN";
+                    default -> role;
+                };
+            }
+        });
         cmbRole.getSelectionModel().selectFirst();
     }
 
@@ -60,6 +77,7 @@ public class UserDialogController {
     public void setUser(UserDTO user) {
         if (user != null) {
             isEditMode = true;
+            titleLabel.setText("Kullanıcıyı düzenle");
             txtUsername.setText(user.getUsername());
             txtFullName.setText(user.getFullName());
             cmbRole.setValue(user.getRole());

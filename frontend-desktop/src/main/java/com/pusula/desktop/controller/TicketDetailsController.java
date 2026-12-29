@@ -13,8 +13,10 @@ import com.pusula.desktop.api.ServiceTicketExpenseApi;
 import com.pusula.desktop.network.RetrofitClient;
 import com.pusula.desktop.util.AlertHelper;
 import com.pusula.desktop.util.NotificationService;
+import com.pusula.desktop.util.TableUiHelper;
 import com.pusula.desktop.util.WhatsAppHelper;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -24,6 +26,10 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.FlowPane;
 import org.kordamp.ikonli.javafx.FontIcon;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignA;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignM;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignP;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignW;
 import okhttp3.ResponseBody;
 import retrofit2.Call;
@@ -48,6 +54,9 @@ public class TicketDetailsController {
 
     @FXML private Button btnSaveNotes;
     @FXML private Button btnAssign;
+    @FXML private Label ticketTitle;
+    @FXML private Tab partsTab;
+    @FXML private Tab expensesTab;
 
     @FXML
     private Label lblStatus;
@@ -116,9 +125,14 @@ public class TicketDetailsController {
     private java.util.ResourceBundle resourceBundle;
 
     @FXML private VBox quoteLinePane;
+    @FXML private ScrollPane quoteScroll;
     private ServiceTicketDTO currentTicket;
 
     private void renderQuoteLines() {
+        if (!quoteScroll.visibleProperty().isBound()) {
+            quoteScroll.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(quoteLinePane.getChildren()));
+            quoteScroll.managedProperty().bind(quoteScroll.visibleProperty());
+        }
         quoteLinePane.getChildren().clear();
         if ("COMPLETED".equals(currentTicket.getStatus())
                 && com.pusula.desktop.util.SessionManager.isAdmin()) {
@@ -394,6 +408,8 @@ public class TicketDetailsController {
         btnWhatsApp.setTooltip(new Tooltip("WhatsApp ile iletişim kur"));
         btnWhatsApp.setAccessibleText("Müşteriyle WhatsApp üzerinden iletişim kur");
         configureAssignmentSchedule();
+        showItemCount(partsTab, usedPartsList);
+        showItemCount(expensesTab, expensesList);
 
         colPartName.setCellValueFactory(cellData -> {
             String name = cellData.getValue().getPartName();
@@ -407,6 +423,8 @@ public class TicketDetailsController {
             java.math.BigDecimal price = cellData.getValue().getSellingPriceSnapshot();
             return new javafx.beans.property.SimpleObjectProperty<>(price);
         });
+        colPrice.setCellFactory(column -> moneyCell());
+        colExpenseAmount.setCellFactory(column -> moneyCell());
 
         partsTable.setItems(usedPartsList);
         configurePartActionColumn();
@@ -457,6 +475,22 @@ public class TicketDetailsController {
         if (com.pusula.desktop.util.SessionManager.isAdmin()) {
             fetchCurrentUser();
         }
+    }
+
+    private <T> TableCell<T, BigDecimal> moneyCell() {
+        return new TableCell<>() {
+            @Override
+            protected void updateItem(BigDecimal amount, boolean empty) {
+                super.updateItem(amount, empty);
+                setText(empty || amount == null ? null : formatMoney(amount));
+            }
+        };
+    }
+
+    private void showItemCount(Tab tab, ObservableList<?> items) {
+        String title = tab.getText();
+        tab.textProperty().bind(Bindings.createStringBinding(
+                () -> items.isEmpty() ? title : title + " · " + items.size(), items));
     }
 
     void configurePartActionColumn() {
@@ -634,11 +668,11 @@ public class TicketDetailsController {
         HBox header = new HBox(10);
         header.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
 
-        Label timeLabel = new Label(formatTimestamp(log.getTimestamp()));
+        Label timeLabel = new Label(formatTimestamp(log.getTimestamp()), FontIcon.of(MaterialDesignC.CLOCK_OUTLINE, 16));
         timeLabel.getStyleClass().add("timeline-time");
 
-        Label userLabel =
-                new Label("👤 " + (log.getUserName() != null ? log.getUserName() : "Sistem"));
+        Label userLabel = new Label(log.getUserName() != null ? log.getUserName() : "Sistem",
+                FontIcon.of(MaterialDesignA.ACCOUNT_OUTLINE, 16));
         userLabel.getStyleClass().add("timeline-user");
 
         header.getChildren().addAll(timeLabel, userLabel);
@@ -732,9 +766,10 @@ public class TicketDetailsController {
         boolean reopened = currentTicket.getReopenedAt() != null
                 && !"COMPLETED".equals(currentTicket.getStatus())
                 && !"CANCELLED".equals(currentTicket.getStatus());
-        lblStatus.setText(reopened
-                ? "Yeniden Açıldı · " + getStatusTranslation(currentTicket.getStatus())
-                : getStatusTranslation(currentTicket.getStatus()));
+        ticketTitle.setText(resourceBundle.getString("ticket.details.window_title")
+                + (currentTicket.getId() != null ? " #" + currentTicket.getId() : ""));
+        TableUiHelper.applyStatusBadge(lblStatus, currentTicket.getStatus(), resourceBundle);
+        if (reopened) lblStatus.setText("Yeniden açıldı · " + lblStatus.getText());
         renderQuoteLines();
         txtDescription.setText(currentTicket.getDescription());
         txtNotes.setText(currentTicket.getNotes());
@@ -1547,7 +1582,7 @@ public class TicketDetailsController {
         LocalDateTime scheduledStart = LocalDateTime.of(assignmentDatePicker.getValue(), startTime);
         LocalDateTime scheduledEnd = LocalDateTime.of(assignmentDatePicker.getValue(), endTime);
 
-        setButtonBusy(btnAssign, true, "Atanıyor…", "Ata");
+        setButtonBusy(btnAssign, true, "Atanıyor…", resourceBundle.getString("ticket.assign.technician"));
 
         ServiceTicketApi api = RetrofitClient.getClient().create(ServiceTicketApi.class);
         api.assignTechnicianWithSchedule(currentTicket.getId(), selectedTech.getId(),
@@ -1555,7 +1590,7 @@ public class TicketDetailsController {
             @Override
             public void onResponse(Call<ServiceTicketDTO> call, Response<ServiceTicketDTO> response) {
                 Platform.runLater(() -> {
-                    setButtonBusy(btnAssign, false, "Atanıyor…", "Ata");
+                    setButtonBusy(btnAssign, false, "Atanıyor…", resourceBundle.getString("ticket.assign.technician"));
                     if (response.isSuccessful()) {
                         currentTicket = response.body();
                         updateUI();
@@ -1572,7 +1607,7 @@ public class TicketDetailsController {
             @Override
             public void onFailure(Call<ServiceTicketDTO> call, Throwable t) {
                 Platform.runLater(() -> {
-                    setButtonBusy(btnAssign, false, "Atanıyor…", "Ata");
+                    setButtonBusy(btnAssign, false, "Atanıyor…", resourceBundle.getString("ticket.assign.technician"));
                     AlertHelper.showAlert(Alert.AlertType.ERROR, lblStatus.getScene().getWindow(),
                             "Atama Başarısız", t.getMessage());
                 });
@@ -1605,7 +1640,6 @@ public class TicketDetailsController {
             com.pusula.desktop.util.ThemeHelper.configureDialogStage(dialogStage, lblStatus.getScene().getWindow(),
                     com.pusula.desktop.util.ThemeHelper.DialogProfile.WORKFLOW);
             dialogStage.initModality(javafx.stage.Modality.APPLICATION_MODAL);
-            dialogStage.initOwner(lblStatus.getScene().getWindow());
 
             // Set callback for when part is selected
             controller.setOnPartSelected(() -> {

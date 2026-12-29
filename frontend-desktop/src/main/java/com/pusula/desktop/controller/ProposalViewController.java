@@ -1,5 +1,7 @@
 package com.pusula.desktop.controller;
 
+import com.pusula.desktop.util.TableUiHelper;
+
 import com.google.gson.JsonParser;
 import com.pusula.desktop.api.ProposalApi;
 import com.pusula.desktop.dto.ProposalDTO;
@@ -63,6 +65,7 @@ public class ProposalViewController {
 
     @FXML
     public void initialize() {
+        TableUiHelper.fitColumnsWhenPossible(proposalsTable);
         bundle = ResourceBundle.getBundle("i18n.messages_tr");
         proposalApi = RetrofitClient.getClient().create(ProposalApi.class);
 
@@ -82,11 +85,33 @@ public class ProposalViewController {
                 data.getValue().getPreparedByName() != null ? data.getValue().getPreparedByName() : "-"));
 
         colTotal.setCellValueFactory(data -> new SimpleStringProperty(
-                data.getValue().getTotalPrice() != null ? String.format("%.2f ₺", data.getValue().getTotalPrice())
+                data.getValue().getTotalPrice() != null ? String.format(Locale.forLanguageTag("tr-TR"), "%,.2f ₺", data.getValue().getTotalPrice())
                         : "-"));
 
         colStatus.setCellValueFactory(data -> new SimpleStringProperty(
                 translateStatus(data.getValue().getStatus())));
+
+        colStatus.setCellFactory(column -> new TableCell<>() {
+            private final Label badge = new Label();
+
+            @Override
+            protected void updateItem(String status, boolean empty) {
+                super.updateItem(status, empty);
+                if (empty || status == null) {
+                    setGraphic(null);
+                    return;
+                }
+                badge.setText(status);
+                String tone = switch (status) {
+                    case "Onaylandı" -> "status-badge-completed";
+                    case "Reddedildi" -> "status-badge-cancelled";
+                    case "Gönderildi" -> "status-badge-in-progress";
+                    default -> "status-badge-neutral";
+                };
+                badge.getStyleClass().setAll("label", "status-badge", tone);
+                setGraphic(badge);
+            }
+        });
 
         colValidUntil.setCellValueFactory(data -> new SimpleStringProperty(
                 data.getValue().getValidUntil() != null

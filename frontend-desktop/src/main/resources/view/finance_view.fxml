@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import javafx.scene.chart.LineChart?>
 <?import javafx.scene.chart.NumberAxis?>
 <?import javafx.scene.chart.PieChart?>
@@ -10,9 +11,6 @@
 
 <VBox spacing="12.0" styleClass="page-view" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" 
             fx:controller="com.pusula.desktop.controller.FinanceController">
-   <padding>
-      <Insets bottom="8.0" left="0.0" right="0.0" top="8.0" />
-   </padding>
    <children>
       <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
          <tabs>
@@ -20,19 +18,19 @@
             <Tab text="%finance.tab.operations">
                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="finance-page-scroll">
                   <content>
-                     <VBox spacing="14.0" styleClass="finance-panel, finance-operation-root">
-                        <padding><Insets bottom="18.0" left="16.0" right="16.0" top="16.0" /></padding>
+                     <VBox spacing="14.0" fx:id="operationsPanel" styleClass="finance-panel, finance-operation-root">
                         <children>
                            <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="finance-command-bar">
-                              <VBox spacing="3.0" HBox.hgrow="ALWAYS">
-                                 <Label text="%finance.daily_operations" styleClass="section-heading" />
-                              </VBox>
+                              <Label text="%finance.daily_operations" styleClass="section-heading" />
+                              <Region HBox.hgrow="ALWAYS"/>
                               <Label fx:id="currentDateLabel" styleClass="date-label, finance-date-pill" />
                               <Button mnemonicParsing="false" onAction="#handleAddExpenseUnified"
-                                      styleClass="btn-primary" text="%unified_expense.btn.add_expense" />
+                                      styleClass="btn-primary" text="Gider ekle">
+                                 <graphic><FontIcon iconLiteral="mdi2p-plus" iconSize="18"/></graphic>
+                              </Button>
                            </HBox>
 
-                           <VBox spacing="8.0" styleClass="finance-alert-stack">
+                           <VBox spacing="8.0" fx:id="financeAlertStack" styleClass="finance-alert-stack">
                               <HBox fx:id="overduePaymentBox" alignment="CENTER_LEFT" spacing="10.0"
                                     styleClass="finance-alert-overdue" visible="false" managed="false">
                                  <Label text="!" styleClass="finance-alert-glyph"/>
@@ -55,30 +53,26 @@
                               </HBox>
                            </VBox>
 
-                           <FlowPane alignment="CENTER_LEFT" hgap="12.0" vgap="12.0" styleClass="finance-summary-grid">
+                           <FlowPane alignment="CENTER_LEFT" hgap="12.0" vgap="12.0" fx:id="summaryGrid" styleClass="finance-summary-grid">
                               <VBox prefWidth="214.0" spacing="6.0" styleClass="finance-summary-card, finance-summary-income">
-                                 <Label text="Bugünkü Gelir" styleClass="finance-summary-label" />
+                                 <Label text="Bugünkü gelir" styleClass="finance-summary-label"><graphic><FontIcon iconLiteral="mdi2a-arrow-bottom-left" iconSize="18"/></graphic></Label>
                                  <Label fx:id="todayIncomeLabel" styleClass="finance-summary-value, amount-positive" text="—" />
-                                 <Label text="Nakit ve tahsil edilen servisler" styleClass="finance-summary-caption" />
+                                 <Label text="Nakit ve tahsil edilen servisler" wrapText="true" styleClass="finance-summary-caption" />
                               </VBox>
                               <VBox prefWidth="214.0" spacing="6.0" styleClass="finance-summary-card, finance-summary-expense">
-                                 <Label text="Bugünkü Gider" styleClass="finance-summary-label" />
+                                 <Label text="Bugünkü gider" styleClass="finance-summary-label"><graphic><FontIcon iconLiteral="mdi2a-arrow-top-right" iconSize="18"/></graphic></Label>
                                  <Label fx:id="todayExpenseLabel" styleClass="finance-summary-value, amount-negative" text="—" />
-                                 <Label text="Kasa çıkışları ve faaliyet giderleri" styleClass="finance-summary-caption" />
+                                 <Label text="Kasa çıkışları ve faaliyet giderleri" wrapText="true" styleClass="finance-summary-caption" />
                               </VBox>
                               <VBox prefWidth="214.0" spacing="6.0" styleClass="finance-summary-card, finance-summary-net">
-                                 <Label text="%finance.net_cash" styleClass="finance-summary-label" />
+                                 <Label text="%finance.net_cash" styleClass="finance-summary-label"><graphic><FontIcon iconLiteral="mdi2w-wallet-outline" iconSize="18"/></graphic></Label>
                                  <Label fx:id="netCashLabel" text="—" styleClass="finance-summary-value, net-cash-value" />
-                                 <Label text="Günün gelir-gider farkı" styleClass="finance-summary-caption" />
+                                 <Label text="Günün gelir-gider farkı" wrapText="true" styleClass="finance-summary-caption" />
                               </VBox>
                            </FlowPane>
 
-                           <VBox spacing="3.0">
-                              <Label text="Günün Hareketleri" styleClass="section-heading" />
-                           </VBox>
-
                            <Label fx:id="ledgerStatus" wrapText="true" styleClass="empty-state" text="Günün hareketleri yükleniyor…" />
-                           <SplitPane fx:id="dailyLedger" visible="false" managed="false" dividerPositions="0.5" minHeight="220.0" prefHeight="430.0" styleClass="finance-ledger-split">
+                           <SplitPane fx:id="dailyLedger" visible="false" managed="false" dividerPositions="0.5" minHeight="220.0" prefHeight="300" styleClass="finance-ledger-split">
                               <items>
                                  <VBox spacing="10.0" styleClass="finance-ledger-card">
                                     <Label text="%finance.todays_expense" styleClass="finance-ledger-title" />
@@ -92,8 +86,8 @@
                                        <columns>
                                           <TableColumn fx:id="colTodayCategory" prefWidth="90.0" text="%table.category" />
                                           <TableColumn fx:id="colTodayDescription" prefWidth="120.0" text="%table.description" />
-                                          <TableColumn fx:id="colTodayAmount" prefWidth="80.0" text="%table.amount" />
-                                          <TableColumn fx:id="colTodayActions" text="%table.actions" prefWidth="120.0" />
+                                          <TableColumn fx:id="colTodayAmount" minWidth="94" prefWidth="100" text="%table.amount" />
+                                          <TableColumn fx:id="colTodayActions" minWidth="112" text="%table.actions" prefWidth="120.0" />
                                        </columns>
                                        <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY" /></columnResizePolicy>
                                     </TableView>
@@ -121,7 +115,7 @@
                            <HBox alignment="CENTER_RIGHT" spacing="12.0" styleClass="finance-close-day-bar">
                               <VBox spacing="2.0" HBox.hgrow="ALWAYS">
                                  <Label text="Günlük mutabakat" styleClass="finance-close-day-title" />
-                                 <Label text="Gelir ve giderlerin anlık özetini kaydeder. Açık günler 23:59'da otomatik kapatılır." styleClass="section-caption" />
+                                 <Label wrapText="true" text="Gelir ve giderlerin anlık özetini kaydeder. Açık günler 23:59'da otomatik kapatılır." styleClass="section-caption" />
                               </VBox>
                               <Button fx:id="closeDayButton" mnemonicParsing="false" onAction="#handleCloseDay"
                                       styleClass="button-secondary, btn-close-day" text="Mutabakatı Kaydet" />
@@ -137,14 +131,13 @@
                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="finance-page-scroll">
                   <content>
                      <VBox spacing="16.0" styleClass="finance-panel, finance-analytics-root">
-                        <padding><Insets bottom="20.0" left="16.0" right="16.0" top="16.0" /></padding>
                         <children>
                            <VBox spacing="3.0">
                               <Label text="Analiz ve Raporlama" styleClass="section-heading" />
                               <Label text="Son 30 günlük finansal hareketlerin sade özeti" styleClass="section-caption" />
                            </VBox>
 
-                           <FlowPane alignment="CENTER_LEFT" hgap="12.0" vgap="12.0" styleClass="finance-analytics-kpis">
+                           <FlowPane alignment="CENTER_LEFT" hgap="12.0" vgap="12.0" fx:id="analyticsGrid" styleClass="finance-analytics-kpis">
                               <VBox prefWidth="195.0" spacing="5.0" styleClass="analytics-kpi-card">
                                  <Label text="30 Günlük Gelir" styleClass="finance-summary-label" />
                                  <Label fx:id="analyticsIncomeLabel" text="—" styleClass="analytics-kpi-value, amount-positive" />
@@ -295,22 +288,22 @@
                               <VBox spacing="5.0" styleClass="finance-summary-card, current-account-summary-balance">
                                  <Label text="%current_account.current_balance" styleClass="finance-summary-label" />
                                  <Label fx:id="currentAccountDetailBalanceLabel" styleClass="finance-summary-value" />
-                                 <Label text="%current_account.current_balance.caption" styleClass="finance-summary-caption" />
+                                 <Label text="%current_account.current_balance.caption" wrapText="true" styleClass="finance-summary-caption" />
                               </VBox>
                               <VBox spacing="5.0" styleClass="finance-summary-card, current-account-summary-charge">
                                  <Label text="%current_account.total_charges" styleClass="finance-summary-label" />
                                  <Label fx:id="currentAccountTotalChargesLabel" styleClass="finance-summary-value" />
-                                 <Label text="%current_account.total_charges.caption" styleClass="finance-summary-caption" />
+                                 <Label text="%current_account.total_charges.caption" wrapText="true" styleClass="finance-summary-caption" />
                               </VBox>
                               <VBox spacing="5.0" styleClass="finance-summary-card, current-account-summary-payment">
                                  <Label text="%current_account.total_payments" styleClass="finance-summary-label" />
                                  <Label fx:id="currentAccountTotalPaymentsLabel" styleClass="finance-summary-value" />
-                                 <Label text="%current_account.total_payments.caption" styleClass="finance-summary-caption" />
+                                 <Label text="%current_account.total_payments.caption" wrapText="true" styleClass="finance-summary-caption" />
                               </VBox>
                               <VBox spacing="5.0" styleClass="finance-summary-card, current-account-summary-count">
                                  <Label text="%current_account.transaction_count" styleClass="finance-summary-label" />
                                  <Label fx:id="currentAccountTransactionCountLabel" styleClass="finance-summary-value" />
-                                 <Label text="%current_account.transaction_count.caption" styleClass="finance-summary-caption" />
+                                 <Label text="%current_account.transaction_count.caption" wrapText="true" styleClass="finance-summary-caption" />
                               </VBox>
                            </FlowPane>
 

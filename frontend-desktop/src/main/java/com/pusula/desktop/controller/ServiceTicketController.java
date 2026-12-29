@@ -13,6 +13,7 @@ import com.pusula.desktop.dto.UserDTO;
 import com.pusula.desktop.network.RetrofitClient;
 import com.pusula.desktop.util.AlertHelper;
 import com.pusula.desktop.util.NotificationHelper;
+import com.pusula.desktop.util.TableUiHelper;
 import com.pusula.desktop.util.ThemeHelper;
 import com.pusula.desktop.util.SessionManager;
 import javafx.application.Platform;
@@ -21,15 +22,18 @@ import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import org.controlsfx.control.textfield.TextFields;
+import org.kordamp.ikonli.javafx.FontIcon;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignA;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -79,7 +83,8 @@ public class ServiceTicketController {
     }
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Europe/Istanbul");
-    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd MMM yyyy HH:mm");
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.of("tr", "TR"));
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
     @FXML
     private TextField txtSearch;
@@ -90,13 +95,17 @@ public class ServiceTicketController {
     @FXML
     private ComboBox<TicketSort> sortComboBox;
     @FXML
-    private HBox filterChipContainer;
+    private FlowPane filterChipContainer;
+    @FXML
+    private HBox ticketColumns;
     @FXML
     private ListView<ServiceTicketDTO> ticketsListView;
     @FXML
     private Label resultCountLabel;
     @FXML
     private VBox emptyStateBox;
+    @FXML private Label emptyTitle;
+    @FXML private Label emptyHint;
     @FXML
     private StackPane loadingOverlay;
     @FXML
@@ -148,6 +157,8 @@ public class ServiceTicketController {
             chip.getStyleClass().add("filter-chip");
             chip.setUserData(filter);
             chip.setToggleGroup(filterToggleGroup);
+            // Keep the applied filter visible even when its chip is clicked again.
+            chip.setOnAction(event -> chip.setSelected(true));
             chip.selectedProperty().addListener((obs, wasSelected, isSelected) -> {
                 if (isSelected) {
                     currentFilter = filter;
@@ -174,6 +185,9 @@ public class ServiceTicketController {
         sortedList = new SortedList<>(filteredList);
         applySortOrder();
 
+        ticketColumns.visibleProperty().bind(ticketsListView.widthProperty().greaterThanOrEqualTo(760));
+        ticketColumns.managedProperty().bind(ticketColumns.visibleProperty());
+        ticketColumns.prefWidthProperty().bind(ticketsListView.widthProperty().multiply(0.39));
         ticketsListView.setItems(sortedList);
         ticketsListView.setCellFactory(listView -> new TicketCardCell());
         ticketsListView.setOnKeyPressed(event -> {
@@ -193,11 +207,11 @@ public class ServiceTicketController {
         emptyStateBox.setVisible(empty);
         emptyStateBox.setManaged(empty);
         ticketsListView.setVisible(!empty);
-        if (!hasValidDateRange()) {
-            resultCountLabel.setText("Başlangıç tarihi bitiş tarihinden sonra olamaz");
-        } else {
-            resultCountLabel.setText(sortedList.size() + " sonuç");
-        }
+        boolean validRange = hasValidDateRange();
+        emptyTitle.setText(validRange ? "Bu filtrede sonuç yok" : "Tarih aralığını kontrol edin");
+        emptyHint.setText(validRange ? "Başka bir durum seçebilir veya yeni servis işi açabilirsiniz."
+                : "Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+        resultCountLabel.setText(sortedList.size() + " sonuç");
         updateBulkAssignButton();
     }
 
@@ -211,34 +225,61 @@ public class ServiceTicketController {
 
     private class TicketCardCell extends ListCell<ServiceTicketDTO> {
         private final Label customerLabel = new Label();
+        private final Label numberLabel = new Label();
         private final Label descriptionLabel = new Label();
         private final Label dateLabel = new Label();
+        private final Label timeLabel = new Label();
         private final Label technicianLabel = new Label();
+        private final FontIcon technicianIcon = FontIcon.of(MaterialDesignA.ACCOUNT_OUTLINE, 17);
+        private final Label compactDetails = new Label();
         private final Label statusBadge = new Label();
-        private final HBox details = new HBox(12, dateLabel, technicianLabel);
-        private final VBox identity = new VBox(2, customerLabel, descriptionLabel);
-        private final StackPane status = new StackPane(statusBadge);
-        private final HBox card = new HBox(16, identity, details, status);
+        private final HBox card = new HBox();
 
         TicketCardCell() {
-            customerLabel.getStyleClass().add("ticket-card-customer");
-            descriptionLabel.getStyleClass().add("ticket-card-description");
-            dateLabel.getStyleClass().add("ticket-card-meta");
-            technicianLabel.getStyleClass().add("ticket-card-meta");
-            dateLabel.setPrefWidth(148);
-            technicianLabel.setPrefWidth(108);
-            identity.setMinWidth(0);
-            identity.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(identity, Priority.ALWAYS);
-            status.setMinWidth(90);
-            status.setAlignment(Pos.CENTER_LEFT);
-            card.setAlignment(Pos.CENTER_LEFT);
+            // Long descriptions should elide inside the row, never widen the virtual list.
+            setPrefWidth(0);
+            card.prefWidthProperty().bind(widthProperty());
             card.getStyleClass().add("ticket-card");
-            widthProperty().addListener((observable, before, after) -> {
-                boolean narrow = after.doubleValue() < 720;
-                if ((before.doubleValue() < 720) != narrow) layoutColumns(narrow);
-            });
-            layoutColumns(getWidth() < 720);
+            card.setAlignment(Pos.CENTER_LEFT);
+
+            customerLabel.getStyleClass().add("ticket-card-customer");
+            numberLabel.getStyleClass().add("ticket-number");
+            numberLabel.setMinWidth(Region.USE_PREF_SIZE);
+            HBox heading = new HBox(9, customerLabel, numberLabel);
+            heading.setAlignment(Pos.CENTER_LEFT);
+            descriptionLabel.getStyleClass().add("ticket-card-description");
+            compactDetails.getStyleClass().add("ticket-card-meta");
+            compactDetails.visibleProperty().bind(ticketColumns.visibleProperty().not());
+            compactDetails.managedProperty().bind(compactDetails.visibleProperty());
+            VBox identity = new VBox(3, heading, descriptionLabel, compactDetails);
+            identity.setMinWidth(0);
+            identity.setPrefWidth(0);
+            HBox.setHgrow(identity, Priority.ALWAYS);
+
+            dateLabel.getStyleClass().add("ticket-date");
+            timeLabel.getStyleClass().add("ticket-card-meta");
+            VBox appointment = new VBox(3, dateLabel, timeLabel);
+            appointment.getStyleClass().add("ticket-date-column");
+            technicianLabel.getStyleClass().add("ticket-tech-column");
+            technicianLabel.setGraphic(technicianIcon);
+            technicianLabel.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(appointment, Priority.ALWAYS);
+            HBox.setHgrow(technicianLabel, Priority.ALWAYS);
+            HBox details = new HBox(appointment, technicianLabel);
+            details.setAlignment(Pos.CENTER_LEFT);
+            details.getStyleClass().add("ticket-columns");
+            details.prefWidthProperty().bind(ticketColumns.prefWidthProperty());
+            details.visibleProperty().bind(ticketColumns.visibleProperty());
+            details.managedProperty().bind(details.visibleProperty());
+
+            Region dot = new Region();
+            dot.getStyleClass().add("status-dot");
+            statusBadge.setGraphic(dot);
+            StackPane status = new StackPane(statusBadge);
+            status.getStyleClass().add("ticket-status-column");
+            status.setAlignment(Pos.CENTER_LEFT);
+            FontIcon chevron = FontIcon.of(MaterialDesignC.CHEVRON_RIGHT, 18);
+            card.getChildren().addAll(identity, details, status, chevron);
             card.setOnMouseClicked(event -> {
                 if (event.getButton() != javafx.scene.input.MouseButton.PRIMARY || getItem() == null) return;
                 ticketsListView.getSelectionModel().select(getItem());
@@ -247,74 +288,43 @@ public class ServiceTicketController {
             });
         }
 
-        private void layoutColumns(boolean narrow) {
-            if (narrow) {
-                card.getChildren().remove(details);
-                if (!identity.getChildren().contains(details)) identity.getChildren().add(details);
-            } else {
-                identity.getChildren().remove(details);
-                if (!card.getChildren().contains(details)) card.getChildren().add(1, details);
-            }
-        }
-
         @Override
         protected void updateItem(ServiceTicketDTO ticket, boolean empty) {
             super.updateItem(ticket, empty);
+            setText(null);
             if (empty || ticket == null) {
                 setAccessibleText(null);
                 setGraphic(null);
-                setText(null);
                 return;
             }
 
-            customerLabel.setText(ticket.getCustomerName() != null ? ticket.getCustomerName() : "Müşteri #" + ticket.getId());
-            descriptionLabel.setText(ticket.getDescription() != null && !ticket.getDescription().isBlank()
-                    ? ticket.getDescription()
-                    : "—");
+            String name = value(ticket.getCustomerName());
+            customerLabel.setText(name.isBlank() ? "Müşteri" : name);
+            numberLabel.setText(ticket.getId() != null ? "#" + ticket.getId() : "");
+            String description = value(ticket.getDescription()).replaceAll("\\R+", " ").strip();
+            descriptionLabel.setText(description.isEmpty() ? "—" : description);
 
-            String tech = ticket.getAssignedTechnicianName();
-            String techLine = tech != null && !tech.isBlank() ? tech : "Atanmadı";
-            String dateLine = ticket.getScheduledDate() != null
-                    ? ticket.getScheduledDate().format(DATE_FMT)
-                    : "Tarih yok";
-            dateLabel.setText(dateLine);
-            technicianLabel.setText(techLine);
-            descriptionLabel.setText("#" + ticket.getId() + "  ·  " + descriptionLabel.getText());
-            applyStatusBadge(statusBadge, ticket.getStatus());
-            setAccessibleText(customerLabel.getText() + ", " + descriptionLabel.getText() + ", " + dateLine
-                    + ", " + techLine + ", " + statusBadge.getText());
+            String technician = value(ticket.getAssignedTechnicianName());
+            technicianLabel.setText(technician.isBlank() ? "Atanmadı" : technician);
+            technicianIcon.setIconCode(technician.isBlank()
+                    ? MaterialDesignA.ACCOUNT_CLOCK_OUTLINE : MaterialDesignA.ACCOUNT_OUTLINE);
+            LocalDateTime start = ticket.getScheduledDate();
+            LocalDateTime end = ticket.getScheduledEndDate();
+            String time = start != null ? start.format(TIME_FMT) : "";
+            if (start != null && end != null && start.toLocalDate().equals(end.toLocalDate())) {
+                time += " – " + end.format(TIME_FMT);
+            }
+            dateLabel.setText(start != null ? start.format(DATE_FMT) : "Tarih yok");
+            timeLabel.setText(time);
+            timeLabel.setManaged(!time.isEmpty());
+            compactDetails.setText(dateLabel.getText() + "  " + time + "  ·  " + technicianLabel.getText());
 
-
+            String status = value(ticket.getStatus()).trim().toUpperCase(Locale.ROOT);
+            TableUiHelper.applyStatusBadge(statusBadge, status.isEmpty() ? "—" : status, resourceBundle);
+            setAccessibleText(customerLabel.getText() + ", " + numberLabel.getText() + ", "
+                    + descriptionLabel.getText() + ", " + compactDetails.getText() + ", " + statusBadge.getText());
             setGraphic(card);
         }
-
-        private void applyStatusBadge(Label badge, String status) {
-            badge.getStyleClass().removeIf(c -> c.startsWith("status-badge"));
-            badge.getStyleClass().add("status-badge");
-            String normalized = status != null ? status.trim().toUpperCase(java.util.Locale.ROOT) : "";
-            switch (normalized) {
-                case "PENDING" -> badge.getStyleClass().add("status-badge-pending");
-                case "ASSIGNED" -> badge.getStyleClass().add("status-badge-assigned");
-                case "IN_PROGRESS" -> badge.getStyleClass().add("status-badge-in-progress");
-                case "COMPLETED" -> badge.getStyleClass().add("status-badge-completed");
-                case "CANCELLED" -> badge.getStyleClass().add("status-badge-cancelled");
-                default -> badge.getStyleClass().add("status-badge-pending");
-            }
-            badge.setText(translateStatus(normalized));
-        }
-
-
-    }
-
-    private String translateStatus(String status) {
-        return switch (status) {
-            case "PENDING" -> resourceBundle.getString("status.pending");
-            case "IN_PROGRESS" -> resourceBundle.getString("status.in_progress");
-            case "COMPLETED" -> resourceBundle.getString("status.completed");
-            case "CANCELLED" -> resourceBundle.getString("status.cancelled");
-            case "ASSIGNED" -> resourceBundle.getString("status.assigned");
-            default -> status != null && !status.isBlank() ? status : "—";
-        };
     }
 
     private String filterLabel(TicketFilter filter) {
@@ -441,7 +451,7 @@ public class ServiceTicketController {
         boolean show = SessionManager.isAdmin() && count > 0;
         btnBulkAssign.setVisible(show);
         btnBulkAssign.setManaged(show);
-        btnBulkAssign.setText("Toplu Atama (" + count + ")");
+        btnBulkAssign.setText("Toplu atama (" + count + ")");
     }
 
     private boolean isTodayInBusinessZone(LocalDateTime dateTime) {
@@ -480,6 +490,10 @@ public class ServiceTicketController {
 
     private void setupSmartSearch() {
         refreshSearchData();
+        String hint = txtSearch.getPromptText();
+        txtSearch.setTooltip(new Tooltip(hint));
+        txtSearch.promptTextProperty().bind(javafx.beans.binding.Bindings.when(txtSearch.widthProperty().lessThan(275))
+                .then("İş ara").otherwise(hint));
         txtSearch.textProperty().addListener((observable, oldValue, newValue) -> {
             selectedSuggestion = null;
             updateFilters();

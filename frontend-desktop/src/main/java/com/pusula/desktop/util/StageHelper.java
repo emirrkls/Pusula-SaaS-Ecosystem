@@ -12,7 +12,7 @@ public class StageHelper {
 
     static {
         try {
-            appIcon = new Image(StageHelper.class.getResourceAsStream("/app.png"));
+            appIcon = new Image(StageHelper.class.getResourceAsStream("/pusula-mark.png"));
         } catch (Exception e) {
             System.err.println("Could not load application icon: " + e.getMessage());
         }

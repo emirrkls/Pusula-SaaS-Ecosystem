@@ -62,6 +62,7 @@ public class BusinessAssetController {
 
     @FXML
     public void initialize() {
+        TableUiHelper.fitColumnsWhenPossible(assetTable);
         configureColumns();
         filteredAssets = new FilteredList<>(assets, item -> true);
         SortedList<BusinessAssetDTO> sorted = new SortedList<>(filteredAssets);

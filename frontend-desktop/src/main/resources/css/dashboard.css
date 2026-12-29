@@ -1,0 +1,204 @@
+/* The date and data freshness belong to the view. The shell supplies the page title. */
+.dashboard { -fx-spacing: 18; -fx-padding: 2 0 4; }
+.compact-ui .dashboard { -fx-spacing: 14; }
+.dashboard .dashboard-date {
+    -fx-text-fill: -pusula-navy;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-graphic-text-gap: 8;
+}
+.dashboard .dashboard-date .ikonli-font-icon { -fx-icon-color: -pusula-primary; }
+.dashboard .section-caption .ikonli-font-icon { -fx-icon-color: -pusula-text-muted; }
+.dashboard .section-caption { -fx-graphic-text-gap: 6; }
+
+.dashboard .dashboard-metric, .dashboard .dashboard-panel {
+    -fx-background-color: -pusula-surface;
+    -fx-border-color: -pusula-line;
+    -fx-border-width: 1;
+    -fx-background-radius: 16;
+    -fx-border-radius: 16;
+}
+.dashboard .dashboard-metric {
+    -fx-alignment: TOP_LEFT;
+    -fx-cursor: hand;
+    -fx-padding: 16 16 12;
+    -fx-spacing: 6;
+    -fx-min-width: 0;
+}
+.dashboard .dashboard-metric:hover, .dashboard .dashboard-metric:focused {
+    -fx-border-color: -pusula-accent;
+}
+.dashboard .dashboard-metric:pressed { -fx-background-color: -pusula-surface-muted; }
+.compact-ui .dashboard .dashboard-metric { -fx-padding: 13 11 10; -fx-spacing: 4; }
+.compact-ui .dashboard .metric-caption { -fx-font-size: 13px; }
+.dashboard .metric-caption { -fx-font-size: 14px; -fx-text-fill: -pusula-text-muted; }
+.dashboard .metric-value {
+    -fx-font-size: 32px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pusula-navy;
+}
+.dashboard .metric-icon, .dashboard .dashboard-empty-icon {
+    -fx-alignment: CENTER;
+    -fx-min-width: 38;
+    -fx-min-height: 38;
+    -fx-background-radius: 12;
+}
+.dashboard .metric-tickets { -fx-background-color: -pusula-selected; }
+.dashboard .metric-tickets .ikonli-font-icon { -fx-icon-color: -pusula-primary; }
+.dashboard .metric-assignments { -fx-background-color: -pusula-warning-soft; }
+.dashboard .metric-assignments .ikonli-font-icon { -fx-icon-color: -pusula-warning; }
+.dashboard .metric-stock { -fx-background-color: -pusula-danger-soft; }
+.dashboard .metric-stock .ikonli-font-icon { -fx-icon-color: -pusula-danger; }
+.dashboard .metric-proposals { -fx-background-color: -pusula-violet-soft; }
+.dashboard .metric-proposals .ikonli-font-icon { -fx-icon-color: -pusula-violet; }
+.dashboard .dashboard-empty-icon { -fx-background-color: -pusula-surface-muted; }
+.dashboard .dashboard-empty-icon .ikonli-font-icon { -fx-icon-color: -pusula-text-muted; }
+
+.dashboard .dashboard-alert-critical, .dashboard .dashboard-alert-warning {
+    -fx-background-color: -pusula-warning-soft;
+    -fx-text-fill: -pusula-warning;
+    -fx-font-size: 13px;
+    -fx-underline: false;
+    -fx-graphic-text-gap: 9;
+    -fx-padding: 11 14;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-border-color: transparent;
+}
+.dashboard .dashboard-alert-critical:hover, .dashboard .dashboard-alert-critical:focused {
+    -fx-border-color: -pusula-warning;
+}
+.dashboard .dashboard-alert-critical .ikonli-font-icon,
+.dashboard .dashboard-alert-warning .ikonli-font-icon { -fx-icon-color: -pusula-warning; }
+
+.dashboard .dashboard-workspace { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 0; }
+.dashboard .dashboard-workspace > .split-pane-divider { -fx-background-color: transparent; -fx-padding: 8; }
+.dashboard .dashboard-workspace > .split-pane-divider > .horizontal-grabber,
+.dashboard .dashboard-workspace > .split-pane-divider > .vertical-grabber { -fx-background-color: -pusula-border; }
+.dashboard .dashboard-workspace > .split-pane-divider:hover {
+    -fx-background-color: -pusula-border;
+    -fx-background-radius: 6;
+    -fx-background-insets: 6;
+}
+.dashboard .dashboard-panel { -fx-padding: 20; -fx-min-width: 360; -fx-min-height: 200; }
+.compact-ui .dashboard .dashboard-panel { -fx-padding: 14; -fx-min-width: 350; }
+.dashboard .dashboard-heading { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -pusula-navy; }
+.dashboard .dashboard-period, .dashboard .agenda-count {
+    -fx-font-size: 12px;
+    -fx-background-radius: 9;
+    -fx-background-color: -pusula-surface-muted;
+    -fx-text-fill: -pusula-text-muted;
+    -fx-padding: 5 10;
+}
+.dashboard .agenda-count {
+    -fx-background-color: -pusula-selected;
+    -fx-text-fill: -pusula-primary;
+    -fx-font-weight: bold;
+}
+
+/* Plot, points and key share the series colour assigned by JavaFX. */
+.dashboard .performance-plot, .dashboard .performance-plot .chart-plot-background {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.dashboard .performance-plot .chart-content { -fx-padding: 12 0 4; }
+.dashboard .performance-plot .axis {
+    -fx-border-color: transparent;
+    -fx-tick-label-fill: -pusula-text-muted;
+    -fx-tick-label-font: 12px "Segoe UI";
+}
+.dashboard .performance-plot .chart-horizontal-grid-lines {
+    -fx-stroke: -pusula-line;
+    -fx-stroke-dash-array: 4 4;
+}
+.dashboard .default-color0 { -series-tone: -pusula-accent; }
+.dashboard .default-color1 { -series-tone: -pusula-violet; }
+.dashboard .default-color2 { -series-tone: #D68A27; }
+.dashboard .default-color3 { -series-tone: #3CA580; }
+.dashboard .default-color4 { -series-tone: #DA5976; }
+.dashboard .default-color5 { -series-tone: #5285DB; }
+.dashboard .default-color6 { -series-tone: #AE718E; }
+.dashboard .default-color7 { -series-tone: -pusula-navy; }
+.dashboard .performance-plot .chart-series-line {
+    -fx-stroke: -series-tone;
+    -fx-stroke-width: 2.8;
+    -fx-stroke-line-join: round;
+    -fx-stroke-line-cap: round;
+    -fx-effect: null;
+}
+.dashboard .performance-plot .chart-line-symbol {
+    -fx-background-color: -series-tone, -pusula-surface;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 8;
+    -fx-padding: 4;
+}
+.dashboard .performance-plot .chart-line-symbol:hover {
+    -fx-background-color: -series-tone;
+    -fx-background-insets: -2;
+}
+.dashboard .performance-plot .chart-series-line:muted,
+.dashboard .performance-plot .chart-line-symbol:muted { -fx-opacity: 0.15; }
+.dashboard .performance-key, .dashboard .performance-key > .viewport {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+}
+.dashboard .performance-key {
+    -fx-border-color: -pusula-line transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 12 0 0;
+}
+.dashboard .performance-key .label { -fx-text-fill: -pusula-text-muted; -fx-font-size: 13px; }
+.dashboard .performance-key .performance-total { -fx-text-fill: -pusula-navy; -fx-font-weight: bold; }
+.dashboard .performance-technician:focused .label,
+.dashboard .performance-technician:hover .label { -fx-text-fill: -pusula-primary; -fx-underline: true; }
+.dashboard .performance-dot {
+    -fx-background-color: -series-tone;
+    -fx-min-width: 10;
+    -fx-min-height: 10;
+    -fx-max-height: 10;
+    -fx-background-radius: 5;
+}
+
+/* A virtualized list keeps the time rail aligned even when names are long. */
+.dashboard .agenda-panel { -fx-padding: 20 14 12; }
+.compact-ui .dashboard .agenda-panel { -fx-padding: 14 8 8; }
+.dashboard .agenda-panel > .agenda-heading { -fx-padding: 0 6; }
+.dashboard .agenda-timeline, .dashboard .agenda-timeline .list-cell {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-border-width: 0;
+}
+.dashboard .agenda-entry {
+    -fx-padding: 0 4;
+    -fx-background-radius: 10;
+    -fx-cursor: hand;
+}
+.dashboard .agenda-entry:hover { -fx-background-color: -pusula-surface-muted; }
+.dashboard .agenda-timeline .list-cell:filled:selected .agenda-entry { -fx-background-color: -pusula-selected; }
+.dashboard .agenda-slot { -fx-min-width: 86; -fx-alignment: CENTER; }
+.dashboard .agenda-time { -fx-font-size: 16px; -fx-text-fill: -pusula-navy; -fx-font-weight: bold; }
+.dashboard .agenda-entry .status-badge { -fx-font-size: 11px; -fx-padding: 2 8; }
+.dashboard .agenda-rail {
+    -fx-background-color: -pusula-line;
+    -fx-min-width: 2;
+    -fx-max-width: 2;
+}
+.dashboard .agenda-marker {
+    -fx-background-color: -pusula-selected, -pusula-accent;
+    -fx-background-insets: 0, 3;
+    -fx-background-radius: 7;
+    -fx-min-width: 13;
+    -fx-min-height: 13;
+}
+.dashboard .agenda-customer { -fx-text-fill: -pusula-text; -fx-font-size: 14px; -fx-font-weight: bold; }
+.dashboard .agenda-technician { -fx-text-fill: -pusula-text-muted; -fx-font-size: 13px; }
+.dashboard .agenda-entry .icon-button {
+    -fx-padding: 0;
+    -fx-min-width: 30;
+    -fx-min-height: 30;
+    -fx-background-radius: 9;
+}
+.dashboard .agenda-entry .icon-button:hover { -fx-background-color: -pusula-selected; }
+.dashboard .agenda-entry .agenda-contact .ikonli-font-icon { -fx-icon-color: -pusula-primary; }

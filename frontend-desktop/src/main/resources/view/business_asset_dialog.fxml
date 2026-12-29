@@ -4,12 +4,17 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <VBox spacing="14.0" styleClass="dialog-root" xmlns="http://javafx.com/javafx/21"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="com.pusula.desktop.controller.BusinessAssetDialogController">
     <padding><Insets bottom="20" left="20" right="20" top="20" /></padding>
-    <Label fx:id="titleLabel" styleClass="dialog-title" text="Takım / Demirbaş Ekle" />
+    <Label fx:id="titleLabel" styleClass="dialog-title" text="Takım / Demirbaş Ekle">
+        <graphic>
+            <StackPane styleClass="form-heading-icon"><FontIcon iconLiteral="mdi2t-toolbox-outline"/></StackPane>
+        </graphic>
+    </Label>
 
     <GridPane hgap="14" vgap="10">
         <columnConstraints>

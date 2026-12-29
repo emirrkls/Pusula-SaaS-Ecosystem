@@ -1,232 +1,184 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.ComboBox?>
-<?import javafx.scene.control.DatePicker?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.Tab?>
-<?import javafx.scene.control.TabPane?>
-<?import javafx.scene.control.TableColumn?>
-<?import javafx.scene.control.TableView?>
-<?import javafx.scene.control.TextArea?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.FlowPane?>
-<?import javafx.scene.layout.Region?>
-<?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<VBox prefHeight="600.0" prefWidth="800.0" spacing="16.0" styleClass="dialog-root" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.pusula.desktop.controller.TicketDetailsController">
-   <padding>
-      <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
-   </padding>
-   <children>
-      <HBox alignment="CENTER_LEFT" spacing="20.0" styleClass="detail-header">
-         <children>
-            <Label styleClass="dialog-title" text="%ticket.details.title" />
-            <Label fx:id="lblStatus" styleClass="page-subtitle" text="STATUS" />
-            <Label fx:id="lblJobType" styleClass="page-subtitle" />
-            <Region HBox.hgrow="ALWAYS" />
-            <Button fx:id="btnChangeStatus" mnemonicParsing="false" onAction="#handleChangeStatus" styleClass="btn-primary" text="%ticket.change.status" visible="false" managed="false"/>
-         </children>
-      </HBox>
-      
-      <!-- Parent Ticket Link -->
-      <Label fx:id="lblParentLink" managed="false" styleClass="link-label" text="" underline="true" visible="false" />
-      
-      <!-- Customer Information Card -->
-      <VBox spacing="8.0" styleClass="ticket-details-panel">
-         <padding>
-            <Insets bottom="15.0" left="15.0" right="15.0" top="15.0" />
-         </padding>
-         <children>
-            <Label styleClass="section-title" text="%ticket.customer_info" />
-            <FlowPane hgap="32.0" vgap="12.0">
-               <children>
-                  <VBox spacing="5.0">
+<VBox prefHeight="660" prefWidth="940" styleClass="dialog-root, ticket-detail" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.pusula.desktop.controller.TicketDetailsController">
+   <HBox alignment="CENTER_LEFT" spacing="12" styleClass="detail-header">
+      <StackPane styleClass="form-heading-icon"><FontIcon iconLiteral="mdi2c-clipboard-text-outline" iconSize="23"/></StackPane>
+      <Label fx:id="ticketTitle" styleClass="dialog-title" text="%ticket.details.title"/>
+      <Label fx:id="lblStatus">
+         <graphic><Region styleClass="status-dot"/></graphic>
+      </Label>
+      <Label fx:id="lblJobType" styleClass="muted-label"/>
+      <Region HBox.hgrow="ALWAYS"/>
+      <Button fx:id="btnChangeStatus" onAction="#handleChangeStatus" styleClass="btn-secondary" text="%ticket.change.status" visible="false" managed="false"/>
+   </HBox>
+   <Label fx:id="lblParentLink" managed="false" styleClass="link-label" underline="true" visible="false"/>
+
+   <GridPane hgap="20" styleClass="ticket-details-panel, ticket-contact">
+      <columnConstraints>
+         <ColumnConstraints percentWidth="30"/>
+         <ColumnConstraints percentWidth="27"/>
+         <ColumnConstraints percentWidth="43"/>
+      </columnConstraints>
+      <VBox spacing="5">
+         <Label styleClass="field-label" text="%ticket.customer">
+            <graphic><FontIcon iconLiteral="mdi2a-account-outline" iconSize="16"/></graphic>
+         </Label>
+         <Label fx:id="lblCustomerName" styleClass="field-value" wrapText="true"/>
+      </VBox>
+      <VBox spacing="5" GridPane.columnIndex="1">
+         <Label styleClass="field-label" text="%ticket.customer_phone">
+            <graphic><FontIcon iconLiteral="mdi2p-phone-outline" iconSize="16"/></graphic>
+         </Label>
+         <HBox alignment="TOP_LEFT" spacing="7">
+            <Label fx:id="lblCustomerPhone" styleClass="field-value" wrapText="true"/>
+            <Button fx:id="btnWhatsApp" onAction="#handleWhatsAppClick" styleClass="btn-whatsapp-icon"/>
+         </HBox>
+      </VBox>
+      <VBox spacing="5" GridPane.columnIndex="2">
+         <Label styleClass="field-label" text="%ticket.customer_address">
+            <graphic><FontIcon iconLiteral="mdi2m-map-marker-outline" iconSize="16"/></graphic>
+         </Label>
+         <Label fx:id="lblCustomerAddress" styleClass="field-value" wrapText="true"/>
+      </VBox>
+   </GridPane>
+
+   <TabPane minHeight="260" tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
+      <Tab text="%ticket.tab.details">
+         <graphic><FontIcon iconLiteral="mdi2f-file-document-outline" iconSize="16"/></graphic>
+         <ScrollPane fitToWidth="true" styleClass="scroll-pane-transparent">
+            <VBox spacing="14" styleClass="ticket-tab-content">
+               <FlowPane fx:id="financialSummary" managed="false" hgap="12.0" vgap="10.0" styleClass="ticket-financial-summary" visible="false">
                      <children>
-                        <Label styleClass="field-label" text="%customer.name" />
-                        <Label fx:id="lblCustomerName" styleClass="field-value" text="-" />
+                        <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="%ticket.financial.parts"/><Label fx:id="lblPartsTotal" styleClass="ticket-summary-value"/></VBox>
+                        <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="%ticket.financial.labor"/><Label fx:id="lblLaborFee" styleClass="ticket-summary-value"/></VBox>
+                        <VBox fx:id="discountSummaryBox" styleClass="ticket-summary-card"><Label styleClass="field-label" text="İskonto"/><Label fx:id="lblDiscountAmount" styleClass="ticket-summary-value"/></VBox>
+                        <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="Fiş Toplamı"/><Label fx:id="lblInvoiceTotal" styleClass="ticket-summary-value"/></VBox>
+                        <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="Tahsil Edilen"/><Label fx:id="lblCollectedAmount" styleClass="ticket-summary-value-success"/></VBox>
+                        <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="%ticket.financial.customer_current"/><Label fx:id="lblOutstandingAmount" styleClass="ticket-summary-value-warning"/></VBox>
+                        <VBox styleClass="ticket-summary-card"><Label fx:id="lblBillingPartyAmountTitle" styleClass="field-label" text="%ticket.financial.organization"/><Label fx:id="lblBillingPartyAmount" styleClass="ticket-summary-value-warning"/></VBox>
+                        <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="Ödeme Yöntemi"/><Label fx:id="lblPaymentMethod" styleClass="ticket-summary-value"/></VBox>
+                        <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="Kapanış Tarihi"/><Label fx:id="lblCompletionDate" styleClass="ticket-summary-value"/></VBox>
                      </children>
+                  </FlowPane>
+               <GridPane hgap="20">
+                  <columnConstraints>
+                     <ColumnConstraints percentWidth="59"/>
+                     <ColumnConstraints percentWidth="41"/>
+                  </columnConstraints>
+                  <VBox spacing="8" minWidth="0">
+                     <Label styleClass="field-label" text="%ticket.description"/>
+                     <TextArea fx:id="txtDescription" editable="false" accessibleText="%ticket.description" prefHeight="68" minWidth="0" wrapText="true"/>
+                     <Label styleClass="field-label" text="%ticket.notes"/>
+                     <TextArea fx:id="txtNotes" accessibleText="%ticket.notes" prefHeight="68" minWidth="0" wrapText="true"/>
+                     <VBox fx:id="technicianPrivateNoteBox" managed="false" spacing="6" visible="false">
+                        <Label styleClass="field-label" text="%ticket.technician_private_note"/>
+                        <TextArea fx:id="txtTechnicianPrivateNote" editable="false" accessibleText="%ticket.technician_private_note" prefHeight="68" minWidth="0" wrapText="true"/>
+                        <Label styleClass="muted-label" text="%ticket.technician_private_note_hint" wrapText="true"/>
+                     </VBox>
+                     <Button fx:id="btnSaveNotes" onAction="#handleSaveNotes" styleClass="btn-secondary" text="%ticket.save.notes"/>
                   </VBox>
-                  <VBox spacing="5.0">
-                     <children>
-                        <Label styleClass="field-label" text="%ticket.customer_phone" />
-                        <HBox alignment="CENTER_LEFT" spacing="5.0">
-                           <children>
-                              <Label fx:id="lblCustomerPhone" styleClass="field-value" text="-" />
-                              <Button fx:id="btnWhatsApp" mnemonicParsing="false" onAction="#handleWhatsAppClick" styleClass="btn-whatsapp-icon" />
-                           </children>
+                  <VBox spacing="14" minWidth="0" GridPane.columnIndex="1">
+                     <VBox spacing="12" styleClass="ticket-details-panel, ticket-schedule">
+                        <Label text="Randevu ve atama" styleClass="section-heading">
+                           <graphic><FontIcon iconLiteral="mdi2c-calendar-month-outline" iconSize="19"/></graphic>
+                        </Label>
+                        <VBox spacing="5">
+                           <Label styleClass="field-label" text="Randevu tarihi"/>
+                           <DatePicker fx:id="assignmentDatePicker" accessibleText="Randevu tarihi" maxWidth="Infinity"/>
+                        </VBox>
+                        <HBox spacing="10">
+                           <VBox spacing="5" prefWidth="0" HBox.hgrow="ALWAYS">
+                              <Label text="Başlangıç" styleClass="field-label"/>
+                              <ComboBox fx:id="assignmentStartTime" maxWidth="Infinity" accessibleText="Başlangıç saati"/>
+                           </VBox>
+                           <VBox spacing="5" prefWidth="0" HBox.hgrow="ALWAYS">
+                              <Label text="Bitiş" styleClass="field-label"/>
+                              <ComboBox fx:id="assignmentEndTime" maxWidth="Infinity" accessibleText="Bitiş saati"/>
+                           </VBox>
                         </HBox>
-                     </children>
+                        <VBox spacing="5">
+                           <Label text="Teknisyen" styleClass="field-label"/>
+                           <ComboBox fx:id="comboTechnician" minWidth="0" maxWidth="Infinity" promptText="%ticket.select.technician" accessibleText="%ticket.select.technician"/>
+                        </VBox>
+                        <Button fx:id="btnAssign" maxWidth="Infinity" onAction="#handleAssign" styleClass="btn-primary" text="%ticket.assign.technician"/>
+                     </VBox>
+                     <Button fx:id="btnMaintenance" onAction="#editMaintenance" maxWidth="Infinity"
+                             styleClass="btn-secondary" text="İş türü ve sonraki bakım"/>
+                     <VBox fx:id="workProgressBox" managed="false" spacing="5" styleClass="ticket-details-panel" visible="false">
+                        <Label fx:id="lblWorkProgressReason" styleClass="section-heading" wrapText="true"/>
+                        <Label fx:id="lblWorkProgressNote" styleClass="muted-label" wrapText="true"/>
+                     </VBox>
                   </VBox>
-                  <VBox prefWidth="320.0" spacing="5.0">
-                     <children>
-                        <Label styleClass="field-label" text="%ticket.customer_address" />
-                        <Label fx:id="lblCustomerAddress" styleClass="field-value" text="-" wrapText="true" />
-                     </children>
-                  </VBox>
-               </children>
-            </FlowPane>
-         </children>
-      </VBox>
+               </GridPane>
+            </VBox>
+         </ScrollPane>
+      </Tab>
+      <Tab fx:id="partsTab" text="%ticket.used.parts">
+         <graphic><FontIcon iconLiteral="mdi2w-wrench-outline" iconSize="16"/></graphic>
+         <VBox spacing="12" styleClass="ticket-tab-content">
+            <HBox alignment="CENTER_RIGHT">
+               <Button fx:id="btnAddPart" onAction="#handleAddPart" styleClass="btn-secondary" text="%btn.add_part">
+                  <graphic><FontIcon iconLiteral="mdi2p-plus" iconSize="18"/></graphic>
+               </Button>
+            </HBox>
+            <ScrollPane fitToWidth="true" styleClass="scroll-pane-transparent" maxHeight="175"
+                        fx:id="quoteScroll">
+               <VBox fx:id="quoteLinePane" spacing="6"/>
+            </ScrollPane>
+            <TableView fx:id="partsTable" minHeight="100" styleClass="premium-table, bordered-table" VBox.vgrow="ALWAYS">
+               <placeholder><Label text="Bu servis işine henüz parça eklenmedi." styleClass="muted-label"/></placeholder>
+               <columns>
+                  <TableColumn fx:id="colPartName" prefWidth="330" text="%ticket.part.name"/>
+                  <TableColumn fx:id="colQuantity" prefWidth="120" text="%ticket.quantity"/>
+                  <TableColumn fx:id="colPrice" prefWidth="140" text="%ticket.price"/>
+                  <TableColumn fx:id="colPartActions" minWidth="220" prefWidth="225" text="%table.actions"/>
+               </columns>
+               <columnResizePolicy><TableView fx:constant="UNCONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+            </TableView>
+         </VBox>
+      </Tab>
+      <Tab fx:id="expensesTab" text="%ticket.external_expenses">
+         <graphic><FontIcon iconLiteral="mdi2w-wallet-outline" iconSize="16"/></graphic>
+         <VBox spacing="12" styleClass="ticket-tab-content">
+            <HBox alignment="CENTER_RIGHT">
+               <Button fx:id="btnAddExpense" onAction="#handleAddExpense" styleClass="btn-secondary" text="%ticket.expense.add.title">
+                  <graphic><FontIcon iconLiteral="mdi2p-plus" iconSize="18"/></graphic>
+               </Button>
+            </HBox>
+            <TableView fx:id="expensesTable" minHeight="100" styleClass="premium-table, bordered-table" VBox.vgrow="ALWAYS">
+               <placeholder><Label text="Bu servis işine henüz dış gider eklenmedi." styleClass="muted-label"/></placeholder>
+               <columns>
+                  <TableColumn fx:id="colExpenseDescription" prefWidth="330" text="%table.description"/>
+                  <TableColumn fx:id="colExpenseSupplier" prefWidth="210" text="%ticket.external_expense_supplier"/>
+                  <TableColumn fx:id="colExpenseAmount" prefWidth="140" text="%table.amount"/>
+                  <TableColumn fx:id="colExpenseActions" minWidth="130" prefWidth="154" text="%table.actions"/>
+               </columns>
+               <columnResizePolicy><TableView fx:constant="UNCONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+            </TableView>
+         </VBox>
+      </Tab>
+      <Tab text="%ticket.tab.history">
+         <graphic><FontIcon iconLiteral="mdi2h-history" iconSize="16"/></graphic>
+         <ScrollPane fitToWidth="true" styleClass="scroll-pane-transparent">
+            <VBox fx:id="timelineContainer" spacing="12" styleClass="timeline-container, ticket-tab-content"/>
+         </ScrollPane>
+      </Tab>
+   </TabPane>
 
-      <FlowPane fx:id="financialSummary" managed="false" hgap="12.0" vgap="10.0" styleClass="ticket-financial-summary" visible="false">
-         <children>
-            <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="%ticket.financial.parts"/><Label fx:id="lblPartsTotal" styleClass="ticket-summary-value"/></VBox>
-            <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="%ticket.financial.labor"/><Label fx:id="lblLaborFee" styleClass="ticket-summary-value"/></VBox>
-            <VBox fx:id="discountSummaryBox" styleClass="ticket-summary-card"><Label styleClass="field-label" text="İskonto"/><Label fx:id="lblDiscountAmount" styleClass="ticket-summary-value"/></VBox>
-            <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="Fiş Toplamı"/><Label fx:id="lblInvoiceTotal" styleClass="ticket-summary-value"/></VBox>
-            <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="Tahsil Edilen"/><Label fx:id="lblCollectedAmount" styleClass="ticket-summary-value-success"/></VBox>
-            <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="%ticket.financial.customer_current"/><Label fx:id="lblOutstandingAmount" styleClass="ticket-summary-value-warning"/></VBox>
-            <VBox styleClass="ticket-summary-card"><Label fx:id="lblBillingPartyAmountTitle" styleClass="field-label" text="%ticket.financial.organization"/><Label fx:id="lblBillingPartyAmount" styleClass="ticket-summary-value-warning"/></VBox>
-            <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="Ödeme Yöntemi"/><Label fx:id="lblPaymentMethod" styleClass="ticket-summary-value"/></VBox>
-            <VBox styleClass="ticket-summary-card"><Label styleClass="field-label" text="Kapanış Tarihi"/><Label fx:id="lblCompletionDate" styleClass="ticket-summary-value"/></VBox>
-         </children>
-      </FlowPane>
-      
-      <TabPane minHeight="220" tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
-         <tabs>
-            <Tab text="%ticket.tab.details">
-               <content>
-                  <ScrollPane fitToWidth="true" styleClass="scroll-pane-transparent">
-                     <content>
-                        <VBox spacing="15.0">
-                           <padding>
-                              <Insets bottom="10.0" left="10.0" right="10.0" top="15.0" />
-                           </padding>
-                           <children>
-                              <FlowPane hgap="20.0" prefWrapLength="760.0" vgap="16.0">
-                                 <children>
-                                    <VBox prefWidth="430.0" spacing="10.0">
-                                       <children>
-                                          <Label styleClass="muted-label" text="%ticket.description" />
-                                          <TextArea fx:id="txtDescription" editable="false" prefHeight="70.0" wrapText="true" />
-                                          <Label styleClass="muted-label" text="%ticket.notes" />
-                                          <TextArea fx:id="txtNotes" prefHeight="70.0" wrapText="true" />
-                                          <Button fx:id="btnSaveNotes" mnemonicParsing="false" onAction="#handleSaveNotes" styleClass="btn-secondary" text="%ticket.save.notes" />
-                                          <VBox fx:id="technicianPrivateNoteBox" managed="false" spacing="5.0" styleClass="ticket-details-panel" visible="false">
-                                             <children>
-                                                <Label styleClass="section-heading" text="%ticket.technician_private_note" />
-                                                <TextArea fx:id="txtTechnicianPrivateNote" editable="false" prefHeight="72.0" wrapText="true" />
-                                                <Label styleClass="muted-label" text="%ticket.technician_private_note_hint" wrapText="true" />
-                                             </children>
-                                          </VBox>
-                                          <VBox fx:id="workProgressBox" managed="false" spacing="5.0" styleClass="ticket-details-panel" visible="false">
-                                             <children>
-                                                <Label fx:id="lblWorkProgressReason" styleClass="section-heading" wrapText="true" />
-                                                <Label fx:id="lblWorkProgressNote" styleClass="muted-label" wrapText="true" />
-                                             </children>
-                                          </VBox>
-                                       </children>
-                                    </VBox>
-                                    
-                                    <VBox prefWidth="280.0" spacing="10.0">
-                                       <children>
-                                          <Label styleClass="muted-label" text="%ticket.assign.technician" />
-                                          <DatePicker fx:id="assignmentDatePicker" maxWidth="1.7976931348623157E308" />
-                                          <HBox spacing="8.0">
-                                             <children>
-                                                <ComboBox fx:id="assignmentStartTime" promptText="%filter.start_date" HBox.hgrow="ALWAYS" />
-                                                <ComboBox fx:id="assignmentEndTime" promptText="%filter.end_date" HBox.hgrow="ALWAYS" />
-                                             </children>
-                                          </HBox>
-                                          <HBox spacing="10.0">
-                                             <children>
-                                                <ComboBox fx:id="comboTechnician" prefWidth="180.0" promptText="%ticket.select.technician" />
-                                                <Button fx:id="btnAssign" minWidth="70.0" mnemonicParsing="false" onAction="#handleAssign" prefWidth="80.0" styleClass="btn-primary" text="%btn.assign" />
-                                             </children>
-                                          </HBox>
-                                       </children>
-                                    </VBox>
-                                 </children>
-                              </FlowPane>
-                              
-                              <VBox spacing="10.0">
-                                 <children>
-                                    <HBox alignment="CENTER_LEFT" spacing="10.0">
-                                       <children>
-                                          <Label styleClass="section-heading" text="%ticket.used.parts" />
-                                          <Button fx:id="btnAddPart" mnemonicParsing="false" onAction="#handleAddPart" styleClass="btn-success" text="%ticket.add.part" />
-                                       </children>
-                                    </HBox>
-                                    <VBox fx:id="quoteLinePane" spacing="6"/>
-                                    <TableView fx:id="partsTable" minHeight="100.0" prefHeight="120.0" styleClass="premium-table, bordered-table">
-                                       <columns>
-                                          <TableColumn fx:id="colPartName" prefWidth="250.0" text="%ticket.part.name" />
-                                          <TableColumn fx:id="colQuantity" prefWidth="80.0" text="%ticket.quantity" />
-                                          <TableColumn fx:id="colPrice" prefWidth="100.0" text="%ticket.price" />
-                                          <TableColumn fx:id="colPartActions" minWidth="220.0" prefWidth="225.0" text="%table.actions" />
-                                       </columns>
-                                       <columnResizePolicy>
-                                          <TableView fx:constant="UNCONSTRAINED_RESIZE_POLICY" />
-                                       </columnResizePolicy>
-                                    </TableView>
-                                 </children>
-                              </VBox>
-                              
-                              <!-- External Expenses Section -->
-                              <VBox spacing="10.0">
-                                 <children>
-                                    <HBox alignment="CENTER_LEFT" spacing="10.0">
-                                       <children>
-                                          <Label styleClass="section-heading" text="%ticket.external_expenses" />
-                                          <Button fx:id="btnAddExpense" mnemonicParsing="false" onAction="#handleAddExpense" styleClass="btn-warning" text="%ticket.external_expense_add" />
-                                       </children>
-                                    </HBox>
-                                    <TableView fx:id="expensesTable" minHeight="100.0" prefHeight="120.0" styleClass="premium-table, bordered-table">
-                                       <columns>
-                                          <TableColumn fx:id="colExpenseDescription" prefWidth="240.0" text="%table.description" />
-                                          <TableColumn fx:id="colExpenseSupplier" prefWidth="170.0" text="%ticket.external_expense_supplier" />
-                                          <TableColumn fx:id="colExpenseAmount" prefWidth="120.0" text="%table.amount" />
-                                          <TableColumn fx:id="colExpenseActions" minWidth="110.0" prefWidth="125.0" text="%table.actions" />
-                                       </columns>
-                                       <columnResizePolicy>
-                                          <TableView fx:constant="UNCONSTRAINED_RESIZE_POLICY" />
-                                       </columnResizePolicy>
-                                    </TableView>
-                                 </children>
-                              </VBox>
-                           </children>
-                        </VBox>
-                     </content>
-                  </ScrollPane>
-               </content>
-            </Tab>
-            <Tab text="%ticket.tab.history">
-               <content>
-                  <ScrollPane fitToWidth="true" styleClass="scroll-pane-transparent">
-                     <content>
-                        <VBox fx:id="timelineContainer" spacing="15.0" styleClass="timeline-container">
-                           <padding>
-                              <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
-                           </padding>
-                        </VBox>
-                     </content>
-                  </ScrollPane>
-               </content>
-            </Tab>
-         </tabs>
-      </TabPane>
-      
-      <VBox spacing="8.0" styleClass="ticket-action-bar, dialog-action-bar">
-         <children>
-            <FlowPane alignment="CENTER_LEFT" hgap="10.0" vgap="8.0">
-               <children>
-                  <Button fx:id="btnPrintPdf" onAction="#handlePrintPdf" styleClass="btn-secondary" text="%btn.print" />
-                  <Button fx:id="btnCreateRecall" managed="false" onAction="#handleCreateRecall" styleClass="btn-warning" text="%ticket.recall" visible="false" />
-                  <Button fx:id="btnEditCompleted" managed="false" onAction="#handleEditCompleted" styleClass="btn-secondary" text="%btn.edit_completed" visible="false" />
-               </children>
-            </FlowPane>
-            <FlowPane alignment="CENTER_RIGHT" hgap="10.0" vgap="8.0">
-               <children>
-                  <Button fx:id="btnMaintenance" onAction="#editMaintenance" styleClass="btn-secondary" text="İş türü ve sonraki bakım" />
-                  <Button fx:id="btnCancelService" mnemonicParsing="false" onAction="#handleCancelService" styleClass="btn-danger" text="%ticket.cancel" />
-                  <Button fx:id="btnCompleteService" mnemonicParsing="false" onAction="#handleCompleteService" styleClass="btn-success" text="%ticket.complete" />
-               </children>
-            </FlowPane>
-         </children>
-      </VBox>
-   </children>
+   <HBox alignment="CENTER_LEFT" spacing="10" styleClass="ticket-action-bar, dialog-action-bar">
+      <Button fx:id="btnPrintPdf" onAction="#handlePrintPdf" styleClass="btn-secondary" text="%btn.print">
+         <graphic><FontIcon iconLiteral="mdi2p-printer" iconSize="17"/></graphic>
+      </Button>
+      <Region HBox.hgrow="ALWAYS"/>
+      <Button fx:id="btnCreateRecall" managed="false" onAction="#handleCreateRecall" styleClass="btn-secondary" text="%ticket.recall" visible="false"/>
+      <Button fx:id="btnEditCompleted" managed="false" onAction="#handleEditCompleted" styleClass="btn-secondary" text="%btn.edit_completed" visible="false"/>
+      <Button fx:id="btnCancelService" onAction="#handleCancelService" styleClass="btn-danger" text="%ticket.cancel"/>
+      <Button fx:id="btnCompleteService" onAction="#handleCompleteService" styleClass="btn-success" text="%ticket.complete">
+         <graphic><FontIcon iconLiteral="mdi2c-check" iconSize="18"/></graphic>
+      </Button>
+   </HBox>
 </VBox>

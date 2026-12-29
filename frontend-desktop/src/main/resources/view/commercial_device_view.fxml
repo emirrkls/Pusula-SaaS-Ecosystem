@@ -1,23 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.Insets?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
 <VBox fx:controller="com.pusula.desktop.controller.CommercialDeviceViewController"
-      spacing="16.0" styleClass="page-view" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
-    <padding>
-        <Insets bottom="8.0" left="0.0" right="0.0" top="8.0" />
-    </padding>
-
-    <HBox spacing="12" alignment="CENTER_LEFT"><Label text="Satış türü"/><ComboBox fx:id="saleKind"/><Button onAction="#customerSale" text="Müşteriden başlayarak satış yap"/></HBox>
-    <VBox fx:id="devicePane" spacing="12" VBox.vgrow="ALWAYS">
-    <HBox alignment="CENTER_LEFT" spacing="16.0" styleClass="page-toolbar">
-        <Region HBox.hgrow="ALWAYS" />
-        <Button fx:id="btnAdd" onAction="#handleAdd" styleClass="btn-success" text="%commercial.add" />
+      styleClass="list-workspace" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
+    <HBox spacing="12" alignment="CENTER_LEFT" styleClass="workspace-tools">
+        <Label text="Satış türü" styleClass="field-label"/>
+        <ComboBox fx:id="saleKind" prefWidth="165" accessibleText="Satış türü"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button onAction="#customerSale" text="Müşteriden başlayarak satış yap" styleClass="btn-primary"/>
     </HBox>
-
-    <FlowPane alignment="CENTER_LEFT" hgap="15.0" vgap="10.0" styleClass="filter-bar">
+    <VBox fx:id="devicePane" spacing="12" VBox.vgrow="ALWAYS">
+    <FlowPane alignment="BOTTOM_LEFT" rowValignment="BOTTOM" hgap="12" vgap="10" styleClass="workspace-tools">
         <VBox spacing="5.0">
             <Label styleClass="field-label" text="%commercial.device_type" />
             <ComboBox fx:id="cmbDeviceType" prefWidth="150.0" promptText="Tümü" />
@@ -30,10 +26,14 @@
             <Label styleClass="field-label" text="%commercial.btu" />
             <ComboBox fx:id="cmbBtu" prefWidth="120.0" promptText="Tümü" />
         </VBox>
-        <Button onAction="#handleClearFilters" styleClass="btn-secondary" text="Filtreleri Temizle" />
+        <Button onAction="#handleClearFilters" styleClass="btn-secondary" text="Filtreleri temizle"/>
+        <Button fx:id="btnAdd" onAction="#handleAdd" styleClass="btn-success" text="%commercial.add">
+            <graphic><FontIcon iconLiteral="mdi2p-plus" iconSize="18"/></graphic>
+        </Button>
     </FlowPane>
 
     <TableView fx:id="devicesTable" styleClass="premium-table" VBox.vgrow="ALWAYS">
+        <placeholder><Label styleClass="empty-state" text="Gösterilecek cihaz yok."/></placeholder>
         <columns>
             <TableColumn fx:id="colBrand" prefWidth="120.0" text="%commercial.brand" />
             <TableColumn fx:id="colModel" prefWidth="150.0" text="%commercial.model" />
@@ -51,15 +51,15 @@
     </TableView>
 
     <FlowPane alignment="CENTER_RIGHT" hgap="10.0" vgap="8.0" styleClass="page-footer-actions">
-        <Button fx:id="btnEdit" onAction="#handleEdit" styleClass="btn-primary" text="%commercial.edit" />
+        <Button fx:id="btnEdit" onAction="#handleEdit" styleClass="btn-secondary" text="%commercial.edit" />
         <Button fx:id="btnDelete" onAction="#handleDelete" styleClass="btn-danger" text="%commercial.delete" />
-        <Button fx:id="btnSell" onAction="#handleSell" styleClass="btn-purple" text="%commercial.sell" />
+        <Button fx:id="btnSell" onAction="#handleSell" styleClass="btn-primary" text="%commercial.sell" />
     </FlowPane>
     </VBox>
     <VBox fx:id="partsPane" visible="false" managed="false" spacing="10" VBox.vgrow="ALWAYS">
         <TextField fx:id="partQuery" promptText="Yedek parça ara"/>
         <ListView fx:id="partList" VBox.vgrow="ALWAYS"/>
         <Label fx:id="partStatus"/>
-        <HBox spacing="10"><Button onAction="#loadParts" text="Yenile"/><Button fx:id="sellPart" onAction="#partSale" text="Seçili parçayı sat"/></HBox>
+        <HBox spacing="10"><Button onAction="#loadParts" text="Yenile" styleClass="btn-secondary"/><Button fx:id="sellPart" styleClass="btn-primary" onAction="#partSale" text="Seçili parçayı sat"/></HBox>
     </VBox>
 </VBox>

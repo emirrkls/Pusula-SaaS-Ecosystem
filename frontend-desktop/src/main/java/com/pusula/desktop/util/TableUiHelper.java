@@ -2,6 +2,7 @@ package com.pusula.desktop.util;
 
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -25,6 +26,18 @@ public final class TableUiHelper {
     }
 
     private TableUiHelper() {
+    }
+
+    /** Preserve readable widths and enable horizontal scrolling before the last column is lost. */
+    public static void fitColumnsWhenPossible(TableView<?> table) {
+        table.widthProperty().addListener((obs, oldWidth, width) -> {
+            double required = table.getVisibleLeafColumns().stream()
+                    .mapToDouble(col -> Math.max(col.getMinWidth(), Math.min(col.getPrefWidth(), 94)))
+                    .sum();
+            table.setColumnResizePolicy(width.doubleValue() < required + 20
+                    ? TableView.UNCONSTRAINED_RESIZE_POLICY
+                    : TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
+        });
     }
 
     public static String formatCurrency(BigDecimal amount) {
@@ -114,6 +127,16 @@ public final class TableUiHelper {
             badge.getStyleClass().addAll("mini-pill", "mini-pill-danger");
         }
         return badge;
+    }
+
+    public static String roleLabel(String role) {
+        return switch (role) {
+            case null -> "—";
+            case "ADMIN", "COMPANY_ADMIN" -> "Yönetici";
+            case "SUPER_ADMIN" -> "Sistem yöneticisi";
+            case "TECHNICIAN" -> "Teknisyen";
+            default -> role;
+        };
     }
 
     public static Label createAvatar(String name) {

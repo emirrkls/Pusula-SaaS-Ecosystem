@@ -1,0 +1,146 @@
+/* Window-modal confirmations and feedback. The stage is transparent outside
+   the owner so a decision never obscures another application's workspace. */
+.feedback-modal-stage {
+    -fx-background-color: transparent;
+    -fx-padding: 24;
+}
+.feedback-modal-stage.feedback-backdrop { -fx-background-color: rgba(15, 34, 60, 0.29); }
+.feedback-modal-stage.feedback-backdrop.dark-theme { -fx-background-color: rgba(3, 10, 22, 0.52); }
+.feedback-modal-card {
+    -fx-background-color: -pusula-surface;
+    -fx-border-color: -pusula-line;
+    -fx-background-radius: 19;
+    -fx-border-radius: 19;
+    -fx-effect: dropshadow(gaussian, rgba(8, 26, 52, 0.23), 26, 0, 0, 8);
+}
+.feedback-modal-content { -fx-padding: 24 24 0 24; -fx-spacing: 16; }
+.feedback-modal-title {
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pusula-navy;
+}
+.feedback-modal-message {
+    -fx-font-size: 15px;
+    -fx-text-fill: -pusula-text-muted;
+    -fx-line-spacing: 3;
+}
+.feedback-modal-scroll, .feedback-modal-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+}
+.feedback-modal-card .feedback-modal-close {
+    -fx-background-radius: 9;
+    -fx-min-width: 32;
+    -fx-min-height: 32;
+    -fx-padding: 5;
+}
+.feedback-modal-close .ikonli-font-icon { -fx-icon-color: -pusula-text-muted; }
+.feedback-modal-card .feedback-modal-close:hover { -fx-background-color: -pusula-surface-muted; }
+.feedback-modal-actions {
+    -fx-padding: 24;
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+}
+.feedback-modal-actions .button-danger {
+    -fx-background-color: -pusula-danger;
+    -fx-text-fill: -pusula-on-accent;
+    -fx-font-weight: bold;
+}
+.feedback-modal-actions .button-danger:hover { -fx-background-color: derive(-pusula-danger, -9%); }
+.feedback-modal-actions .button-danger:focused {
+    -fx-border-color: -pusula-on-accent;
+    -fx-border-insets: 2;
+}
+
+/* One icon language for form headers, notifications and confirmations. */
+.feedback-modal-icon, .form-heading-icon {
+    -fx-min-width: 44; -fx-pref-width: 44; -fx-max-width: 44;
+    -fx-min-height: 44; -fx-pref-height: 44; -fx-max-height: 44;
+    -fx-background-radius: 14;
+}
+.feedback-modal-icon .ikonli-font-icon, .form-heading-icon .ikonli-font-icon { -fx-icon-size: 24; }
+.toast-icon .ikonli-font-icon { -fx-icon-size: 20; }
+.toast-icon {
+    -fx-min-width: 36; -fx-pref-width: 36; -fx-max-width: 36;
+    -fx-min-height: 36; -fx-pref-height: 36; -fx-max-height: 36;
+    -fx-background-radius: 12;
+}
+.form-heading-icon, .feedback-icon-info { -fx-background-color: -pusula-selected; }
+.form-heading-icon .ikonli-font-icon, .feedback-icon-info .ikonli-font-icon { -fx-icon-color: -pusula-primary; }
+.feedback-icon-success { -fx-background-color: -pusula-success-soft; }
+.feedback-icon-success .ikonli-font-icon { -fx-icon-color: -pusula-success; }
+.feedback-icon-warning { -fx-background-color: -pusula-warning-soft; }
+.feedback-icon-warning .ikonli-font-icon { -fx-icon-color: -pusula-warning; }
+.feedback-icon-error { -fx-background-color: -pusula-danger-soft; }
+.feedback-icon-error .ikonli-font-icon { -fx-icon-color: -pusula-danger; }
+.toast-card {
+    -fx-background-color: -pusula-surface;
+    -fx-background-radius: 15;
+    -fx-border-color: -pusula-line;
+    -fx-border-radius: 15;
+    -fx-padding: 15 18;
+    -fx-effect: dropshadow(gaussian, rgba(14, 40, 74, 0.17), 18, 0, 0, 5);
+}
+.toast-title { -fx-text-fill: -pusula-navy; }
+.toast-message { -fx-line-spacing: 2; }
+
+/* Keep fixed footers aligned across FXML stages and JavaFX DialogPane forms. */
+.dialog-root {
+    -fx-padding: 22 24;
+    -fx-spacing: 14;
+}
+.dialog-root .dialog-title, .dialog-root .dialog-header-title,
+.dialog-pane.modern-form-dialog > .header-panel > .label {
+    -fx-font-size: 21px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pusula-navy;
+    -fx-wrap-text: true;
+    -fx-graphic-text-gap: 14;
+}
+.dialog-root .field-label {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -pusula-text;
+}
+.dialog-root .text-field, .dialog-root .password-field, .dialog-root .combo-box,
+.dialog-root .date-picker, .dialog-root .spinner {
+    -fx-min-height: 40;
+}
+.dialog-root .date-picker > .text-field, .dialog-root .combo-box > .text-field,
+.dialog-root .spinner > .text-field { -fx-min-height: 36; }
+.dialog-pane.modern-form-dialog > .header-panel {
+    -fx-background-color: -pusula-surface;
+    -fx-padding: 22 24 4 24;
+}
+.dialog-pane.modern-form-dialog > .content { -fx-padding: 18 24 24 24; }
+.adaptive-dialog-shell > .dialog-action-bar,
+.dialog-pane.modern-form-dialog > .button-bar > .container {
+    -fx-padding: 14 24;
+    -fx-background-color: -pusula-surface;
+    -fx-border-color: -pusula-line transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+.adaptive-dialog-shell > .dialog-action-bar .button,
+.dialog-pane.modern-form-dialog > .button-bar .button {
+    -fx-font-size: 14px;
+    -fx-padding: 8 18;
+    -fx-min-height: 40;
+    -fx-min-width: 106;
+}
+.dialog-root.entry-form { -fx-spacing: 16; -fx-padding: 24; }
+.entry-form .form-hint { -fx-text-fill: -pusula-text-muted; -fx-font-size: 13px; }
+.entry-form .field-label .ikonli-font-icon { -fx-icon-color: -pusula-text-muted; }
+.entry-form .schedule-fields {
+    -fx-padding: 16;
+    -fx-background-color: -pusula-surface-muted;
+    -fx-background-radius: 15;
+}
+.entry-form .add-customer {
+    -fx-min-height: 40;
+    -fx-padding: 7 15;
+    -fx-graphic-text-gap: 6;
+    -fx-text-fill: -pusula-primary;
+    -fx-font-weight: bold;
+}
+.entry-form .add-customer .ikonli-font-icon { -fx-icon-color: -pusula-primary; }

@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <VBox fx:controller="com.pusula.desktop.controller.PayFixedExpenseDialogController"
       prefHeight="550" prefWidth="900" spacing="15" styleClass="dialog-root"
@@ -11,7 +12,11 @@
         <Insets bottom="20" left="20" right="20" top="20"/>
     </padding>
 
-    <Label styleClass="dialog-title" text="%finance.pay_fixed_expense_dialog.select"/>
+    <Label styleClass="dialog-title" text="%finance.pay_fixed_expense_dialog.select">
+        <graphic>
+            <StackPane styleClass="form-heading-icon"><FontIcon iconLiteral="mdi2c-credit-card-check-outline"/></StackPane>
+        </graphic>
+    </Label>
 
     <HBox alignment="CENTER_LEFT" spacing="10">
         <Label styleClass="field-label" text="%finance.pay_fixed_expense_dialog.payment_date"/>

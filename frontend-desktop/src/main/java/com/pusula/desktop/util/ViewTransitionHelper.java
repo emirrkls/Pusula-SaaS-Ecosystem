@@ -1,6 +1,9 @@
 package com.pusula.desktop.util;
 
 import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.animation.ParallelTransition;
+import javafx.animation.TranslateTransition;
 import javafx.scene.Node;
 import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
@@ -23,9 +26,14 @@ public final class ViewTransitionHelper {
     }
 
     private static void fadeIn(Node node) {
-        FadeTransition fadeIn = new FadeTransition(Duration.millis(100), node);
-        fadeIn.setFromValue(0.92);
-        fadeIn.setToValue(1);
-        fadeIn.play();
+        Duration duration = Duration.millis(165);
+        FadeTransition fade = new FadeTransition(duration, node);
+        fade.setFromValue(0.74);
+        fade.setToValue(1);
+        TranslateTransition rise = new TranslateTransition(duration, node);
+        rise.setFromY(5);
+        rise.setToY(0);
+        rise.setInterpolator(Interpolator.EASE_OUT);
+        new ParallelTransition(fade, rise).play();
     }
 }

@@ -1,37 +1,38 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <VBox fx:controller="com.pusula.desktop.controller.CustomerDialogController"
-      prefHeight="400" prefWidth="450" spacing="15.0" styleClass="dialog-root"
+      prefWidth="560" styleClass="dialog-root, entry-form"
       xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
-   <padding>
-      <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
-   </padding>
-   <Label styleClass="dialog-title" text="%customer.dialog.title" />
-   <VBox spacing="5.0">
-      <Label styleClass="field-label" text="%customer.dialog.name" />
-      <TextField fx:id="nameField" prefHeight="35" promptText="%customer.dialog.name.prompt" />
+   <HBox alignment="CENTER_LEFT" spacing="14">
+      <StackPane styleClass="form-heading-icon">
+         <FontIcon iconLiteral="mdi2a-account-plus-outline" iconSize="24"/>
+      </StackPane>
+      <Label styleClass="dialog-title" text="Yeni müşteri"/>
+      <Region HBox.hgrow="ALWAYS"/>
+      <Label styleClass="form-hint" text="* Zorunlu alan"/>
+   </HBox>
+   <VBox spacing="6">
+      <Label styleClass="field-label" text="Müşteri adı *"/>
+      <TextField fx:id="nameField" accessibleText="Müşteri adı" promptText="Ad soyad veya firma adı"/>
    </VBox>
-   <VBox spacing="5.0">
-      <Label styleClass="field-label" text="%customer.dialog.phone" />
-      <TextField fx:id="phoneField" prefHeight="35" promptText="%customer.dialog.phone.prompt" />
+   <VBox spacing="6">
+      <Label styleClass="field-label" text="Telefon *"/>
+      <TextField fx:id="phoneField" accessibleText="Telefon" promptText="%customer.dialog.phone.prompt"/>
    </VBox>
-   <VBox spacing="5.0">
-      <Label styleClass="field-label" text="%customer.dialog.address" />
-      <TextField fx:id="addressField" prefHeight="35" promptText="%customer.dialog.address.prompt" />
+   <VBox spacing="6">
+      <Label styleClass="field-label" text="%customer.dialog.address"/>
+      <TextField fx:id="addressField" accessibleText="%customer.dialog.address" promptText="Mahalle, sokak, bina ve daire numarası"/>
    </VBox>
-   <VBox spacing="5.0">
-      <Label styleClass="field-label" text="%customer.dialog.coordinates" />
-      <TextField fx:id="coordinatesField" prefHeight="35" promptText="%customer.dialog.coordinates.prompt" />
+   <VBox spacing="6">
+      <Label styleClass="field-label" text="Koordinatlar"/>
+      <TextField fx:id="coordinatesField" accessibleText="Koordinatlar" promptText="Enlem, boylam"/>
    </VBox>
-   <HBox alignment="CENTER_RIGHT" spacing="10.0" styleClass="dialog-action-bar">
-      <VBox.margin>
-         <Insets top="10.0" />
-      </VBox.margin>
-      <Button mnemonicParsing="false" onAction="#handleCancel" prefHeight="35" prefWidth="100" styleClass="btn-secondary" text="%button.cancel" />
-      <Button defaultButton="true" mnemonicParsing="false" onAction="#handleSave" prefHeight="35" prefWidth="130" styleClass="btn-success" text="%customer.dialog.save" />
+   <HBox alignment="CENTER_RIGHT" spacing="10" styleClass="dialog-action-bar">
+      <Button cancelButton="true" onAction="#handleCancel" styleClass="btn-secondary" text="%button.cancel"/>
+      <Button defaultButton="true" onAction="#handleSave" styleClass="btn-success" text="Müşteriyi kaydet"/>
    </HBox>
 </VBox>

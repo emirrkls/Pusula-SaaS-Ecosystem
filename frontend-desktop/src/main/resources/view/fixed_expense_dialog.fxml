@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import com.pusula.desktop.util.CurrencyTextField?>
 
 <VBox fx:controller="com.pusula.desktop.controller.FixedExpenseDialogController"
@@ -11,7 +12,11 @@
     <padding>
         <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
     </padding>
-    <Label styleClass="dialog-title" text="Sabit Gider Tanımı"/>
+    <Label styleClass="dialog-title" text="Sabit Gider Tanımı">
+        <graphic>
+            <StackPane styleClass="form-heading-icon"><FontIcon iconLiteral="mdi2c-calendar-month-outline"/></StackPane>
+        </graphic>
+    </Label>
     <Separator />
 
     <GridPane hgap="10.0" vgap="10.0">

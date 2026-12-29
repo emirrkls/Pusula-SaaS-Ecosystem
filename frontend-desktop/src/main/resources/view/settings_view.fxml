@@ -7,28 +7,23 @@
 
 <VBox spacing="12.0" styleClass="page-view" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" 
             fx:controller="com.pusula.desktop.controller.SettingsController">
-    <padding>
-        <Insets bottom="8.0" left="0.0" right="0.0" top="8.0" />
-    </padding>
     <children>
         <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
             <tabs>
                 <!-- User Management Tab -->
                 <Tab text="%settings.users">
                     <content>
-                        <VBox spacing="15.0">
+                        <VBox spacing="15.0" styleClass="settings-sheet">
                             <padding>
                                 <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
                             </padding>
                             <children>
-                                <Label text="%settings.user_management" styleClass="section-heading" />
-                                
                                 <FlowPane hgap="10.0" vgap="8.0" alignment="CENTER_LEFT" styleClass="page-header-actions">
                                     <children>
                                         <Button text="%settings.add_user" onAction="#handleAddUser"
                                                 styleClass="btn-success" />
                                         <Button text="%settings.edit_user" onAction="#handleEditUser"
-                                                styleClass="btn-primary" />
+                                                styleClass="btn-secondary" />
                                         <Button text="%settings.reset_password" onAction="#handleResetPassword"
                                                 styleClass="btn-warning" />
                                         <Button text="%settings.delete_user" onAction="#handleDeleteUser"
@@ -55,7 +50,7 @@
                 <!-- Company Profile Tab -->
                 <Tab text="%settings.company">
                     <content>
-                        <VBox spacing="15.0">
+                        <VBox spacing="15.0" styleClass="settings-sheet">
                             <padding>
                                 <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
                             </padding>
@@ -112,13 +107,13 @@
 
                 <Tab text="WhatsApp">
                     <content>
-                        <VBox spacing="16.0">
+                        <VBox spacing="16.0" styleClass="settings-sheet">
                             <padding>
                                 <Insets bottom="24.0" left="24.0" right="24.0" top="24.0" />
                             </padding>
                             <children>
                                 <Label text="WhatsApp Business Entegrasyonu" styleClass="section-heading" />
-                                <Label text="Servis iş emri oluşturulduğunda ve tamamlandığında müşterilerinize otomatik bilgi mesajı gönderin. Mevcut WhatsApp Business uygulamanız coexistence bağlantısıyla kullanılmaya devam eder."
+                                <Label text="Servis iş emri oluşturulduğunda ve tamamlandığında müşterilerinize otomatik bilgi mesajı gönderin. Mevcut WhatsApp Business uygulamanızı kullanmaya devam edebilirsiniz."
                                        wrapText="true" maxWidth="720.0" />
                                 <VBox spacing="6.0" styleClass="settings-card">
                                     <padding><Insets bottom="16.0" left="16.0" right="16.0" top="16.0" /></padding>
@@ -147,19 +142,17 @@
                 <!-- Vehicles Tab -->
                 <Tab text="%settings.vehicles">
                     <content>
-                        <VBox spacing="15.0">
+                        <VBox spacing="15.0" styleClass="settings-sheet">
                             <padding>
                                 <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
                             </padding>
                             <children>
-                                <Label text="%settings.vehicles" styleClass="section-heading" />
-                                
                                 <FlowPane hgap="10.0" vgap="8.0" alignment="CENTER_LEFT" styleClass="page-header-actions">
                                     <children>
                                         <Button text="%vehicle.add" onAction="#handleAddVehicle"
                                                 styleClass="btn-success" />
                                         <Button text="%vehicle.edit" onAction="#handleEditVehicle"
-                                                styleClass="btn-primary" />
+                                                styleClass="btn-secondary" />
                                         <Button text="%button.delete" onAction="#handleDeleteVehicle"
                                                 styleClass="btn-danger" />
                                     </children>
@@ -185,7 +178,7 @@
                 <!-- Finance Settings Tab -->
                 <Tab text="%settings.finance">
                     <content>
-                        <VBox spacing="15.0">
+                        <VBox spacing="15.0" styleClass="settings-sheet">
                             <padding>
                                 <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
                             </padding>
@@ -197,7 +190,7 @@
                                         <Button text="%settings.add_fixed_expense" onAction="#handleAddFixedExpense"
                                                 styleClass="btn-success" />
                                         <Button text="%settings.edit_fixed_expense" onAction="#handleEditFixedExpense"
-                                                styleClass="btn-primary" />
+                                                styleClass="btn-secondary" />
                                         <Button text="%settings.delete_fixed_expense" onAction="#handleDeleteFixedExpense"
                                                 styleClass="btn-danger" />
                                     </children>

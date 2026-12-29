@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import com.pusula.desktop.util.CurrencyTextField?>
 
 <VBox fx:controller="com.pusula.desktop.controller.BalanceEditDialogController"
@@ -12,7 +13,11 @@
         <Insets bottom="20" left="20" right="20" top="20"/>
     </padding>
 
-    <Label styleClass="dialog-title" text="%currentaccount.balance.edit.title"/>
+    <Label styleClass="dialog-title" text="%currentaccount.balance.edit.title">
+        <graphic>
+            <StackPane styleClass="form-heading-icon"><FontIcon iconLiteral="mdi2w-wallet-outline"/></StackPane>
+        </graphic>
+    </Label>
     <Separator />
 
     <HBox alignment="CENTER_LEFT" spacing="10">

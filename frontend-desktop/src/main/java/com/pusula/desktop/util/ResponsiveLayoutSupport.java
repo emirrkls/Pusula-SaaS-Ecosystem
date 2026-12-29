@@ -2,7 +2,6 @@ package com.pusula.desktop.util;
 
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
-import javafx.beans.binding.Bindings;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -37,6 +36,7 @@ public final class ResponsiveLayoutSupport {
         scene.getProperties().put("pusula.responsive", Boolean.TRUE);
         ChangeListener<Number> listener = (observable, oldValue, newValue) -> applyBreakpoint(scene);
         scene.widthProperty().addListener(listener);
+        scene.heightProperty().addListener((obs, previous, height) -> applyHeight(scene));
         scene.rootProperty().addListener((observable, oldRoot, newRoot) -> applyBreakpoint(scene));
         scene.windowProperty().addListener((observable, oldWindow, newWindow) -> {
             if (newWindow instanceof Stage stage) configureStage(stage, scene);
@@ -54,7 +54,8 @@ public final class ResponsiveLayoutSupport {
         viewport.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         viewport.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         if (view instanceof Region region) {
-            region.minWidthProperty().bind(Bindings.max(560, viewport.widthProperty().subtract(4)));
+            // fitToWidth already follows the usable viewport, including any vertical scrollbar.
+            region.setMinWidth(560);
         }
         return viewport;
     }
@@ -62,9 +63,14 @@ public final class ResponsiveLayoutSupport {
     static void applyBreakpoint(Scene scene) {
         Parent root = scene.getRoot();
         if (root == null) return;
+        applyHeight(scene);
         toggle(root, COMPACT_CLASS, scene.getWidth() > 0 && scene.getWidth() < COMPACT_BREAKPOINT);
         toggle(root, NARROW_CLASS, scene.getWidth() > 0 && scene.getWidth() < NARROW_BREAKPOINT);
         Platform.runLater(() -> prepareControls(root));
+    }
+
+    private static void applyHeight(Scene scene) {
+        toggle(scene.getRoot(), "short-ui", scene.getHeight() > 0 && scene.getHeight() < 840);
     }
 
     static void prepareControls(Parent root) {
@@ -73,7 +79,9 @@ public final class ResponsiveLayoutSupport {
             if (node instanceof Button button
                     && !button.getStyleClass().contains("icon-button")
                     && !button.getStyleClass().contains("btn-whatsapp-icon")) {
-                button.setMinWidth(Region.USE_PREF_SIZE);
+                if (!button.getStyleClass().contains("nav-button")) {
+                    button.setMinWidth(Region.USE_PREF_SIZE);
+                }
                 button.setWrapText(false);
                 if (button.getText() != null && !button.getText().isBlank()) {
                     if (button.getAccessibleText() == null || button.getAccessibleText().isBlank()) {

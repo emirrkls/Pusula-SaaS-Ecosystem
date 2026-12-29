@@ -1,5 +1,7 @@
 package com.pusula.desktop.controller;
 
+import com.pusula.desktop.util.TableUiHelper;
+
 import com.pusula.desktop.entity.AuditLog;
 import com.pusula.desktop.api.AuditLogApi;
 import com.pusula.desktop.api.PageResponse;
@@ -78,6 +80,7 @@ public class ActivityLogController {
 
     @FXML
     public void initialize() {
+        TableUiHelper.fitColumnsWhenPossible(auditLogTable);
         setupTable();
         setupFilters();
         loadUsers();

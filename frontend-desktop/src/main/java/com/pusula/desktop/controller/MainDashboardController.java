@@ -11,6 +11,7 @@ import com.pusula.desktop.util.KeyboardShortcutHelper;
 import com.pusula.desktop.util.NotificationService;
 import com.pusula.desktop.util.PreferencesHelper;
 import com.pusula.desktop.util.SessionManager;
+import com.pusula.desktop.util.TableUiHelper;
 import com.pusula.desktop.util.ThemeHelper;
 import com.pusula.desktop.util.ViewTransitionHelper;
 import javafx.animation.PauseTransition;
@@ -22,6 +23,7 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
@@ -58,12 +60,11 @@ public class MainDashboardController {
     @FXML private VBox operationsNavGroup;
     @FXML private VBox salesNavGroup;
     @FXML private VBox assetsNavGroup;
-    @FXML private VBox financeNavGroup;
     @FXML private VBox managementNavGroup;
     @FXML private Label operationsNavLabel;
     @FXML private Label salesNavLabel;
     @FXML private Label assetsNavLabel;
-    @FXML private Label financeNavLabel;
+    @FXML private ImageView brandMark;
     @FXML private Label managementNavLabel;
     @FXML private VBox sidebarBrandCopy;
     @FXML private Button btnSidebarToggle;
@@ -138,7 +139,8 @@ public class MainDashboardController {
         setupThemeToggleIcon();
         setupSidebar();
         if (SessionManager.isAdmin()) {
-            btnNotifications.setGraphic(FontIcon.of(MaterialDesignB.BELL_OUTLINE, 18));
+            btnNotifications.setGraphic(FontIcon.of(MaterialDesignB.BELL_OUTLINE, 20));
+            btnNotifications.setTooltip(new Tooltip("Bildirimler"));
             refreshNotificationBadge();
             notificationRefreshTimer = new Timeline(new KeyFrame(Duration.seconds(60), event -> refreshNotificationBadge()));
             notificationRefreshTimer.setCycleCount(Timeline.INDEFINITE);
@@ -202,21 +204,15 @@ public class MainDashboardController {
     private void setupUserProfile() {
         String username = SessionManager.getUsername();
         if (username != null && !username.isBlank()) {
-
-
             topbarUserName.setText(username);
-            topbarUserAvatar.setText(username.substring(0, 1).toUpperCase());
+            String[] names = username.strip().split("\\s+");
+            String initials = names[0].substring(0, 1);
+            if (names.length > 1) initials += names[names.length - 1].substring(0, 1);
+            topbarUserAvatar.setText(initials.toUpperCase(Locale.forLanguageTag("tr")));
         }
         String role = SessionManager.getUserRole();
         if (role != null) {
-            String roleLabel = switch (role) {
-                case "ADMIN", "COMPANY_ADMIN" -> "Yönetici";
-                case "SUPER_ADMIN" -> "Sistem Yöneticisi";
-                case "TECHNICIAN" -> "Teknisyen";
-                default -> role;
-            };
-
-            topbarUserRole.setText(roleLabel);
+            topbarUserRole.setText(TableUiHelper.roleLabel(role));
         }
         String plan = SessionManager.getPlanType();
         topbarPlanLabel.setText(plan == null || plan.isBlank()
@@ -235,17 +231,18 @@ public class MainDashboardController {
     }
 
     private void setupNavigationIcons() {
-        setNavIcon(navDashboard, MaterialDesignV.VIEW_DASHBOARD);
-        setNavIcon(navTickets, MaterialDesignC.CLIPBOARD_TEXT);
-        setNavIcon(navServicePhotos, MaterialDesignI.IMAGE_MULTIPLE);
-        setNavIcon(navServiceNetwork, MaterialDesignA.ACCOUNT_MULTIPLE);
+        setNavIcon(navDashboard, MaterialDesignV.VIEW_DASHBOARD_OUTLINE);
+        setNavIcon(navTickets, MaterialDesignC.CLIPBOARD_TEXT_OUTLINE);
+        setNavIcon(navMaintenance, MaterialDesignC.CALENDAR_MONTH_OUTLINE);
+        setNavIcon(navServicePhotos, MaterialDesignI.IMAGE_MULTIPLE_OUTLINE);
+        setNavIcon(navServiceNetwork, MaterialDesignA.ACCOUNT_NETWORK_OUTLINE);
         setNavIcon(navSupport, MaterialDesignC.COMMENT_QUESTION_OUTLINE);
         setNavIcon(navInventory, MaterialDesignP.PACKAGE_VARIANT);
-        setNavIcon(navCustomers, MaterialDesignA.ACCOUNT_MULTIPLE);
-        setNavIcon(btnCommercial, MaterialDesignA.AIR_CONDITIONER);
-        setNavIcon(btnProposals, MaterialDesignF.FILE_DOCUMENT);
-        setNavIcon(btnFinance, MaterialDesignC.CASH_MULTIPLE);
-        setNavIcon(btnSettings, MaterialDesignC.COG);
+        setNavIcon(navCustomers, MaterialDesignA.ACCOUNT_MULTIPLE_OUTLINE);
+        setNavIcon(btnCommercial, MaterialDesignC.CART_OUTLINE);
+        setNavIcon(btnProposals, MaterialDesignF.FILE_DOCUMENT_OUTLINE);
+        setNavIcon(btnFinance, MaterialDesignW.WALLET_OUTLINE);
+        setNavIcon(btnSettings, MaterialDesignC.COG_OUTLINE);
         setNavIcon(btnActivityLog, MaterialDesignH.HISTORY);
         setNavIcon(logoutButton, MaterialDesignL.LOGOUT);
     }
@@ -270,7 +267,6 @@ public class MainDashboardController {
     }
 
     private void setupSidebar() {
-        btnSidebarToggle.setGraphic(FontIcon.of(MaterialDesignM.MENU, 20));
         btnSidebarToggle.setTooltip(new Tooltip("Menüyü daralt veya genişlet"));
         btnSidebarToggle.setAccessibleText("Yan menüyü daralt veya genişlet");
         sidebarCollapsed = PreferencesHelper.getBoolean(SIDEBAR_COLLAPSED_PREFERENCE, false);
@@ -293,7 +289,10 @@ public class MainDashboardController {
             appShell.getStyleClass().remove("sidebar-collapsed");
         }
 
+        setVisibleAndManaged(brandMark, !sidebarCollapsed);
         setVisibleAndManaged(sidebarBrandCopy, !sidebarCollapsed);
+        btnSidebarToggle.setGraphic(FontIcon.of(sidebarCollapsed
+                ? MaterialDesignM.MENU_OPEN : MaterialDesignV.VIEW_SPLIT_VERTICAL, 20));
         for (Label label : navigationSectionLabels()) {
             setVisibleAndManaged(label, !sidebarCollapsed);
         }
@@ -328,14 +327,13 @@ public class MainDashboardController {
 
     private java.util.List<Label> navigationSectionLabels() {
         return java.util.List.of(operationsNavLabel, salesNavLabel, assetsNavLabel,
-                financeNavLabel, managementNavLabel);
+                managementNavLabel);
     }
 
     private void refreshNavigationGroups() {
         refreshNavigationGroup(operationsNavGroup);
         refreshNavigationGroup(salesNavGroup);
         refreshNavigationGroup(assetsNavGroup);
-        refreshNavigationGroup(financeNavGroup);
         refreshNavigationGroup(managementNavGroup);
     }
 
@@ -359,7 +357,7 @@ public class MainDashboardController {
         if (button == null) {
             return;
         }
-        FontIcon fontIcon = FontIcon.of(icon, 18);
+        FontIcon fontIcon = FontIcon.of(icon, 20);
         button.setGraphic(fontIcon);
     }
 
@@ -369,9 +367,10 @@ public class MainDashboardController {
 
     private void updateThemeToggleIcon() {
         org.kordamp.ikonli.Ikon iconCode = isDark ? MaterialDesignW.WEATHER_SUNNY : MaterialDesignW.WEATHER_NIGHT;
-        FontIcon icon = FontIcon.of(iconCode, 18);
+        FontIcon icon = FontIcon.of(iconCode, 20);
         btnThemeToggle.setGraphic(icon);
-        btnThemeToggle.setTooltip(new Tooltip(isDark ? "Açık tema" : "Koyu tema"));
+        btnThemeToggle.setAccessibleText(isDark ? "Açık temaya geç" : "Koyu temaya geç");
+        btnThemeToggle.setTooltip(new Tooltip(btnThemeToggle.getAccessibleText()));
     }
 
     private void setActiveNav(Button button) {
@@ -385,7 +384,10 @@ public class MainDashboardController {
     }
 
     private void loadContent(Parent view, String title, String subtitle, Button navButton) {
-        setActiveNav(navButton);
+        if (screensaverView != null && contentArea.getChildren().contains(screensaverView)) {
+            hideScreensaver();
+        }
+        setActiveNav(navButton != null ? navButton : btnNotifications);
         pageTitleLabel.setText(title);
         pageSubtitleLabel.setText(subtitle != null ? subtitle : "");
         setVisibleAndManaged(pageSubtitleLabel, subtitle != null && !subtitle.isBlank());
@@ -575,7 +577,7 @@ public class MainDashboardController {
                 InventoryController controller = loader.getController();
                 controller.filterCriticalStocks();
             }
-            loadContent(view, bundle().getString("menu.inventory"), "Stok ve araç envanteri", navInventory);
+            loadContent(view, bundle().getString("menu.inventory"), null, navInventory);
         } catch (Exception e) {
             e.printStackTrace();
             AlertHelper.showAlert(Alert.AlertType.ERROR, contentArea.getScene().getWindow(),
@@ -588,7 +590,7 @@ public class MainDashboardController {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/view/customers.fxml"), bundle());
             Parent view = loader.load();
-            loadContent(view, bundle().getString("menu.customers"), "Müşteri kayıtları", navCustomers);
+            loadContent(view, bundle().getString("menu.customers"), null, navCustomers);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -599,7 +601,7 @@ public class MainDashboardController {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/view/commercial_device_view.fxml"), bundle());
             Parent view = loader.load();
-            loadContent(view, bundle().getString("menu.commercial"), "Cihaz ve yedek parça", btnCommercial);
+            loadContent(view, bundle().getString("menu.commercial"), null, btnCommercial);
         } catch (Exception e) {
             e.printStackTrace();
             AlertHelper.showAlert(Alert.AlertType.ERROR, contentArea.getScene().getWindow(),
@@ -658,7 +660,7 @@ public class MainDashboardController {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/view/finance_view.fxml"), bundle());
             Parent view = loader.load();
-            loadContent(view, bundle().getString("menu.finance"), "Gelir, gider ve raporlar", btnFinance);
+            loadContent(view, bundle().getString("menu.finance"), null, btnFinance);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -668,7 +670,7 @@ public class MainDashboardController {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/view/settings_view.fxml"), bundle());
             Parent view = loader.load();
-            loadContent(view, bundle().getString("menu.settings"), "Uygulama ayarları", btnSettings);
+            loadContent(view, bundle().getString("menu.settings"), null, btnSettings);
         } catch (Exception e) {
             e.printStackTrace();
             AlertHelper.showAlert(Alert.AlertType.ERROR, contentArea.getScene().getWindow(),
@@ -680,7 +682,7 @@ public class MainDashboardController {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/view/activity_log.fxml"), bundle());
             Parent view = loader.load();
-            loadContent(view, bundle().getString("menu.activity_log"), "Sistem aktivite kayıtları", btnActivityLog);
+            loadContent(view, bundle().getString("menu.activity_log"), null, btnActivityLog);
         } catch (Exception e) {
             e.printStackTrace();
             AlertHelper.showAlert(Alert.AlertType.ERROR, contentArea.getScene().getWindow(),

@@ -111,6 +111,10 @@ public class FinanceController {
     @FXML private Label trendStatus;
     @FXML private Label ledgerStatus;
     @FXML private SplitPane dailyLedger;
+    @FXML private VBox operationsPanel;
+    @FXML private VBox financeAlertStack;
+    @FXML private FlowPane summaryGrid;
+    @FXML private FlowPane analyticsGrid;
     @FXML
     private PieChart expensePieChart;
     @FXML
@@ -217,6 +221,15 @@ public class FinanceController {
         financeApi = RetrofitClient.getClient().create(FinanceApi.class);
         currentDate = LocalDate.now();
 
+        financeAlertStack.managedProperty().bind(overduePaymentBox.visibleProperty().or(paymentAlertBox.visibleProperty()));
+        financeAlertStack.visibleProperty().bind(financeAlertStack.managedProperty());
+        sizeSummaryCards(summaryGrid);
+        sizeSummaryCards(analyticsGrid);
+        operationsPanel.widthProperty().addListener((obs, oldWidth, width) -> {
+            boolean stacked = width.doubleValue() < 940;
+            dailyLedger.setOrientation(stacked ? javafx.geometry.Orientation.VERTICAL : javafx.geometry.Orientation.HORIZONTAL);
+            dailyLedger.setPrefHeight(stacked ? 520 : 300);
+        });
         setupDateDisplay();
         setupTodayExpensesTable();
         setupTodayIncomesTable();
@@ -232,6 +245,18 @@ public class FinanceController {
         loadCurrentAccounts();
         loadInventoryValue();
         loadBusinessAssets();
+    }
+
+    private static void sizeSummaryCards(FlowPane grid) {
+        grid.widthProperty().addListener((obs, previous, current) -> {
+            double width = current.doubleValue();
+            int count = grid.getChildren().size();
+            int columns = width >= count * 210 ? count : count == 4 && width >= 420 ? 2 : 1;
+            double cardWidth = Math.floor((width - grid.getHgap() * (columns - 1)) / columns);
+            for (var item : grid.getChildren()) {
+                if (item instanceof Region card) card.setPrefWidth(Math.max(0, cardWidth));
+            }
+        });
     }
 
     private void setupDateDisplay() {
