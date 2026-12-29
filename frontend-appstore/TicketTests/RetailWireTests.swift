@@ -12,9 +12,13 @@ final class RetailWireTests:XCTestCase {
         let line = ProposalItemDraft(proposalItemId: nil, description: "Test", quantity: 3,
             unitCost: nil, unitPrice: fx.lira, kind: "DEVICE", sourceId: 42, unitFx: fx)
         let saved = try JSONEncoder().encode(line.dto)
-        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: saved) as? [String:Any])
-        XCTAssertEqual((object["unitPrice"] as? NSNumber)?.stringValue, "0.07")
-        XCTAssertEqual((object["totalPrice"] as? NSNumber)?.stringValue, "0.21")
+        // Assert the actual HTTP body, not an NSNumber/Double reformat of the parsed JSON.
+        let wire = String(decoding: saved, as: UTF8.self)
+        XCTAssertNotNil(wire.range(of: #""unitPrice":0\.07[,}]"#, options: .regularExpression), wire)
+        XCTAssertNotNil(wire.range(of: #""totalPrice":0\.21[,}]"#, options: .regularExpression), wire)
+        let decoded = try JSONDecoder().decode(ProposalItemDTO.self, from: saved)
+        XCTAssertEqual(decoded.unitPrice, Decimal(string: "0.07")!)
+        XCTAssertEqual(decoded.totalPrice, Decimal(string: "0.21"))
         XCTAssertEqual(ProposalItemDraft.tax(on: 0.25, rate: 18), 0.05)
     }
 
