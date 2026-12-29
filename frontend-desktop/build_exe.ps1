@@ -25,7 +25,8 @@ if (!(Test-Path "target\jpackage-input")) {
     New-Item -ItemType Directory -Force -Path "target\jpackage-input" | Out-Null
 }
 Copy-Item "target\frontend-desktop-1.0-SNAPSHOT.jar" -Destination "target\jpackage-input\" -Force
-Copy-Item "target\lib\*" -Destination "target\jpackage-input\" -Recurse -Force
+New-Item -ItemType Directory -Force -Path "target\jpackage-input\lib" | Out-Null
+Get-ChildItem -LiteralPath "target\lib" -Filter "*.jar" -File | Copy-Item -Destination "target\jpackage-input\lib" -Force
 
 Write-Host "`nAdim 3: JPackage ile bagimsiz Native Installer uretiliyor..." -ForegroundColor Yellow
 if (Test-Path -LiteralPath (Join-Path $targetDirectory 'installer')) {

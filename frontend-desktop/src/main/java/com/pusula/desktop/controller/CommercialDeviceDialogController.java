@@ -4,7 +4,7 @@ import com.pusula.desktop.api.CommercialDeviceApi;
 import com.pusula.desktop.dto.CommercialDeviceDTO;
 import com.pusula.desktop.network.RetrofitClient;
 import com.pusula.desktop.util.AlertHelper;
-import com.pusula.desktop.util.CurrencyTextField;
+import com.pusula.desktop.util.FxPriceField;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -31,9 +31,9 @@ public class CommercialDeviceDialogController {
     @FXML
     private TextField txtQuantity;
     @FXML
-    private CurrencyTextField txtBuyingPrice;
+    private FxPriceField txtBuyingPrice;
     @FXML
-    private CurrencyTextField txtSellingPrice;
+    private FxPriceField txtSellingPrice;
 
     private CommercialDeviceApi api;
     private CommercialDeviceDTO device;
@@ -64,10 +64,10 @@ public class CommercialDeviceDialogController {
             cmbGasType.setValue(device.getGasType());
             txtQuantity.setText(device.getQuantity() != null ? device.getQuantity().toString() : "0");
             if (device.getBuyingPrice() != null) {
-                txtBuyingPrice.setRawValue(device.getBuyingPrice());
+                txtBuyingPrice.setPrice(device.getBuyingPrice(), device.getBuyingFx());
             }
             if (device.getSellingPrice() != null) {
-                txtSellingPrice.setRawValue(device.getSellingPrice());
+                txtSellingPrice.setPrice(device.getSellingPrice(), device.getSellingFx());
             }
         }
     }
@@ -101,17 +101,12 @@ public class CommercialDeviceDialogController {
             dto.setQuantity(0);
         }
         try {
-            dto.setBuyingPrice(txtBuyingPrice.getRawValue());
-        } catch (NumberFormatException e) {
-            AlertHelper.showAlert(Alert.AlertType.WARNING, null, "Uyarı",
-                    "Geçerli bir alış fiyatı girin.");
-            return;
-        }
-        try {
-            dto.setSellingPrice(txtSellingPrice.getRawValue());
-        } catch (NumberFormatException e) {
-            AlertHelper.showAlert(Alert.AlertType.WARNING, null, "Uyarı",
-                    "Geçerli bir satış fiyatı girin.");
+            dto.setBuyingFx(txtBuyingPrice.price());
+            dto.setSellingFx(txtSellingPrice.price());
+            dto.setBuyingPrice(dto.getBuyingFx().toTry());
+            dto.setSellingPrice(dto.getSellingFx().toTry());
+        } catch (IllegalArgumentException e) {
+            AlertHelper.showAlert(Alert.AlertType.WARNING, null, "Fiyat bilgisi", e.getMessage());
             return;
         }
 

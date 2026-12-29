@@ -14,6 +14,8 @@ public class CommercialDeviceDTO {
     private Integer quantity;
     private BigDecimal buyingPrice;
     private BigDecimal sellingPrice;
+    @lombok.Getter @lombok.Setter private FxPrice buyingFx;
+    @lombok.Getter @lombok.Setter private FxPrice sellingFx;
     private String formattedProfit;
 
     public CommercialDeviceDTO() {

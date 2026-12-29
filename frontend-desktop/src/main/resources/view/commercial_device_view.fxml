@@ -41,8 +41,8 @@
             <TableColumn fx:id="colBtu" prefWidth="80.0" text="%commercial.btu" />
             <TableColumn fx:id="colGas" prefWidth="80.0" text="%commercial.gas" />
             <TableColumn fx:id="colQuantity" prefWidth="80.0" text="%commercial.quantity" />
-            <TableColumn fx:id="colSellingPrice" prefWidth="100.0" text="%commercial.selling_price" />
-            <TableColumn fx:id="colBuyingPrice" prefWidth="100.0" text="%commercial.buying_price" />
+            <TableColumn fx:id="colSellingPrice" minWidth="125" prefWidth="145" text="%commercial.selling_price" />
+            <TableColumn fx:id="colBuyingPrice" minWidth="125" prefWidth="145" text="%commercial.buying_price" />
             <TableColumn fx:id="colProfit" prefWidth="100.0" text="%commercial.profit" />
         </columns>
         <columnResizePolicy>

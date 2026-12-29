@@ -5,6 +5,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import com.pusula.desktop.util.CurrencyTextField?>
+<?import com.pusula.desktop.util.FxPriceField?>
 
 <BorderPane fx:controller="com.pusula.desktop.controller.ProposalEditorController"
             prefHeight="700" prefWidth="900" minHeight="460" minWidth="560"
@@ -63,8 +64,8 @@
                             <TableColumn fx:id="colItemDesc" minWidth="180" prefWidth="300" text="Açıklama"/>
                             <TableColumn fx:id="colItemQty" minWidth="60" prefWidth="70" text="Adet"/>
                             <TableColumn fx:id="colItemCost" minWidth="85" prefWidth="100" text="Maliyet"/>
-                            <TableColumn fx:id="colItemPrice" minWidth="90" prefWidth="105" text="Birim Fiyat"/>
-                            <TableColumn fx:id="colItemTotal" minWidth="90" prefWidth="105" text="Tutar"/>
+                            <TableColumn fx:id="colItemPrice" minWidth="115" prefWidth="125" text="Birim Fiyat"/>
+                            <TableColumn fx:id="colItemTotal" minWidth="125" prefWidth="140" text="Tutar"/>
                             <TableColumn fx:id="colItemActions" minWidth="118" prefWidth="125" text="İşlemler"/>
                         </columns>
                         <columnResizePolicy>
@@ -80,7 +81,7 @@
                         <TextField fx:id="warrantyMonths" prefWidth="110" promptText="Garanti (ay)"/>
                         <ComboBox fx:id="warrantyProvider" prefWidth="135" promptText="Garanti sağlayıcısı"/>
                         <CurrencyTextField fx:id="itemCostField" prefWidth="95" promptText="Maliyet"/>
-                        <CurrencyTextField fx:id="itemPriceField" prefWidth="95" promptText="Fiyat"/>
+                        <FxPriceField fx:id="itemPriceField"/>
                         <Button fx:id="addItemButton" onAction="#handleAddItem" styleClass="btn-success" text="+ Ekle"/>
                     </FlowPane>
                     <Label styleClass="hint-label"

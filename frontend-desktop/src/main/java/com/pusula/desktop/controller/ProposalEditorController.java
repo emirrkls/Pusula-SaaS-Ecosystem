@@ -70,7 +70,7 @@ public class ProposalEditorController {
     @FXML
     private CurrencyTextField itemCostField;
     @FXML
-    private CurrencyTextField itemPriceField;
+    private com.pusula.desktop.util.FxPriceField itemPriceField;
     @FXML
     private Button addItemButton;
 
@@ -129,6 +129,8 @@ public class ProposalEditorController {
         profitBox.setVisible(isAdmin);
         profitBox.setManaged(isAdmin);
         colItemCost.setVisible(isAdmin);
+        itemCostField.setVisible(isAdmin);
+        itemCostField.setManaged(isAdmin);
 
         setupTable();
         setupComboBoxes();
@@ -137,18 +139,28 @@ public class ProposalEditorController {
     }
 
     private void setupTable() {
-        colItemDesc.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().getDescription()));
+        colItemDesc.setCellValueFactory(d -> {
+            var line = d.getValue();
+            var fx = line.getUnitFx();
+            return new SimpleStringProperty(line.getDescription() + (fx == null || "TRY".equals(fx.currency())
+                    ? "" : "\n1 " + fx.currency() + " = " + fx.rateText() + " TL"));
+        });
         colItemQty.setCellValueFactory(d -> new SimpleStringProperty(String.valueOf(d.getValue().getQuantity())));
         colItemCost.setCellValueFactory(
                 d ->
                         new SimpleStringProperty(
                                 d.getValue().getUnitCost() != null
-                                        ? String.format("%.2f ₺", d.getValue().getUnitCost())
+                                        ? FxPrice.show(d.getValue().getCostFx(), d.getValue().getUnitCost())
                                         : "-"));
         colItemPrice.setCellValueFactory(d -> new SimpleStringProperty(
-                String.format("%.2f ₺", d.getValue().getUnitPrice())));
-        colItemTotal.setCellValueFactory(d -> new SimpleStringProperty(
-                String.format("%.2f ₺", d.getValue().getTotalPrice())));
+                FxPrice.show(d.getValue().getUnitFx(), d.getValue().getUnitPrice())));
+        colItemTotal.setCellValueFactory(d -> {
+            var line = d.getValue();
+            var fx = line.getUnitFx();
+            String total = String.format(Locale.forLanguageTag("tr-TR"), "%,.2f ₺", line.getTotalPrice());
+            return new SimpleStringProperty(fx == null || "TRY".equals(fx.currency())
+                    ? total : fx.display(line.getQuantity()) + "\n" + total);
+        });
 
         colItemActions.setCellFactory(param -> new TableCell<>() {
             private final Button editBtn = new Button("Düzenle");
@@ -371,15 +383,22 @@ public class ProposalEditorController {
         });
     }
 
-    private void loadSourceItems() {
-        String sourceType = sourceTypeComboBox.getValue();
-        if (sourceType == null)
-            return;
-
+    void resetSourceFields(String sourceType) {
+        itemPriceField.clear();
+        itemPriceField.setCurrencyEnabled("Cihaz".equals(sourceType));
+        itemCostField.setEditable("Hizmet".equals(sourceType));
+        itemCostField.clear();
         sourceItemComboBox.getEditor().setOnKeyReleased(null);
-        sourceItemComboBox.getItems().clear();
+        // A catalog search leaves a read-only FilteredList in the combo box.
+        sourceItemComboBox.setItems(FXCollections.observableArrayList());
         sourceItemComboBox.setValue(null);
         sourceItemComboBox.getEditor().clear();
+    }
+
+    private void loadSourceItems() {
+        String sourceType = sourceTypeComboBox.getValue();
+        resetSourceFields(sourceType);
+        if (sourceType == null) return;
 
         if ("Yedek Parça".equals(sourceType)) {
             inventoryApi
@@ -394,6 +413,7 @@ public class ProposalEditorController {
                                             () -> {
                                                 if (response.isSuccessful()
                                                         && response.body() != null) {
+                                                    if (!"Yedek Parça".equals(sourceTypeComboBox.getValue())) return;
                                                     inventoryItems = response.body();
                                                     configureSelectableSourceItems(
                                                             new ArrayList<>(inventoryItems),
@@ -431,6 +451,7 @@ public class ProposalEditorController {
                                             () -> {
                                                 if (response.isSuccessful()
                                                         && response.body() != null) {
+                                                    if (!"Cihaz".equals(sourceTypeComboBox.getValue())) return;
                                                     devices = response.body();
                                                     configureSelectableSourceItems(
                                                             new ArrayList<>(devices),
@@ -456,10 +477,7 @@ public class ProposalEditorController {
                                                                         v -> {
                                                                             sourceItemComboBox
                                                                                     .setValue(v);
-                                                                            itemPriceField
-                                                                                    .setRawValue(
-                                                                                            editingItem
-                                                                                                    .getUnitPrice());
+                                                                            showDevicePrices(v);
                                                                         });
                                                     }
                                                 } else {
@@ -479,7 +497,6 @@ public class ProposalEditorController {
                                 }
                             });
         } else {
-            sourceItemComboBox.setItems(FXCollections.observableArrayList());
             sourceItemComboBox.setConverter(new StringConverter<>() {
                 @Override
                 public String toString(Object o) {
@@ -513,7 +530,7 @@ public class ProposalEditorController {
                                 }
                             });
             itemCostField.setText("0");
-            itemPriceField.setText("");
+            itemPriceField.clear();
         }
     }
 
@@ -582,9 +599,19 @@ public class ProposalEditorController {
             itemCostField.setRawValue(inventory.getBuyPrice() != null ? inventory.getBuyPrice() : BigDecimal.ZERO);
             itemPriceField.setRawValue(inventory.getSellPrice() != null ? inventory.getSellPrice() : BigDecimal.ZERO);
         } else if (selected instanceof CommercialDeviceDTO device) {
-            itemCostField.setRawValue(device.getBuyingPrice() != null ? device.getBuyingPrice() : BigDecimal.ZERO);
-            itemPriceField.setRawValue(device.getSellingPrice() != null ? device.getSellingPrice() : BigDecimal.ZERO);
+            showDevicePrices(device);
         }
+    }
+
+    private boolean sameDevice(CommercialDeviceDTO device) {
+        return editingItem != null && device.getId().equals(editingItem.getDeviceId());
+    }
+
+    private void showDevicePrices(CommercialDeviceDTO device) {
+        boolean existing = sameDevice(device);
+        itemCostField.setRawValue(existing ? editingItem.getUnitCost() : device.getBuyingPrice());
+        itemPriceField.setPrice(existing ? editingItem.getUnitPrice() : device.getSellingPrice(),
+                existing ? editingItem.getUnitFx() : device.getSellingFx());
     }
 
     @FXML
@@ -593,6 +620,7 @@ public class ProposalEditorController {
             String description;
             BigDecimal unitCost = BigDecimal.ZERO;
             BigDecimal unitPrice;
+            FxPrice unitFx = null, costFx = null;
             int quantity = Integer.parseInt(itemQtyField.getText().trim());
             if (quantity <= 0) {
                 showError("Adet sıfırdan büyük olmalıdır.");
@@ -612,10 +640,11 @@ public class ProposalEditorController {
             } else if ("Cihaz".equals(sourceType) && selected instanceof CommercialDeviceDTO) {
                 CommercialDeviceDTO device = (CommercialDeviceDTO) selected;
                 description = device.getBrand() + " " + device.getModel();
-                unitCost = device.getBuyingPrice() != null ? device.getBuyingPrice() : BigDecimal.ZERO;
-                unitPrice = !itemPriceField.isEmpty()
-                        ? itemPriceField.getRawValue()
-                        : (device.getSellingPrice() != null ? device.getSellingPrice() : BigDecimal.ZERO);
+                var cost = sameDevice(device) ? editingItem.getUnitCost() : device.getBuyingPrice();
+                unitCost = cost == null ? BigDecimal.ZERO : cost;
+                costFx = sameDevice(device) ? editingItem.getCostFx() : device.getBuyingFx();
+                unitFx = itemPriceField.price();
+                unitPrice = unitFx.toTry();
             } else {
                 // Manual service entry
                 description = sourceItemComboBox.getEditor().getText();
@@ -659,6 +688,8 @@ public class ProposalEditorController {
             item.setQuantity(quantity);
             item.setUnitCost(unitCost);
             item.setUnitPrice(unitPrice);
+            item.setUnitFx(unitFx);
+            item.setCostFx(costFx);
             item.setTotalPrice(unitPrice.multiply(new BigDecimal(quantity)));
 
             if (editingItem == null) {
@@ -718,7 +749,7 @@ public class ProposalEditorController {
         }
         itemQtyField.setText(String.valueOf(item.getQuantity()));
         itemCostField.setRawValue(item.getUnitCost() != null ? item.getUnitCost() : BigDecimal.ZERO);
-        itemPriceField.setRawValue(item.getUnitPrice() != null ? item.getUnitPrice() : BigDecimal.ZERO);
+        itemPriceField.setPrice(item.getUnitPrice(), item.getUnitFx());
         addItemButton.setText("Güncelle");
         sourceItemComboBox.requestFocus();
         sourceItemComboBox.getEditor().positionCaret(sourceItemComboBox.getEditor().getText().length());

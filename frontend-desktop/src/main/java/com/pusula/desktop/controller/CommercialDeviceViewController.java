@@ -4,6 +4,7 @@ import com.pusula.desktop.util.TableUiHelper;
 
 import com.pusula.desktop.api.CommercialDeviceApi;
 import com.pusula.desktop.dto.CommercialDeviceDTO;
+import com.pusula.desktop.dto.FxPrice;
 import com.pusula.desktop.network.RetrofitClient;
 import com.pusula.desktop.util.AlertHelper;
 import com.pusula.desktop.util.SessionManager;
@@ -131,12 +132,12 @@ public class CommercialDeviceViewController {
         colSellingPrice.setCellValueFactory(cellData -> {
             BigDecimal price = cellData.getValue().getSellingPrice();
             return new javafx.beans.property.SimpleStringProperty(
-                    price != null ? String.format("%.2f ₺", price) : "-");
+                    FxPrice.show(cellData.getValue().getSellingFx(), price));
         });
         colBuyingPrice.setCellValueFactory(cellData -> {
             BigDecimal price = cellData.getValue().getBuyingPrice();
             return new javafx.beans.property.SimpleStringProperty(
-                    price != null ? String.format("%.2f ₺", price) : "-");
+                    FxPrice.show(cellData.getValue().getBuyingFx(), price));
         });
         colProfit.setCellValueFactory(cellData -> new javafx.beans.property.SimpleStringProperty(
                 cellData.getValue().getFormattedProfit() != null ? cellData.getValue().getFormattedProfit() : "-"));

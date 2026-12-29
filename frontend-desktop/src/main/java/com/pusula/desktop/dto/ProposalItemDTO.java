@@ -46,6 +46,8 @@ public class ProposalItemDTO {
     private Integer quantity;
     private BigDecimal unitCost;
     private BigDecimal unitPrice;
+    @lombok.Getter @lombok.Setter private FxPrice unitFx;
+    @lombok.Getter @lombok.Setter private FxPrice costFx;
     private BigDecimal totalPrice;
 
     public Long getId() {

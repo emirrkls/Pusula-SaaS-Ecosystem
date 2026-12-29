@@ -50,7 +50,7 @@ public final class RetailSalesDialog {
             int m=months.getText().isBlank()?0:Integer.parseInt(months.getText());
             if(n.signum()<=0||m<0||m>600)throw new IllegalArgumentException();
             lines.add(new Line(p.kind(),p.id(),n,p.price(),serial.getText(),m,m==0?null:"Servis".equals(provider.getValue())?"SERVICE":"MANUFACTURER"));
-            list.getItems().add(p.label()+" × "+n+" · "+p.price()+" TL");months.clear();serial.clear();qty.setText("1");msg.setText("");refresh();
+            list.getItems().add(p+" × "+n);months.clear();serial.clear();qty.setText("1");msg.setText("");refresh();
         }catch(Exception ex){msg.setText("Ürün, miktar ve garanti süresini kontrol edin.");}});
         remove.setOnAction(ev->{int n=list.getSelectionModel().getSelectedIndex();if(n>=0){lines.remove(n);list.getItems().remove(n);refresh();}});
         kind.getItems().setAll("Cihaz","Yedek parça");kind.setValue("PART".equals(type)?"Yedek parça":"Cihaz");

@@ -4,7 +4,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
-<?import com.pusula.desktop.util.CurrencyTextField?>
+<?import com.pusula.desktop.util.FxPriceField?>
 
 <VBox fx:controller="com.pusula.desktop.controller.CommercialDeviceSalesDialogController"
       prefWidth="450" spacing="15.0" styleClass="dialog-root"
@@ -33,8 +33,7 @@
 
     <HBox alignment="CENTER_LEFT" spacing="10">
         <Label prefWidth="120" styleClass="field-label" text="%commercial.sale.price"/>
-        <CurrencyTextField fx:id="sellingPriceField" prefWidth="200" promptText="0,00"/>
-        <Label text="₺"/>
+        <FxPriceField fx:id="sellingPriceField" HBox.hgrow="ALWAYS"/>
     </HBox>
 
     <HBox alignment="CENTER_LEFT" spacing="10">

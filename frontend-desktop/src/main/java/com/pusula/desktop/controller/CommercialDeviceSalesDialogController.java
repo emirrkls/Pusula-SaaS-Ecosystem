@@ -5,7 +5,7 @@ import com.pusula.desktop.api.CustomerApi;
 import com.pusula.desktop.dto.*;
 import com.pusula.desktop.network.RetrofitClient;
 import com.pusula.desktop.util.AlertHelper;
-import com.pusula.desktop.util.CurrencyTextField;
+import com.pusula.desktop.util.FxPriceField;
 import com.pusula.desktop.util.UTF8Control;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
@@ -35,7 +35,7 @@ public class CommercialDeviceSalesDialogController {
     @FXML
     private ComboBox<CustomerDTO> customerComboBox;
     @FXML
-    private CurrencyTextField sellingPriceField;
+    private FxPriceField sellingPriceField;
     @FXML
     private ComboBox<String> paymentMethodComboBox;
     @FXML
@@ -130,7 +130,7 @@ public class CommercialDeviceSalesDialogController {
                 device.getBrand(), device.getModel(),
                 device.getBtu() != null ? device.getBtu() : "-"));
         if (device.getSellingPrice() != null) {
-            sellingPriceField.setRawValue(device.getSellingPrice());
+            sellingPriceField.setPrice(device.getSellingPrice(), device.getSellingFx());
         }
     }
 
@@ -219,10 +219,10 @@ public class CommercialDeviceSalesDialogController {
 
         BigDecimal price;
         try {
-            price = sellingPriceField.getRawValue();
-        } catch (NumberFormatException e) {
+            price = sellingPriceField.price().toTry();
+        } catch (IllegalArgumentException e) {
             AlertHelper.showAlert(Alert.AlertType.WARNING, null, "Uyarı",
-                    "Geçersiz satış fiyatı.");
+                    e.getMessage());
             return;
         }
 

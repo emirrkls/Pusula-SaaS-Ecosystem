@@ -33,6 +33,27 @@ class QuoteWireTest {
     }
 
     @Test
+    void foreignDeviceAndQuoteKeepSeparateCurrenciesAndRoundPerUnit() {
+        var device = new CommercialDeviceDTO();
+        device.setBuyingFx(FxPrice.parse("USD", "600.25", "39,123456"));
+        device.setSellingFx(FxPrice.parse("EUR", "870,50", "42.125"));
+        var response = gson.fromJson(gson.toJson(device), CommercialDeviceDTO.class);
+        assertEquals("USD", response.getBuyingFx().currency());
+        var line = new ProposalItemDTO();
+        line.setUnitFx(response.getSellingFx());
+        line.setUnitPrice(line.getUnitFx().toTry());
+        var saved = gson.fromJson(gson.toJson(line), ProposalItemDTO.class);
+        assertEquals("1.741,00 EUR", saved.getUnitFx().display(2));
+        assertEquals("36669.81", saved.getUnitPrice().toPlainString());
+        assertEquals("42,125", saved.getUnitFx().rateText());
+        assertEquals("1.01", FxPrice.parse("GBP","1","1,005").toTry().toPlainString());
+        assertEquals("42.00", FxPrice.parse("TRY","42","").toTry().toPlainString());
+        for (String bad : new String[]{"", "-1", "0", "0.1234567", "1,2,3", "1e3"})
+            assertThrows(IllegalArgumentException.class, () -> FxPrice.parse("USD","1",bad));
+        assertNull(gson.fromJson("{\"unitPrice\":120}", ProposalItemDTO.class).getUnitFx());
+    }
+
+    @Test
     void deviceCatalogIdentityDoesNotTurnIntoAPartOrTextOnEdit() {
         var line =
                 gson.fromJson(
