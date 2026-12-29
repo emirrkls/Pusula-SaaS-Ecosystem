@@ -70,6 +70,8 @@ interface ApiService {
     @GET("/api/proposals/labor-catalog") suspend fun recentServices():List<String>
     @PUT("/api/tickets/{id}/warranties/{key}") suspend fun recordWarranty(@Path("id") id:Long,@Path("key") key:String,@Body req:com.pusula.service.data.model.WarrantyRequest):FieldTicketDTO
     @GET("/api/commercial-devices") suspend fun quoteDevices():List<com.pusula.service.data.model.QuoteDevice>
+    @PUT("/api/commercial-devices/{id}/prices")
+    suspend fun updateDevicePrices(@Path("id") id:Long, @Body data:com.pusula.service.data.model.DevicePriceChange):com.pusula.service.data.model.QuoteDevice
     @GET("/api/tickets/customer/{id}") suspend fun quoteHistory(@Path("id") id:Long):List<ServiceTicketDTO>
     @PUT("/api/tickets/{id}/quote-lines/{key}") suspend fun confirmQuote(@Path("id") id:Long,@Path("key") key:Long,@Body use:com.pusula.service.data.model.LineUse):FieldTicketDTO
     @GET("/api/notifications")

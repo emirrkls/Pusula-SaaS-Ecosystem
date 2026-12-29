@@ -2,6 +2,10 @@ import Foundation
 
 struct StoreProduct: Decodable, Identifiable {
     let kind:String, id:Int, label:String, price:Decimal, stock:Decimal
+    var sellingFx: FxPrice? = nil
+    var priceLabel: String {
+        (sellingFx.map { $0.display() + " / " } ?? "") + price.formatted(.currency(code: "TRY"))
+    }
     func matches(_ type:String,_ query:String)->Bool {
         let q=query.trimmingCharacters(in:.whitespacesAndNewlines)
         // First case-map dotted İ in Turkish. Stripping accents first can turn it into dotless ı.

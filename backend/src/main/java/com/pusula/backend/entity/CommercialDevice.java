@@ -38,6 +38,24 @@ public class CommercialDevice extends BaseEntity {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal sellingPrice;
 
+    @Embedded
+    @AttributeOverrides({
+        @AttributeOverride(name = "currency", column = @Column(name = "buying_currency", length = 3)),
+        @AttributeOverride(name = "amount", column = @Column(name = "buying_amount", precision = 12, scale = 2)),
+        @AttributeOverride(name = "rate", column = @Column(name = "buying_rate", precision = 12, scale = 6))
+    })
+    @lombok.Getter @lombok.Setter
+    private FxPrice buyingFx;
+
+    @Embedded
+    @AttributeOverrides({
+        @AttributeOverride(name = "currency", column = @Column(name = "selling_currency", length = 3)),
+        @AttributeOverride(name = "amount", column = @Column(name = "selling_amount", precision = 12, scale = 2)),
+        @AttributeOverride(name = "rate", column = @Column(name = "selling_rate", precision = 12, scale = 6))
+    })
+    @lombok.Getter @lombok.Setter
+    private FxPrice sellingFx;
+
     @Column
     private LocalDateTime createdAt;
 

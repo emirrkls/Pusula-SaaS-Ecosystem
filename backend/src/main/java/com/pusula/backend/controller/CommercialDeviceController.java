@@ -64,6 +64,13 @@ public class CommercialDeviceController {
         return ResponseEntity.ok(updated);
     }
 
+    @PutMapping("/{id}/prices")
+    @PreAuthorize("hasAnyRole('COMPANY_ADMIN', 'SUPER_ADMIN')")
+    public CommercialDeviceDTO updatePrices(@PathVariable Long id,
+            @RequestBody CommercialDeviceService.PriceChange prices) {
+        return commercialDeviceService.updatePrices(id, prices);
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('COMPANY_ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {

@@ -54,6 +54,37 @@ class ReportServiceStructuredPricingTest {
     }
 
     @Test
+    void proposalShowsAgreedDeviceCurrencyAndLiraButNeverCost() throws Exception {
+        var p = new com.pusula.backend.entity.Proposal();
+        p.setId(88L); p.setCustomerId(4L); p.setCompanyId(3L);
+        p.setTitle("Klima ve montaj teklifi");
+        var device = new com.pusula.backend.entity.ProposalItem();
+        device.setDescription("Örnek Klima 18.000 BTU"); device.setQuantity(2);
+        device.setLineKind("DEVICE");
+        device.setUnitFx(new com.pusula.backend.entity.FxPrice("EUR", new BigDecimal("870.50"), new BigDecimal("42.125")));
+        device.setCostFx(new com.pusula.backend.entity.FxPrice("USD", new BigDecimal("615"), new BigDecimal("39.12")));
+        device.setUnitCost(device.getCostFx().toTry());
+        device.setUnitPrice(device.getUnitFx().toTry());
+        device.setTotalPrice(device.getUnitPrice().multiply(BigDecimal.valueOf(2)));
+        var labor = new com.pusula.backend.entity.ProposalItem();
+        labor.setDescription("Montaj işçiliği"); labor.setQuantity(1);
+        labor.setUnitPrice(new BigDecimal("2000")); labor.setTotalPrice(labor.getUnitPrice());
+        p.setItems(List.of(device,labor));
+        when(proposalRepository.findByIdAndCompanyId(88L,3L)).thenReturn(Optional.of(p));
+        when(customerRepository.findById(4L)).thenReturn(Optional.of(Customer.builder().id(4L).companyId(3L).name("Örnek müşteri").build()));
+        when(companyRepository.findById(3L)).thenReturn(Optional.of(com.pusula.backend.entity.Company.builder().id(3L).name("Örnek servis").build()));
+        var pdf = service.generateProposalForm(88L,3L);
+        if (Boolean.getBoolean("previewFx")) java.nio.file.Files.write(java.nio.file.Path.of("target/offer-fx.pdf"), pdf);
+        var reader = new PdfReader(pdf);
+        try {
+            String text = new PdfTextExtractor(reader).getTextFromPage(1).replaceAll("\\s+"," ");
+            assertTrue(text.contains("870,50 EUR") && text.contains("1.741,00 EUR") && text.contains("42,125 TL"), text);
+            assertTrue(text.contains("2.000,00") && text.contains("90.407,54"), text);
+            assertFalse(text.contains("USD") || text.contains("615,00"), text);
+        } finally { reader.close(); }
+    }
+
+    @Test
     void regeneratedFormUsesSeparateRecordedTermsAndOnlyTheLinkedInstallationSale() throws Exception {
         var ticket = ServiceTicket.builder().id(90L).companyId(3L).customerId(4L)
                 .createdAt(java.time.LocalDateTime.of(2026, 1, 31, 10, 0))

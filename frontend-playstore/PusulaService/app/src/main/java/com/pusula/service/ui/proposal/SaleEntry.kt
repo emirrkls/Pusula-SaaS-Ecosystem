@@ -30,6 +30,7 @@ internal fun RetailProduct.matchesSale(kind:String,q:String)=this.kind==kind && 
             if(customerStep){TextButton(onClick={customerStep=false;preset=null;query=""}){Text("Ürün seçimine dön")}}
             else {
                 if(session.isAdmin)SaleKinds(kind){kind=it;query=""}
+                if(session.isAdmin && kind=="DEVICE") DevicePriceManager(vm) { refresh++ }
                 Button(onClick={customerStep=true;preset=null;query=""}){Text("Müşteriden başlayarak satış yap")}
             }
             OutlinedTextField(query,{query=it},singleLine=true,label={Text(if(customerStep)"Müşteri ara" else if(kind=="PART")"Yedek parça ara" else "Cihaz ara")})
@@ -39,7 +40,7 @@ internal fun RetailProduct.matchesSale(kind:String,q:String)=this.kind==kind && 
             items(visible){c->TextButton(onClick={buyer=c.id}){Text(c.name)}}}
         else {val visible=products.filter{it.matchesSale(kind,query)}
             if(visible.isEmpty())item{Text("Eşleşen ürün bulunamadı.")}
-            items(visible){p->TextButton(onClick={preset=p;customerStep=true;query=""}){Text(p.label+" · "+p.price+" TL · Stok: "+p.stock)}}}
+            items(visible){p->TextButton(onClick={preset=p;customerStep=true;query=""}){Text(p.label+" · "+p.priceLabel()+" · Stok: "+p.stock)}}}
     }
     buyer?.let{RetailSales(it,vm,kind,preset){buyer=null;refresh++}}
 }

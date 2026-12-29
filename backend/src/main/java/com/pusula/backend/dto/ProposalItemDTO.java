@@ -22,5 +22,7 @@ public class ProposalItemDTO {
     private Integer quantity;
     private BigDecimal unitCost; // Admin-only, will be filtered
     private BigDecimal unitPrice;
+    private com.pusula.backend.entity.FxPrice unitFx;
+    private com.pusula.backend.entity.FxPrice costFx;
     private BigDecimal totalPrice;
 }

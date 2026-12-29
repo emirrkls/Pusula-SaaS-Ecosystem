@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
@@ -59,6 +61,7 @@ import com.pusula.service.core.readOnlyProtected
 import com.pusula.service.data.model.CustomerDTO
 import com.pusula.service.data.model.ProposalDTO
 import com.pusula.service.data.model.ProposalItemDTO
+import com.pusula.service.data.model.PriceDraft
 import com.pusula.service.ui.components.AppDashboardSection
 import com.pusula.service.ui.components.AppEmptyState
 import com.pusula.service.ui.components.AppGhostCard
@@ -445,6 +448,7 @@ private fun ProposalFormDialog(
     var months by remember { mutableStateOf("") };var manufacturer by remember {mutableStateOf(false)}
     var itemQtyText by remember(initial?.id) { mutableStateOf("1") }
     var itemUnitPriceText by remember(initial?.id) { mutableStateOf("") }
+    var devicePrice by remember(initial?.id) { mutableStateOf(PriceDraft()) }
     var items by remember(initial?.id) { mutableStateOf(initial?.items ?: emptyList()) }
 
     val customerTitle = customers.firstOrNull { it.id == selectedCustomerId }?.name.orEmpty()
@@ -460,7 +464,7 @@ private fun ProposalFormDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "Yeni Teklif" else "Teklif Düzenle") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -585,9 +589,12 @@ private fun ProposalFormDialog(
 
                 Text("Kalemler", fontWeight = FontWeight.SemiBold)
                 Row { listOf("LABOR" to "İşçilik","PART" to "Parça","DEVICE" to "Cihaz").forEach{ (value,title)->
-                    FilterChip(selected=value==kind,onClick={kind=value;source=null;itemDescription="";itemUnitPriceText=""},label={Text(title)})
+                    FilterChip(selected=value==kind,onClick={kind=value;source=null;itemDescription="";itemUnitPriceText="";devicePrice=PriceDraft()},label={Text(title)})
                 } }
-                if(kind=="PART" || kind=="DEVICE"){CatalogChoice(kind,itemDescription,{source=it.id;itemDescription=it.name;itemUnitPriceText=it.price.toString()})} else if(kind=="LABOR")LaborChoice({itemDescription=it}) else Text("Eski satır için kalem türünü seçin.")
+                if(kind=="PART" || kind=="DEVICE"){CatalogChoice(kind,itemDescription,{
+                    source=it.id;itemDescription=it.name;itemUnitPriceText=it.price.toString()
+                    devicePrice=PriceDraft.from(it.sellingFx,it.price.toBigDecimal())
+                })} else if(kind=="LABOR")LaborChoice({itemDescription=it}) else Text("Eski satır için kalem türünü seçin.")
                 OutlinedTextField(months,{months=it},label={Text("Garanti süresi (ay, isteğe bağlı)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
                 if((months.toIntOrNull()?:0)>0)Row{androidx.compose.material3.Checkbox(manufacturer,{manufacturer=it});Text(if(manufacturer)"Üretici garantisi" else "Servis garantisi")}
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -604,7 +611,7 @@ private fun ProposalFormDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(0.8f)
                     )
-                    OutlinedTextField(
+                    if (kind != "DEVICE") OutlinedTextField(
                         value = itemUnitPriceText,
                         onValueChange = { itemUnitPriceText = it },
                         label = { Text("Fiyat") },
@@ -612,21 +619,25 @@ private fun ProposalFormDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
+                if (kind == "DEVICE") DevicePriceInput("Birim fiyat", devicePrice) { devicePrice = it }
                 TextButton(
                     modifier = Modifier.readOnlyProtected(readOnly),
+                    enabled = kind != "DEVICE" || devicePrice.parse() != null,
                     onClick = {
                         val qty = itemQtyText.toIntOrNull() ?: 0
-                        val unitPrice = itemUnitPriceText.replace(',','.').toDoubleOrNull() ?: -1.0
+                        val fx = if (kind=="DEVICE") devicePrice.parse() ?: return@TextButton else null
+                        val unitPrice = fx?.lira()?.toDouble() ?: itemUnitPriceText.replace(',','.').toDoubleOrNull() ?: -1.0
                         val term=if(months.isBlank())0 else months.toIntOrNull()?:-1
                         if (itemDescription.isNotBlank() && qty > 0 && unitPrice >= 0.0 && term in 0..600 && (kind=="LABOR" || source!=null)) {
                             val updated = ProposalItemDTO(id=editingLine?.id,unitCost=editingLine?.unitCost,
                                 description = itemDescription.trim(),
                                 quantity = qty,
-                                unitPrice = unitPrice,
+                                unitPrice = unitPrice, unitFx = fx,
                                 totalPrice = qty * unitPrice,lineKind=kind,inventoryId=source.takeIf{kind=="PART"},deviceId=source.takeIf{kind=="DEVICE"},warrantyMonths=term,warrantyProvider=if(manufacturer)"MANUFACTURER" else "SERVICE"
                             )
                             items=if(editingLine==null)items+updated else items.map{if(it===editingLine)updated else it}
                             editingLine=null;kind="LABOR";source=null; months="";manufacturer=false;itemDescription = ""
+                            devicePrice = PriceDraft()
                             itemQtyText = "1"
                             itemUnitPriceText = ""
                         }
@@ -634,19 +645,29 @@ private fun ProposalFormDialog(
                 ) { Text(if(editingLine==null)"Kalem Ekle" else "Kalemi güncelle") }
 
                 items.forEachIndexed { index, item ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("${item.description} x${item.quantity}",modifier=Modifier.weight(1f))
-                        TextButton(enabled=!readOnly,onClick={editingLine=item;kind=item.lineKind ?: if(item.inventoryId!=null)"PART" else "UNKNOWN";source=item.deviceId?:item.inventoryId;itemDescription=item.description;itemQtyText=item.quantity.toString();itemUnitPriceText=item.unitPrice.toString();months=(item.warrantyMonths?:0).toString();manufacturer=item.warrantyProvider=="MANUFACTURER"}){Text(if(item.lineKind==null)"Eşleştir" else "Düzenle")}
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${"%.2f".format(Locale("tr", "TR"), item.totalPrice ?: 0.0)} ₺")
+                    Column(Modifier.fillMaxWidth()) {
+                        Text("${item.description} × ${item.quantity}")
+                        item.unitFx?.takeIf { it.currency != "TRY" }?.let {
+                            Text(it.display() + " · Kur " + it.rateText() + " TL", style = MaterialTheme.typography.bodySmall)
+                            Text("Kalem toplamı: " + it.display(item.quantity), style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text("${"%.2f".format(Locale("tr", "TR"), item.totalPrice ?: 0.0)} ₺", fontWeight = FontWeight.SemiBold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(enabled = !readOnly, onClick = {
+                                editingLine = item
+                                kind = item.lineKind ?: if (item.inventoryId != null) "PART" else "UNKNOWN"
+                                source = item.deviceId ?: item.inventoryId
+                                itemDescription = item.description
+                                itemQtyText = item.quantity.toString()
+                                itemUnitPriceText = item.unitPrice.toString()
+                                devicePrice = PriceDraft.from(item.unitFx, item.unitPrice.toBigDecimal())
+                                months = (item.warrantyMonths ?: 0).toString()
+                                manufacturer = item.warrantyProvider == "MANUFACTURER"
+                            }) { Text(if (item.lineKind == null) "Eşleştir" else "Düzenle") }
                             TextButton(
                                 modifier = Modifier.readOnlyProtected(readOnly),
                                 onClick = {
-                                    if(editingLine===item){editingLine=null;itemDescription="";source=null;kind="LABOR"}
+                                    if(editingLine===item){editingLine=null;itemDescription="";source=null;kind="LABOR";devicePrice=PriceDraft();itemUnitPriceText=""}
                                     items = items.filterIndexed { i, _ -> i != index }
                                 }
                             ) { Text("Sil") }

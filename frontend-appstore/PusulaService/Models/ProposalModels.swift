@@ -11,24 +11,10 @@ struct ProposalDTO: Codable, Identifiable {
     let validUntil: String?
     let note: String?
     let title: String?
-    let taxRate: Double?
-    let discount: Double?
-    let subtotal: Double?
-    let taxAmount: Double?
-    let totalPrice: Double?
+    let taxRate: Decimal?
+    let discount: Decimal?
+    let subtotal: Decimal?
+    let taxAmount: Decimal?
+    let totalPrice: Decimal?
     var items: [ProposalItemDTO]?
-}
-
-struct ProposalItemDTO: Codable, Identifiable {
-    var id: Int?
-    let description: String
-    var quantity: Int
-    let unitCost: Double?
-    var unitPrice: Double
-    var totalPrice: Double?
-    var lineKind: String? = nil
-    var inventoryId: Int? = nil
-    var deviceId: Int? = nil
-    var warrantyMonths: Int? = nil
-    var warrantyProvider: String? = nil
 }

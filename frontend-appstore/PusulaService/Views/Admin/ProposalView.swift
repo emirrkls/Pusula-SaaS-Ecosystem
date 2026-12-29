@@ -192,7 +192,7 @@ struct ProposalView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             
-            Text(formatCurrency(proposal.totalPrice))
+            Text(proposalMoney(proposal.totalPrice))
                 .font(.title3.weight(.bold))
                 .foregroundColor(PusulaTheme.accent)
             
@@ -337,6 +337,10 @@ private func proposalStatusColor(_ status: String?) -> Color {
     }
 }
 
+private func proposalMoney(_ amount: Decimal?) -> String {
+    (amount ?? 0).formatted(.currency(code: "TRY").locale(Locale(identifier: "tr_TR")))
+}
+
 struct ProposalEditorSheet: View {
     let proposal: ProposalDTO?
     let customers: [CustomerDTO]
@@ -356,25 +360,30 @@ struct ProposalEditorSheet: View {
     @State private var recentServices: [String] = []
     @State private var quantity = "1"
     @State private var unitPrice = ""
+    @State private var devicePrice = PriceDraft()
     @State private var items: [ProposalItemDraft] = []
     @State private var editingItemId: UUID?
     @State private var isSaving = false
     @State private var errorMessage: String?
 
-    private var subtotal: Double {
+    private var subtotal: Decimal {
         items.reduce(0) { $0 + $1.totalPrice }
     }
 
-    private var taxRate: Double {
+    private var taxRate: Decimal {
         proposal?.taxRate ?? 20
     }
 
-    private var discount: Double {
+    private var discount: Decimal {
         proposal?.discount ?? 0
     }
 
-    private var total: Double {
-        subtotal + (subtotal * taxRate / 100) - discount
+    private var taxAmount: Decimal {
+        ProposalItemDraft.tax(on: subtotal, rate: taxRate)
+    }
+
+    private var total: Decimal {
+        subtotal + taxAmount - discount
     }
 
     private var selectedCustomer: CustomerDTO? {
@@ -477,7 +486,7 @@ struct ProposalEditorSheet: View {
                 }
                 TextField("Not", text: $note, axis: .vertical)
                 Section(editingItemId == nil ? "Yeni Kalem" : "Kalemi Düzenle") {
-                    Picker("Kalem türü", selection: Binding(get:{kind},set:{kind=$0;sourceId=nil;itemDescription="";unitPrice="";catalogue=[]})){
+                    Picker("Kalem türü", selection: Binding(get:{kind},set:{kind=$0;sourceId=nil;itemDescription="";unitPrice="";devicePrice=PriceDraft();catalogue=[]})){
                         if kind=="UNKNOWN"{Text("Tür seçin").tag("UNKNOWN")}
                         Text("İşçilik / hizmet").tag("LABOR"); Text("Parça").tag("PART"); Text("Cihaz").tag("DEVICE")
                     }
@@ -487,14 +496,28 @@ struct ProposalEditorSheet: View {
                     }
                     if kind == "PART" || kind == "DEVICE" {
                         Menu(itemDescription.isEmpty ? "Katalogdan seç" : itemDescription) {
-                            ForEach(catalogue) { choice in Button(choice.name){sourceId=choice.id;itemDescription=choice.name;unitPrice=String(choice.price)} }
+                            ForEach(catalogue) { choice in
+                                Button(choice.label) {
+                                    sourceId = choice.id
+                                    itemDescription = choice.name
+                                    unitPrice = PriceDraft.text(choice.price)
+                                    devicePrice = PriceDraft(fx: choice.fx, lira: choice.price)
+                                }
+                            }
                         }
                         .task(id:kind) {
                             let requested=kind
                             do {
                                 let choices:[QuoteChoice]
-                                if requested=="PART" {choices=try await TicketService.getInventory().map{QuoteChoice(id:$0.id,name:$0.partName,price:$0.sellPrice ?? 0)}}
-                                else {let devices:[QuoteDevice]=try await NetworkManager.shared.get("/api/commercial-devices");choices=devices.map{QuoteChoice(id:$0.id,name:$0.brand+" "+$0.model,price:$0.sellingPrice ?? 0)}}
+                                if requested=="PART" {choices=try await TicketService.getInventory().map{QuoteChoice(id:$0.id,name:$0.partName,price:Decimal(string:String($0.sellPrice ?? 0)) ?? 0)}}
+                                else {
+                                    let devices:[QuoteDevice] = try await NetworkManager.shared.get("/api/commercial-devices")
+                                    choices = devices.map { device in
+                                        QuoteChoice(id: device.id, name: device.brand + " " + device.model,
+                                            price: device.sellingPrice ?? 0,
+                                            fx: device.sellingFx)
+                                    }
+                                }
                                 if !Task.isCancelled && kind==requested {catalogue=choices}
                             } catch {if !Task.isCancelled {errorMessage=error.localizedDescription}}
                         }
@@ -503,7 +526,11 @@ struct ProposalEditorSheet: View {
                     if (Int(months) ?? 0)>0 {Picker("Garanti sağlayıcısı",selection:$provider){Text("Servis").tag("SERVICE");Text("Üretici").tag("MANUFACTURER")}}
                     TextField("Açıklama", text: $itemDescription).disabled(kind != "LABOR")
                     TextField("Adet", text: $quantity).keyboardType(.numberPad)
-                    TextField("Birim Fiyat", text: $unitPrice).keyboardType(.decimalPad)
+                    if kind == "DEVICE" {
+                        DevicePriceInput(title: "Birim fiyat", draft: $devicePrice)
+                    } else {
+                        TextField("Birim fiyat (TL)", text: $unitPrice).keyboardType(.decimalPad)
+                    }
 
                     Button(editingItemId == nil ? "Kalem Ekle" : "Değişiklikleri Uygula") {
                         addOrUpdateItem()
@@ -530,12 +557,18 @@ struct ProposalEditorSheet: View {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(item.description)
                                             .foregroundStyle(.primary)
-                                        Text("\(item.quantity) × \(formatCurrency(item.unitPrice))")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                        if let fx = item.unitFx, fx.currency != "TRY" {
+                                            Text("\(item.quantity) × \(fx.display()) = \(fx.display(quantity: item.quantity))")
+                                                .font(.caption)
+                                            Text("1 \(fx.currency) = \(fx.rateText) TL")
+                                                .font(.caption).foregroundStyle(.secondary)
+                                        } else {
+                                            Text("\(item.quantity) × \(proposalMoney(item.unitPrice))")
+                                                .font(.caption).foregroundStyle(.secondary)
+                                        }
                                     }
                                     Spacer()
-                                    Text(formatCurrency(item.totalPrice))
+                                    Text(proposalMoney(item.totalPrice))
                                         .fontWeight(.semibold)
                                         .foregroundStyle(PusulaTheme.accent)
                                 }
@@ -548,15 +581,15 @@ struct ProposalEditorSheet: View {
                 }
 
                 Section("Toplam") {
-                    LabeledContent("Ara toplam", value: formatCurrency(subtotal))
+                    LabeledContent("Ara toplam", value: proposalMoney(subtotal))
                     if taxRate != 0 {
-                        LabeledContent("KDV (%\(taxRate.formatted()))", value: formatCurrency(subtotal * taxRate / 100))
+                        LabeledContent("KDV (%\(taxRate.formatted()))", value: proposalMoney(taxAmount))
                     }
                     if discount != 0 {
-                        LabeledContent("İndirim", value: "−\(formatCurrency(discount))")
+                        LabeledContent("İndirim", value: "−\(proposalMoney(discount))")
                     }
                     LabeledContent("Genel toplam") {
-                        Text(formatCurrency(total))
+                        Text(proposalMoney(total))
                             .fontWeight(.bold)
                             .foregroundStyle(PusulaTheme.accent)
                     }
@@ -568,7 +601,7 @@ struct ProposalEditorSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("İptal") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Kaydet") { Task { await save() } }
-                        .disabled(selectedCustomerId == nil || items.isEmpty || isSaving)
+                        .disabled(selectedCustomerId == nil || items.isEmpty || editingItemId != nil || isSaving)
                         .readOnlyProtected()
                 }
             }
@@ -596,16 +629,20 @@ struct ProposalEditorSheet: View {
             errorMessage = "Adet sıfırdan büyük olmalıdır."
             return
         }
-        guard let price = Double(unitPrice.replacingOccurrences(of: ",", with: ".")), price >= 0 else {
-            errorMessage = "Geçerli bir birim fiyat girin."
+        let fx = kind == "DEVICE" ? devicePrice.price : nil
+        let lira = kind == "DEVICE" ? fx?.lira : RetailInput.unitPrice(unitPrice)
+        guard let lira else {
+            errorMessage = "Birim fiyatı ve döviz kurunu kontrol edin."
             return
         }
+        let price = lira
 
         if let editingItemId,
            let index = items.firstIndex(where: { $0.id == editingItemId }) {
             items[index].description = description
             items[index].quantity = qty
             items[index].unitPrice = price
+            items[index].unitFx = fx
             items[index].kind=kind;items[index].sourceId=sourceId;items[index].months=term;items[index].provider=provider
         } else {
             items.append(
@@ -614,7 +651,7 @@ struct ProposalEditorSheet: View {
                     description: description,
                     quantity: qty,
                     unitCost: nil,
-                    unitPrice: price,kind:kind,sourceId:sourceId,months:term,provider:provider
+                    unitPrice: price,kind:kind,sourceId:sourceId,months:term,provider:provider,unitFx:fx
                 )
             )
         }
@@ -626,12 +663,14 @@ struct ProposalEditorSheet: View {
         kind=item.kind ?? (item.sourceId==nil ? "UNKNOWN":"PART");sourceId=item.sourceId;months=String(item.months ?? 0);provider=item.provider ?? "SERVICE"
         itemDescription = item.description
         quantity = String(item.quantity)
-        unitPrice = item.unitPrice.formatted(.number.precision(.fractionLength(0...2)))
+        unitPrice = PriceDraft.text(item.unitPrice)
+        devicePrice = PriceDraft(fx: item.unitFx, lira: item.unitPrice)
     }
 
     private func resetItemEditor() {
         editingItemId = nil
         kind="LABOR";sourceId=nil;months="";provider="SERVICE"
+        devicePrice = PriceDraft()
         itemDescription = ""
         quantity = "1"
         unitPrice = ""
@@ -670,7 +709,7 @@ struct ProposalEditorSheet: View {
             taxRate: proposal?.taxRate ?? 20,
             discount: proposal?.discount ?? 0,
             subtotal: subtotal,
-            taxAmount: subtotal * taxRate / 100,
+            taxAmount: taxAmount,
             totalPrice: total,
             items: proposalItems
         )
@@ -690,60 +729,13 @@ struct ProposalEditorSheet: View {
     }
 }
 
-private struct QuoteChoice: Identifiable {let id:Int;let name:String;let price:Double}
-private struct QuoteDevice: Decodable {let id:Int;let brand:String;let model:String;let sellingPrice:Double?}
-private struct ProposalItemDraft: Identifiable {
-    var kind:String?,sourceId:Int?,months:Int?,provider:String?
-    let id: UUID
-    let proposalItemId: Int?
-    var description: String
-    var quantity: Int
-    let unitCost: Double?
-    var unitPrice: Double
-
-    var totalPrice: Double {
-        Double(quantity) * unitPrice
-    }
-
-    init(
-        id: UUID = UUID(),
-        proposalItemId: Int?,
-        description: String,
-        quantity: Int,
-        unitCost: Double?,
-        unitPrice: Double, kind:String?=nil,sourceId:Int?=nil,months:Int?=nil,provider:String?=nil
-    ) {
-        self.kind=kind;self.sourceId=sourceId;self.months=months;self.provider=provider
-        self.id = id
-        self.proposalItemId = proposalItemId
-        self.description = description
-        self.quantity = quantity
-        self.unitCost = unitCost
-        self.unitPrice = unitPrice
-    }
-
-    init(_ item: ProposalItemDTO) {
-        self.init(
-            proposalItemId: item.id,
-            description: item.description,
-            quantity: item.quantity,
-            unitCost: item.unitCost,
-            unitPrice: item.unitPrice,kind:item.lineKind,sourceId:item.deviceId ?? item.inventoryId,months:item.warrantyMonths,provider:item.warrantyProvider
-        )
-    }
-
-    var dto: ProposalItemDTO {
-        ProposalItemDTO(
-            id: proposalItemId,
-            description: description,
-            quantity: quantity,
-            unitCost: unitCost,
-            unitPrice: unitPrice,
-            totalPrice: totalPrice,lineKind:kind,inventoryId:kind=="PART" || kind==nil ? sourceId:nil,deviceId:kind=="DEVICE" ? sourceId:nil,warrantyMonths:months,warrantyProvider:provider
-        )
-    }
+private struct QuoteChoice: Identifiable {
+    let id: Int
+    let name: String
+    let price: Decimal
+    var fx: FxPrice? = nil
+    var label: String { name + (fx.map { " · " + $0.display() } ?? "") }
 }
-
 private extension String {
     var nilIfEmpty: String? {
         trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : self

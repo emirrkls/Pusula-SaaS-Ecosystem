@@ -314,7 +314,10 @@ test('failure fixtures are offline DEBUG simulator hooks and excluded from Relea
 test('iPhone and iPad CI both run the actual detail and customer failure regressions', () => {
   const workflow = read('.github/workflows/ios-validation.yml');
   for (const name of ['TicketDetailLoadTests', 'CustomerRefreshTests']) {
-    assert.equal(workflow.split(`-only-testing:PusulaServiceScreenshots/${name}`).length - 1, 2, name);
+    // A focused rerun selects Suite/method. It must not count as either full device suite.
+    const suite = `-only-testing:PusulaServiceScreenshots/${name}`;
+    const fullRuns = workflow.split(/\s+/).filter(arg => arg === suite);
+    assert.equal(fullRuns.length, 2, name);
   }
   assert.ok(read('frontend-appstore/TicketTests/TicketDetailSectionStateTests.swift').includes('testFailedInitialReadIsNotEmpty'));
   assert.ok(read('frontend-appstore/RoutingTests/RefreshRequestStateTests.swift').includes('LoadCancellationPolicy'));

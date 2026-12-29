@@ -31,6 +31,24 @@ public class ProposalItem extends BaseEntity {
     @Column(name = "unit_price", nullable = false)
     private BigDecimal unitPrice;
 
+    @Embedded
+    @AttributeOverrides({
+        @AttributeOverride(name = "currency", column = @Column(name = "unit_currency", length = 3)),
+        @AttributeOverride(name = "amount", column = @Column(name = "unit_amount", precision = 12, scale = 2)),
+        @AttributeOverride(name = "rate", column = @Column(name = "unit_rate", precision = 12, scale = 6))
+    })
+    @lombok.Getter @lombok.Setter
+    private FxPrice unitFx;
+
+    @Embedded
+    @AttributeOverrides({
+        @AttributeOverride(name = "currency", column = @Column(name = "cost_currency", length = 3)),
+        @AttributeOverride(name = "amount", column = @Column(name = "cost_amount", precision = 12, scale = 2)),
+        @AttributeOverride(name = "rate", column = @Column(name = "cost_rate", precision = 12, scale = 6))
+    })
+    @lombok.Getter @lombok.Setter
+    private FxPrice costFx;
+
     @Column(name = "total_price", nullable = false)
     private BigDecimal totalPrice;
 

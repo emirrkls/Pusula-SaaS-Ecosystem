@@ -3,6 +3,65 @@ import XCTest
 @testable import PusulaTickets
 
 final class RetailWireTests:XCTestCase {
+    func testExactCentsThroughConversionEncodingAndTax() throws {
+        var price = PriceDraft()
+        price.currency = "USD"
+        price.amount = "0,01"
+        price.rate = "7"
+        let fx = try XCTUnwrap(price.price)
+        let line = ProposalItemDraft(proposalItemId: nil, description: "Test", quantity: 3,
+            unitCost: nil, unitPrice: fx.lira, kind: "DEVICE", sourceId: 42, unitFx: fx)
+        let saved = try JSONEncoder().encode(line.dto)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: saved) as? [String:Any])
+        XCTAssertEqual((object["unitPrice"] as? NSNumber)?.stringValue, "0.07")
+        XCTAssertEqual((object["totalPrice"] as? NSNumber)?.stringValue, "0.21")
+        XCTAssertEqual(ProposalItemDraft.tax(on: 0.25, rate: 18), 0.05)
+    }
+
+    func testProposalRateSurvivesEditingAndExplicitLiraOverride() throws {
+        let wire = #"{"id":19,"deviceId":8,"lineKind":"DEVICE","description":"Klima","quantity":1,"unitPrice":36669.81,"unitFx":{"currency":"EUR","amount":870.5,"rate":42.125}}"#
+        let row = try JSONDecoder().decode(ProposalItemDTO.self, from: Data(wire.utf8))
+        var draft = ProposalItemDraft(row)
+        draft.quantity = 2
+        let saved = try JSONEncoder().encode(draft.dto)
+        let edited = try JSONDecoder().decode(ProposalItemDTO.self, from: saved)
+        XCTAssertEqual(edited.id, 19)
+        XCTAssertEqual(edited.deviceId, 8)
+        XCTAssertEqual(edited.unitFx, row.unitFx)
+        XCTAssertEqual(edited.totalPrice, 73339.62)
+        XCTAssertNil(edited.costFx)
+        draft.unitFx = PriceDraft(lira: 700).price
+        draft.unitPrice = 700
+        XCTAssertEqual(draft.dto.unitFx?.currency, "TRY")
+        XCTAssertEqual(draft.dto.totalPrice, 1400)
+        let legacy = #"{"description":"Eski cihaz","quantity":1,"unitPrice":10}"#
+        let old = try JSONDecoder().decode(ProposalItemDTO.self, from: Data(legacy.utf8))
+        XCTAssertNil(ProposalItemDraft(old).dto.unitFx)
+    }
+
+    func testDevicePricesAndCatalogSnapshot() throws {
+        let wire = #"{"id":8,"brand":"Demo","model":"Klima","buyingPrice":23475,"sellingPrice":36669.81,"buyingFx":{"currency":"USD","amount":600,"rate":39.125},"sellingFx":{"currency":"EUR","amount":870.50,"rate":42.125}}"#
+        let device = try JSONDecoder().decode(QuoteDevice.self, from: Data(wire.utf8))
+        let buy = try XCTUnwrap(PriceDraft(fx: device.buyingFx, lira: device.buyingPrice).price)
+        var draft = PriceDraft(fx: device.sellingFx, lira: device.sellingPrice)
+        let sell = try XCTUnwrap(draft.price)
+        XCTAssertEqual(buy.lira, 23475)
+        XCTAssertEqual(sell.lira, Decimal(string: "36669.81"))
+        XCTAssertEqual(sell.display(quantity: 2), "1.741,00 EUR")
+        let body = try JSONEncoder().encode(DevicePriceChange(buyingFx: buy, sellingFx: sell))
+        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String:Any])
+        XCTAssertEqual(Set(payload.keys), ["buyingFx","sellingFx"])
+        draft.rate = "1,005"; draft.amount = "1"
+        XCTAssertEqual(draft.price?.lira, Decimal(string:"1.01"))
+        for bad in ["", "0", "-1", "0.0000001", "1e3", "1,2,3", "0.000001"] {
+            draft.rate = bad
+            XCTAssertNil(draft.price)
+        }
+        draft.currency = "TRY"
+        XCTAssertEqual(draft.price?.lira, 1)
+        XCTAssertEqual(PriceDraft(lira: 120).price?.currency, "TRY")
+    }
+
     func testCatalogFiltersTypeBeforeMatchingName(){let p=StoreProduct(kind:"PART",id:1,label:"İç ünite",price:1,stock:1)
         XCTAssertTrue(p.matches("PART"," iç "));XCTAssertFalse(p.matches("DEVICE","iç"));XCTAssertFalse(p.matches("PART","pompa"))}
     func testFractionalPartUsesDecimalAndNoInstallationByDefault() throws {

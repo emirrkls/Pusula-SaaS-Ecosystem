@@ -835,7 +835,8 @@ public class ReportService {
                 PdfPTable table = new PdfPTable(4);
                 table.setWidthPercentage(100);
                 table.setSpacingBefore(5);
-                table.setWidths(new float[] { 3f, 1f, 1.5f, 1.5f });
+                table.setWidths(new float[] { 2.8f, 0.7f, 1.8f, 1.8f });
+                table.setHeaderRows(1);
 
                 // Header
                 String[] headers = { "Açıklama", "Adet", "Birim Fiyat", "Tutar" };
@@ -854,7 +855,13 @@ public class ReportService {
                         Color bgColor = alternate ? new Color(248, 249, 250) : Color.WHITE;
                         alternate = !alternate;
 
-                        PdfPCell descCell = new PdfPCell(new Phrase(item.getDescription(), NORMAL_FONT));
+                        var fx = item.getUnitFx();
+                        Phrase description = new Phrase(item.getDescription(), NORMAL_FONT);
+                        if (fx != null) {
+                                description.add(new Chunk("\nKur: 1 " + fx.getCurrency() + " = "
+                                        + formatQuantity(fx.getRate()) + " TL", SMALL_FONT));
+                        }
+                        PdfPCell descCell = new PdfPCell(description);
                         descCell.setBackgroundColor(bgColor);
                         descCell.setPadding(6);
                         table.addCell(descCell);
@@ -865,14 +872,13 @@ public class ReportService {
                         qtyCell.setHorizontalAlignment(Element.ALIGN_CENTER);
                         table.addCell(qtyCell);
 
-                        PdfPCell priceCell = new PdfPCell(new Phrase(formatCurrency(item.getUnitPrice()), NORMAL_FONT));
+                        PdfPCell priceCell = new PdfPCell(proposalPrice(fx, 1, item.getUnitPrice()));
                         priceCell.setBackgroundColor(bgColor);
                         priceCell.setPadding(6);
                         priceCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
                         table.addCell(priceCell);
 
-                        PdfPCell totalCell = new PdfPCell(
-                                        new Phrase(formatCurrency(item.getTotalPrice()), NORMAL_FONT));
+                        PdfPCell totalCell = new PdfPCell(proposalPrice(fx, item.getQuantity(), item.getTotalPrice()));
                         totalCell.setBackgroundColor(bgColor);
                         totalCell.setPadding(6);
                         totalCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
@@ -880,6 +886,15 @@ public class ReportService {
                 }
 
                 document.add(table);
+        }
+
+        private Phrase proposalPrice(FxPrice fx, int quantity, BigDecimal lira) {
+                if (fx == null) return new Phrase(formatCurrency(lira), NORMAL_FONT);
+                var amount = fx.getAmount().multiply(BigDecimal.valueOf(quantity));
+                var price = new Phrase(String.format(Locale.forLanguageTag("tr-TR"), "%,.2f %s",
+                        amount, fx.getCurrency()), NORMAL_FONT);
+                price.add(new Chunk("\n" + formatCurrency(lira), SMALL_FONT));
+                return price;
         }
 
         private void addProposalTotals(Document document, Proposal proposal) throws DocumentException {

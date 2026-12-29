@@ -202,6 +202,62 @@ class NetworkTicketLifecycleIntegrationTest {
     }
 
     @Test
+    void deviceCurrencyIsFrozenThroughLegacyEditsAndJobConversion() {
+        var q = quote(4);
+        var device = devices.findById(q.getItems().get(0).getDeviceId()).orElseThrow();
+        var buy = new FxPrice("USD", n("600"), n("39.125"));
+        var sell = new FxPrice("EUR", n("870.50"), n("42.125"));
+        device.setBuyingFx(buy); device.setBuyingPrice(buy.toTry());
+        device.setSellingFx(sell); device.setSellingPrice(sell.toTry());
+        devices.saveAndFlush(device);
+        var input = com.pusula.backend.dto.ProposalItemDTO.builder().lineKind("DEVICE")
+                .deviceId(device.getId()).quantity(2).build();
+        q.setItems(java.util.List.of(input));
+        q.setDiscount(BigDecimal.ZERO);
+        var original = proposals.create(q);
+        var persisted = proposals.getById(original.getId(), child.getId());
+        var line = persisted.getItems().get(0);
+        assertEquals("USD", line.getCostFx().getCurrency());
+        assertEquals("EUR", line.getUnitFx().getCurrency());
+        assertEquals(0, n("73339.62").compareTo(line.getTotalPrice()));
+        login(technician);
+        var techLine = proposals.getById(original.getId(),child.getId()).getItems().get(0);
+        assertNull(techLine.getCostFx()); assertNull(techLine.getUnitCost());
+        assertEquals("EUR",techLine.getUnitFx().getCurrency());
+        login(childAdmin);
+        device.setSellingFx(null); device.setBuyingFx(null);
+        device.setSellingPrice(n("999")); device.setBuyingPrice(n("900"));
+        devices.saveAndFlush(device);
+        line.setUnitFx(null); // Legacy client edits only quantity, never currency.
+        line.setQuantity(1);
+        var updated = proposals.update(original.getId(),child.getId(),persisted);
+        assertEquals("EUR",updated.getItems().get(0).getUnitFx().getCurrency());
+        assertEquals(0, n("44003.77").compareTo(updated.getTotalPrice()));
+        var ticketId = proposals.convertToJob(original.getId(),child.getId()).getGeneratedServiceTicketId();
+        var planned = tickets.findById(ticketId).orElseThrow().getQuotePlan().lines().get(0);
+        assertEquals(0, sell.toTry().compareTo(planned.unitPrice()));
+        assertEquals(0, buy.toTry().compareTo(planned.unitCost()));
+        assertEquals(3,devices.findById(device.getId()).orElseThrow().getQuantity());
+    }
+
+    @Test
+    void independentOfferRateAndExplicitTryOverrideNeverChangeCatalog() {
+        var q = quote(2);
+        var line = q.getItems().get(0);
+        var original = devices.findById(line.getDeviceId()).orElseThrow().getSellingPrice();
+        line.setUnitFx(new FxPrice("GBP",n("30.25"),n("44.5")));
+        line.setUnitPrice(n("1346.13"));
+        var edited = proposals.update(q.getId(),child.getId(),q);
+        assertEquals("GBP",edited.getItems().get(0).getUnitFx().getCurrency());
+        assertEquals(0, original.compareTo(devices.findById(line.getDeviceId()).orElseThrow().getSellingPrice()));
+        var changed = edited.getItems().get(0);
+        changed.setUnitPrice(n("700"));
+        assertThrows(IllegalArgumentException.class, () -> proposals.update(q.getId(),child.getId(),edited));
+        changed.setUnitFx(new FxPrice("TRY",n("700"),BigDecimal.ONE));
+        assertNull(proposals.update(q.getId(),child.getId(),edited).getItems().get(0).getUnitFx());
+    }
+
+    @Test
     void quoteReservationPartialDeliveryAndWarrantyAreOneTransaction() {
         var q = quote(3);
         var id = proposals.convertToJob(q.getId(), child.getId()).getGeneratedServiceTicketId();

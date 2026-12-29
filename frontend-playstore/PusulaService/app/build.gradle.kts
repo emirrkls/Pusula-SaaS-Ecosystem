@@ -92,8 +92,8 @@ android {
         applicationId = "com.pusula.service"
         minSdk = 26
         targetSdk = 36
-        versionCode = 34
-        versionName = "1.3.9"
+        versionCode = 36
+        versionName = "1.4.1"
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
         manifestPlaceholders["googleMapsApiKey"] = googleMapsApiKey
 

@@ -21,7 +21,7 @@ class QuoteTools
 @Inject
 constructor(val api: ApiService, val session: com.pusula.service.core.SessionManager) : ViewModel()
 
-data class Choice(val id: Long, val name: String, val price: Double)
+data class Choice(val id: Long, val name: String, val price: Double, val sellingFx: FxPrice? = null)
 
 @Composable
 fun LaborChoice(pick: (String) -> Unit, vm: QuoteTools = hiltViewModel()) {
@@ -72,7 +72,7 @@ fun CatalogChoice(
                     vm.api.inventory().map { Choice(it.id, it.partName, it.sellPrice ?: 0.0) }
                 else
                     vm.api.quoteDevices().map {
-                        Choice(it.id, it.brand + " " + it.model, it.sellingPrice ?: 0.0)
+                        Choice(it.id, it.brand + " " + it.model, it.sellingPrice ?: 0.0, it.sellingFx)
                     }
         } catch (e: CancellationException) {
             throw e
@@ -90,7 +90,7 @@ fun CatalogChoice(
         DropdownMenu(menu, { menu = false }) {
             choices.forEach { c ->
                 DropdownMenuItem(
-                    text = { Text(c.name) },
+                    text = { Text(c.name + (c.sellingFx?.let { " · " + it.display() } ?: "")) },
                     onClick = {
                         pick(c)
                         menu = false

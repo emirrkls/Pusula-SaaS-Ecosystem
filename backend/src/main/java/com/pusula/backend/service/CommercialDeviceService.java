@@ -80,8 +80,7 @@ public class CommercialDeviceService {
         device.setBtu(dto.getBtu());
         device.setGasType(dto.getGasType());
         device.setQuantity(dto.getQuantity() != null ? dto.getQuantity() : 0);
-        device.setBuyingPrice(dto.getBuyingPrice());
-        device.setSellingPrice(dto.getSellingPrice());
+        applyPrices(device, dto);
 
         if (dto.getDeviceTypeId() != null) {
             DeviceType deviceType = deviceTypeRepository
@@ -106,8 +105,7 @@ public class CommercialDeviceService {
         device.setBtu(dto.getBtu());
         device.setGasType(dto.getGasType());
         device.setQuantity(dto.getQuantity());
-        device.setBuyingPrice(dto.getBuyingPrice());
-        device.setSellingPrice(dto.getSellingPrice());
+        applyPrices(device, dto);
 
         if (dto.getDeviceTypeId() != null) {
             DeviceType deviceType = deviceTypeRepository
@@ -321,7 +319,40 @@ public class CommercialDeviceService {
             }
         }
 
-        return builder.build();
+        var result = builder.build();
+        result.setSellingFx(device.getSellingFx());
+        if (!hidePrices) result.setBuyingFx(device.getBuyingFx());
+        return result;
+    }
+
+    public record PriceChange(FxPrice buyingFx, FxPrice sellingFx) {}
+
+    // A price edit must not write back a stale stock quantity after a concurrent sale.
+    @Transactional
+    public CommercialDeviceDTO updatePrices(Long id, PriceChange prices) {
+        User currentUser = getCurrentUser();
+        if (!"COMPANY_ADMIN".equals(currentUser.getRole()) && !"SUPER_ADMIN".equals(currentUser.getRole()))
+            throw new org.springframework.security.access.AccessDeniedException("Fiyat düzenleme yetkisi yok.");
+        if (prices == null || prices.buyingFx() == null || prices.sellingFx() == null)
+            throw new IllegalArgumentException("Alış ve satış fiyatları zorunludur.");
+        var device = commercialDeviceRepository.findByIdAndCompanyIdForUpdate(id, currentUser.getCompanyId())
+                .orElseThrow(() -> new IllegalArgumentException("Cihaz bulunamadı."));
+        var input = new CommercialDeviceDTO();
+        input.setBuyingFx(prices.buyingFx());
+        input.setSellingFx(prices.sellingFx());
+        input.setBuyingPrice(prices.buyingFx().toTry());
+        input.setSellingPrice(prices.sellingFx().toTry());
+        applyPrices(device, input);
+        return mapToDTO(commercialDeviceRepository.save(device), false);
+    }
+
+    private void applyPrices(CommercialDevice device, CommercialDeviceDTO dto) {
+        var buy = FxPrice.resolve(dto.getBuyingFx(), dto.getBuyingPrice(), device.getBuyingFx());
+        var sell = FxPrice.resolve(dto.getSellingFx(), dto.getSellingPrice(), device.getSellingFx());
+        device.setBuyingPrice(dto.getBuyingPrice());
+        device.setSellingPrice(dto.getSellingPrice());
+        device.setBuyingFx(buy);
+        device.setSellingFx(sell);
     }
 
     private boolean isTechnicianRole() {

@@ -53,7 +53,7 @@ fun RetailSales(id:Long, vm:QuoteTools,initialKind:String="DEVICE",initial:Retai
                 OutlinedTextField(search,{search=it;if(selected?.matchesSale(kind,it)!=true)selected=null},singleLine=true,label={Text(if(kind=="PART")"Yedek parça ara" else "Cihaz ara")})
                 val visible=products.filter{it.matchesSale(kind,search)}
                 if(visible.isEmpty())Text("Eşleşen ürün bulunamadı.")
-                Box{TextButton(onClick={menu=true}){Text(selected?.label ?: "Katalogdan ürün seç")};DropdownMenu(menu,{menu=false}){visible.forEach{p->DropdownMenuItem(text={Text(p.label+" · "+p.price+" TL")},onClick={selected=p;menu=false})}}}
+                Box{TextButton(onClick={menu=true}){Text(selected?.let { it.label + " · " + it.priceLabel() } ?: "Katalogdan ürün seç")};DropdownMenu(menu,{menu=false}){visible.forEach{p->DropdownMenuItem(text={Text(p.label+" · "+p.priceLabel())},onClick={selected=p;menu=false})}}}
                 OutlinedTextField(qty,{qty=it},label={Text("Miktar")});OutlinedTextField(serial,{serial=it},label={Text("Seri (isteğe bağlı)")})
                 OutlinedTextField(months,{months=it},label={Text("Garanti (ay)")})
                 if((months.toIntOrNull()?:0)>0) Row{Checkbox(manufacturer,{manufacturer=it});Text(if(manufacturer)"Üretici garantisi" else "Servis garantisi")}

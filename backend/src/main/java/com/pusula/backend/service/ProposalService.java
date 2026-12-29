@@ -93,7 +93,7 @@ public class ProposalService {
         // Save items
         if (dto.getItems() != null) {
             for (ProposalItemDTO itemDto : dto.getItems()) {
-                ProposalItem item = buildItem(saved, currentUser.getCompanyId(), itemDto);
+                ProposalItem item = buildItem(saved, currentUser.getCompanyId(), itemDto, null);
                 saved.getItems().add(proposalItemRepository.save(item));
             }
         }
@@ -140,13 +140,17 @@ public class ProposalService {
         proposal.setTaxRate(dto.getTaxRate());
         proposal.setDiscount(dto.getDiscount());
 
-        // Delete old items and add new ones
+        // Only reuse prices from this tenant's own proposal, never from an arbitrary row ID.
+        Map<Long, ProposalItem> previous = new java.util.HashMap<>();
+        for (var line : proposal.getItems()) {
+            if (line.getId() != null) previous.put(line.getId(), line);
+        }
         proposalItemRepository.deleteAll(proposal.getItems());
         proposal.getItems().clear();
 
         if (dto.getItems() != null) {
             for (ProposalItemDTO itemDto : dto.getItems()) {
-                ProposalItem item = buildItem(proposal, proposal.getCompanyId(), itemDto);
+                ProposalItem item = buildItem(proposal, proposal.getCompanyId(), itemDto, previous.get(itemDto.getId()));
                 proposal.getItems().add(proposalItemRepository.save(item));
             }
         }
@@ -287,7 +291,7 @@ public class ProposalService {
                 proposal.getTaxRate() != null ? proposal.getTaxRate() : new BigDecimal("20");
         BigDecimal discount = proposal.getDiscount() != null ? proposal.getDiscount() : BigDecimal.ZERO;
 
-        BigDecimal taxAmount = subtotal.multiply(taxRate).divide(new BigDecimal("100"));
+        BigDecimal taxAmount = subtotal.multiply(taxRate).movePointLeft(2).setScale(2, java.math.RoundingMode.HALF_UP);
         BigDecimal total = subtotal.add(taxAmount).subtract(discount);
 
         proposal.setTotalPrice(total);
@@ -313,8 +317,9 @@ public class ProposalService {
 
         BigDecimal taxRate =
                 proposal.getTaxRate() != null ? proposal.getTaxRate() : new BigDecimal("20");
-        BigDecimal taxAmount = subtotal.multiply(taxRate).divide(new BigDecimal("100"));
+        BigDecimal taxAmount = subtotal.multiply(taxRate).movePointLeft(2).setScale(2, java.math.RoundingMode.HALF_UP);
 
+        boolean includeCosts = !proposal.getItems().isEmpty() && isAdmin();
         List<ProposalItemDTO> items =
                 proposal.getItems().stream()
                         .map(
@@ -329,10 +334,12 @@ public class ProposalService {
                                                 .description(item.getDescription())
                                                 .quantity(item.getQuantity())
                                                 .unitCost(
-                                                        isAdmin()
+                                                        includeCosts
                                                                 ? item.getUnitCost()
                                                                 : null) // Filter for non-admins
                                                 .unitPrice(item.getUnitPrice())
+                                                .unitFx(item.getUnitFx())
+                                                .costFx(includeCosts ? item.getCostFx() : null)
                                                 .totalPrice(item.getTotalPrice())
                                                 .build())
                         .collect(Collectors.toList());
@@ -358,7 +365,7 @@ public class ProposalService {
                 .build();
     }
 
-    private ProposalItem buildItem(Proposal proposal, Long companyId, ProposalItemDTO dto) {
+    private ProposalItem buildItem(Proposal proposal, Long companyId, ProposalItemDTO dto, ProposalItem previous) {
         if (dto.getQuantity() == null || dto.getQuantity() <= 0) {
             throw new RuntimeException("Teklif kalemi adedi sıfırdan büyük olmalıdır");
         }
@@ -370,6 +377,8 @@ public class ProposalService {
         item.setInventoryId(dto.getInventoryId());
 
         String kind = dto.getLineKind();
+        if (dto.getUnitFx() != null && !"DEVICE".equals(kind))
+            throw new IllegalArgumentException("Döviz bilgisi yalnızca cihaz kaleminde kullanılabilir.");
         int months = java.util.Objects.requireNonNullElse(dto.getWarrantyMonths(), 0);
         if (months < 0
                 || months > 600
@@ -402,8 +411,18 @@ public class ProposalService {
             if ("DEVICE".equals(kind)) {
                 var device = quoteStock.device(companyId, dto.getDeviceId());
                 item.setDescription(device.getBrand() + " " + device.getModel());
-                item.setUnitCost(defaultMoney(device.getBuyingPrice()));
-                if (unitPrice == null) unitPrice = defaultMoney(device.getSellingPrice());
+                boolean sameDevice = previous != null && dto.getDeviceId().equals(previous.getDeviceId());
+                item.setUnitCost(sameDevice ? previous.getUnitCost() : defaultMoney(device.getBuyingPrice()));
+                item.setCostFx(sameDevice ? previous.getCostFx() : device.getBuyingFx());
+                if (unitPrice == null) {
+                    unitPrice = dto.getUnitFx() != null ? dto.getUnitFx().toTry()
+                            : sameDevice ? previous.getUnitPrice() : defaultMoney(device.getSellingPrice());
+                }
+                // Older clients submit only TRY. Preserve an existing snapshot, or inherit the
+                // catalog currency on a new, non-negotiated line. Never reinterpret a TRY override.
+                var fallback = sameDevice ? previous.getUnitFx()
+                        : unitPrice.compareTo(defaultMoney(device.getSellingPrice())) == 0 ? device.getSellingFx() : null;
+                item.setUnitFx(FxPrice.resolve(dto.getUnitFx(), unitPrice, fallback));
             } else {
             if (dto.getDescription() == null || dto.getDescription().isBlank()) {
                 throw new RuntimeException("Teklif kalemi açıklaması boş olamaz");

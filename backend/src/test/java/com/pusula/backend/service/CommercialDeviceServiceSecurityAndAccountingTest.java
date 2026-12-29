@@ -54,6 +54,46 @@ class CommercialDeviceServiceSecurityAndAccountingTest {
     }
 
     @Test
+    void priceOnlyUpdateLeavesStockAloneAndDoesNotExposePurchaseData() {
+        var device = CommercialDevice.builder().id(5L).companyId(10L).quantity(7)
+                .brand("Örnek").model("VRF").build();
+        when(deviceRepository.findByIdAndCompanyIdForUpdate(5L,10L)).thenReturn(Optional.of(device));
+        when(deviceRepository.save(device)).thenReturn(device);
+        var buy = new FxPrice("USD", new BigDecimal("600"), new BigDecimal("39.125"));
+        var sell = new FxPrice("EUR", new BigDecimal("870.50"), new BigDecimal("42.125"));
+        var change = new CommercialDeviceService.PriceChange(buy, sell);
+        var dto = service.updatePrices(5L,change);
+        assertEquals(7, dto.getQuantity());
+        assertEquals(new BigDecimal("23475.00"), dto.getBuyingPrice());
+        assertEquals(new BigDecimal("36669.81"), dto.getSellingPrice());
+        assertEquals("USD", dto.getBuyingFx().getCurrency());
+        admin.setRole("TECHNICIAN");
+        when(deviceRepository.findByIdAndCompanyId(5L,10L)).thenReturn(Optional.of(device));
+        var limited = service.getById(5L);
+        assertNull(limited.getBuyingFx()); assertNull(limited.getBuyingPrice());
+        assertEquals("-", limited.getFormattedProfit());
+        assertEquals("EUR", limited.getSellingFx().getCurrency());
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.updatePrices(5L, change));
+    }
+
+    @Test
+    void invalidPricingNeverRoundsToAFreeSaleOrSilentlyDropsCurrency() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updatePrices(5L, new CommercialDeviceService.PriceChange(null, null)));
+        verifyNoInteractions(deviceRepository);
+        for (String rate : new String[]{"0","-3","0.0000001","1000000","0.000001"}) {
+            assertThrows(IllegalArgumentException.class, () -> new FxPrice("USD",BigDecimal.ONE,new BigDecimal(rate)).toTry());
+        }
+        assertThrows(IllegalArgumentException.class, () -> new FxPrice("TRY",BigDecimal.ONE,BigDecimal.TEN).toTry());
+        assertThrows(IllegalArgumentException.class, () -> new FxPrice("XXX",BigDecimal.ONE,BigDecimal.ONE).toTry());
+        var previous = new FxPrice("GBP", BigDecimal.ONE, new BigDecimal("1.005"));
+        assertEquals(new BigDecimal("1.01"),previous.toTry());
+        assertThrows(IllegalArgumentException.class, () -> FxPrice.resolve(null,BigDecimal.ONE,previous));
+        assertNull(FxPrice.resolve(new FxPrice("TRY",BigDecimal.ONE,BigDecimal.ONE),BigDecimal.ONE,previous));
+    }
+
+    @Test
     void lookupIsAlwaysScopedToAuthenticatedCompany() {
         when(deviceRepository.findByIdAndCompanyId(99L, 10L)).thenReturn(Optional.empty());
         assertNull(service.getById(99L));

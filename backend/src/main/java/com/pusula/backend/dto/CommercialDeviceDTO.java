@@ -14,6 +14,8 @@ public class CommercialDeviceDTO {
     private Integer quantity;
     private BigDecimal buyingPrice;
     private BigDecimal sellingPrice;
+    @lombok.Getter @lombok.Setter private com.pusula.backend.entity.FxPrice buyingFx;
+    @lombok.Getter @lombok.Setter private com.pusula.backend.entity.FxPrice sellingFx;
     private String formattedProfit; // Calculated field, "-" for technicians
 
     public CommercialDeviceDTO() {

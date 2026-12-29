@@ -6,6 +6,22 @@ import org.junit.Test
 
 class QuoteWireTest {
     @Test
+    fun priceFieldsRoundPerUnitAndKeepProposalCurrencyOnEdit() {
+        val price = PriceDraft("EUR", "870,50", "42.125").parse()!!
+        assertEquals("36669.81", price.lira().toPlainString())
+        assertEquals("1.741,00 EUR", price.display(2))
+        assertEquals("1.01", PriceDraft("GBP","1","1,005").parse()!!.lira().toPlainString())
+        assertEquals("42.00", PriceDraft("TRY","42","").parse()!!.lira().toPlainString())
+        listOf("0","-1","","1e2","2.1234567","NaN").forEach { assertNull(PriceDraft("USD","1",it).parse()) }
+        assertNull(PriceDraft("EUR","1,123","42").parse())
+        assertNull(PriceDraft("EUR","9999999999","42").parse())
+        val item = ProposalItemDTO(description="Cihaz", quantity=2, unitPrice=36669.81, unitFx=price)
+        val dto = Gson().fromJson(Gson().toJson(item),ProposalItemDTO::class.java)
+        assertEquals(price.lira(),PriceDraft.from(dto.unitFx,dto.unitPrice.toBigDecimal()).parse()!!.lira())
+        assertEquals("EUR",dto.unitFx!!.currency)
+    }
+
+    @Test
     fun legacyAndNewTicketsDecodeWithoutInventingAWarranty() {
         val g = Gson()
         assertNull(g.fromJson("""{"id":1}""", FieldTicketDTO::class.java).quoteLines)

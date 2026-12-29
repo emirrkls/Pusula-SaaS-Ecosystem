@@ -46,9 +46,9 @@ struct RetailSalesView:View {
                     TextField(kind=="PART" ? "Yedek parça ara":"Cihaz ara",text:$query).onChange(of:query){_,_ in if !products.contains(where:{$0.choice==pick && $0.matches(kind,query)}){pick="";negotiated=""}}
                     let visible=products.filter{$0.matches(kind,query)}
                     if visible.isEmpty {Text("Eşleşen ürün bulunamadı.")}
-                    Picker("Ürün",selection:$pick){Text("Ürün seçin").tag("");ForEach(visible,id:\.choice){p in Text("\(p.label) · \(p.price.formatted(.currency(code:"TRY")))").tag(p.choice)}}
+                    Picker("Ürün",selection:$pick){Text("Ürün seçin").tag("");ForEach(visible,id:\.choice){p in Text("\(p.label) · \(p.priceLabel)").tag(p.choice)}}
                     TextField("Miktar",text:$qty).keyboardType(.decimalPad)
-                    if !session.isTechnician {TextField("Satış birim fiyatı (boşsa katalog fiyatı)",text:$negotiated).keyboardType(.decimalPad)
+                    if !session.isTechnician {TextField("Özel satış fiyatı (TL, isteğe bağlı)",text:$negotiated).keyboardType(.decimalPad)
                         .onChange(of:pick){_,_ in negotiated=""}}
                     TextField("Seri numarası (isteğe bağlı)",text:$serial)
                     TextField("Garanti süresi (ay)",text:$months).keyboardType(.numberPad)

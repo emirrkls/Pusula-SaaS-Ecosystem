@@ -27,5 +27,6 @@ data class ProposalItemDTO(
     val unitPrice: Double,
     val totalPrice: Double? = null,
     val lineKind:String?=null,val inventoryId:Long?=null,val deviceId:Long?=null,
-    val warrantyMonths:Int?=null,val warrantyProvider:String?=null
+    val warrantyMonths:Int?=null,val warrantyProvider:String?=null,
+    val unitFx:FxPrice?=null, val costFx:FxPrice?=null
 )

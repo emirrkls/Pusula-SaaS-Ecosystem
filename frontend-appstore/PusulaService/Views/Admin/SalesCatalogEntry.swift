@@ -29,6 +29,11 @@ struct SalesCatalogEntry:View {
         List {
             if !session.isTechnician {Picker("Satış türü",selection:$selection){Text("Cihaz").tag("DEVICE");Text("Yedek parça").tag("PART")}.pickerStyle(.segmented)}
             Section {
+                if session.isAdmin && !session.isReadOnly && kind == "DEVICE" {
+                    NavigationLink("Cihaz alış ve satış fiyatları") {
+                        DevicePriceList { attempt += 1 }
+                    }
+                }
                 NavigationLink("Müşteriden başlayarak satış yap"){CustomerWorkspacePicker(workspace:.sales,initialKind:kind)}
             }
             Section("Üründen başlayarak satış yap") {
@@ -43,7 +48,7 @@ struct SalesCatalogEntry:View {
                         } label: {
                             VStack(alignment:.leading) {
                                 Text(p.label)
-                                Text("\(p.kind=="DEVICE" ? "Cihaz" : "Parça") · \(p.price.formatted(.currency(code:"TRY"))) · Stok: \(p.stock.formatted())")
+                                Text("\(p.kind=="DEVICE" ? "Cihaz" : "Parça") · \(p.priceLabel) · Stok: \(p.stock.formatted())")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                         }.disabled(p.stock<=0)

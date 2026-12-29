@@ -77,7 +77,8 @@ data class QuotaDTO(
 )
 
 data class QuoteLine(val key:Long,val kind:String,val description:String,val planned:Int,val used:Int?,val serials:String?,val covered:Boolean,val warrantyMonths:Int,val provider:String?,val startDate:String?,val endDate:String?,val amount:Double)
-data class QuoteDevice(val id:Long,val brand:String,val model:String,val sellingPrice:Double?)
+data class QuoteDevice(val id:Long,val brand:String,val model:String,val sellingPrice:Double?,
+    val buyingPrice:java.math.BigDecimal? = null, val buyingFx:FxPrice? = null, val sellingFx:FxPrice? = null)
 data class WarrantyCard(val ref:String,val kind:String,val description:String,val serial:String,val provider:String,val startDate:String,val endDate:String,val location:String?,val active:Boolean)
 data class LineUse(val used:Int,val serials:String,val covered:Boolean)
 data class RecordedWarranty(val key:String,val kind:String,val description:String,val serial:String,val provider:String,val startDate:String,val endDate:String,val months:Int)

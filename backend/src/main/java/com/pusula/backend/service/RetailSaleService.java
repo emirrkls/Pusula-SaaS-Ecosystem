@@ -23,7 +23,13 @@ public class RetailSaleService {
     public record Order(Long customerId, PaymentMethod payment, boolean install, List<Line> lines, LocalDate saleDate){
         public Order(Long customerId,PaymentMethod payment,boolean install,List<Line> lines){this(customerId,payment,install,lines,null);}
     }
-    public record Product(String kind, Long id, String label, BigDecimal price, BigDecimal stock){}
+    public record Product(String kind, Long id, String label, BigDecimal price, BigDecimal stock,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            FxPrice sellingFx){
+        public Product(String kind, Long id, String label, BigDecimal price, BigDecimal stock) {
+            this(kind, id, label, price, stock, null);
+        }
+    }
     public record Receipt(Long id, UUID requestKey, LocalDate saleDate, BigDecimal total, PaymentMethod payment, Long installationTicketId,List<RetailSale.Item> lines){}
     private final EntityManager em;
     private final RetailSaleRepository sales;
@@ -45,9 +51,9 @@ public class RetailSaleService {
     @Transactional(readOnly=true) public List<Product> catalog(Long company,boolean partsOnly){
         var out=new ArrayList<Product>();
         if(!partsOnly) for(var d:devices.findByCompanyId(company)) if(d.getSellingPrice()!=null && d.getQuantity()!=null && d.getQuantity()>0)
-            out.add(new Product("DEVICE",d.getId(),d.getBrand()+" "+d.getModel(),d.getSellingPrice(),BigDecimal.valueOf(d.getQuantity())));
+            out.add(new Product("DEVICE",d.getId(),d.getBrand()+" "+d.getModel(),d.getSellingPrice(),BigDecimal.valueOf(d.getQuantity()),d.getSellingFx()));
         for(var p:parts.findByCompanyId(company)) if(p.getSellPrice()!=null && p.getQuantity()!=null && p.getQuantity().signum()>0)
-            out.add(new Product("PART",p.getId(),p.getPartName(),p.getSellPrice(),p.getQuantity()));
+            out.add(new Product("PART",p.getId(),p.getPartName(),p.getSellPrice(),p.getQuantity(),null));
         out.sort(Comparator.comparing(Product::label)); return out;
     }
     public record Buyer(Long id,String name){}
