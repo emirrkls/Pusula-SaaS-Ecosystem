@@ -56,6 +56,28 @@ final class CustomerRefreshTests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists)
     }
 
+    func testHistorySearchAndDateFiltersWorkTogetherAndClear() {
+        let app = launch(scenario: "history-filters")
+        let date = app.descendants(matching: .any)["customers.history.date"].firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["3 kayıt"].waitForExistence(timeout: 5))
+        date.tap()
+        let week = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", "Son 7 gün")).firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 5))
+        week.tap()
+        XCTAssertTrue(app.staticTexts["2 / 3 kayıt"].waitForExistence(timeout: 5))
+        let search = app.textFields["customers.history.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("sogut")
+        XCTAssertTrue(app.staticTexts["1 / 3 kayıt"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["customers.history.ticket.9901"].waitForExistence(timeout: 5))
+        app.buttons["customers.history.clear"].tap()
+        XCTAssertTrue(app.staticTexts["3 kayıt"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["customers.history.clear"].exists)
+    }
+
     func testCustomerWarrantyShowsDeliveredDeviceAndSerialWithoutWriteAccess() {
         let app = launch(scenario: "warranty-history")
         let customer = app.buttons["customers.card.901"]

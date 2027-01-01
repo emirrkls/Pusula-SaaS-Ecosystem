@@ -836,10 +836,14 @@ struct TicketCardView: View {
 
 // MARK: - Create Ticket Sheet
 
+@MainActor
 struct CreateTicketSheet: View {
     @State private var jobType = "OTHER"
     let customers: [CustomerDTO]
     let technicians: [TechnicianDTO]
+    let fixedCustomer: CustomerDTO?
+    let equipment: [CustomerDevice]
+    @State private var equipmentID: Int?
     let onCustomerCreated: (CustomerDTO) -> Void
     let onCreated: () async -> Void
     
@@ -862,11 +866,18 @@ struct CreateTicketSheet: View {
     init(
         customers: [CustomerDTO],
         technicians: [TechnicianDTO],
+        fixedCustomer: CustomerDTO? = nil,
+        equipment: [CustomerDevice] = [],
+        initialEquipmentID: Int? = nil,
         onCustomerCreated: @escaping (CustomerDTO) -> Void = { _ in },
         onCreated: @escaping () async -> Void
     ) {
         self.customers = customers
         self.technicians = technicians
+        self.fixedCustomer = fixedCustomer
+        self.equipment = equipment
+        _selectedCustomerId = State(initialValue: fixedCustomer?.id)
+        _equipmentID = State(initialValue: equipment.first { $0.id == initialEquipmentID }?.id)
         self.onCustomerCreated = onCustomerCreated
         self.onCreated = onCreated
         var calendar = Calendar(identifier: .gregorian)
@@ -910,77 +921,97 @@ struct CreateTicketSheet: View {
         !customerSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
     
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Müşteri") {
-                    HStack {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(.secondary)
-                        TextField("Ad, telefon veya adres ara", text: $customerSearch)
-                            .textInputAutocapitalization(.words)
-                    }
+    private var customerPicker: some View {
+        Section("Müşteri") {
+            HStack {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("Ad, telefon veya adres ara", text: $customerSearch)
+                    .textInputAutocapitalization(.words)
+            }
 
-                    if let selectedCustomer {
-                        HStack {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(selectedCustomer.name)
-                                    .font(.subheadline.weight(.semibold))
-                                if let phone = selectedCustomer.phone, !phone.isEmpty {
-                                    Text(phone)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            Spacer()
-                            Button("Değiştir") {
-                                selectedCustomerId = nil
-                                customerSearch = ""
-                            }
-                            .font(.caption.weight(.semibold))
-                        }
-                    } else if hasCustomerSearchQuery && filteredCustomers.isEmpty {
-                        ContentUnavailableView(
-                            "Müşteri bulunamadı",
-                            systemImage: "person.crop.circle.badge.questionmark",
-                            description: Text("Aramayı değiştirin veya yeni bir müşteri oluşturun.")
-                        )
-                    } else {
-                        ForEach(filteredCustomers.prefix(8)) { customer in
-                            Button {
-                                selectedCustomerId = customer.id
-                                customerSearch = ""
-                            } label: {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(customer.name)
-                                        .foregroundStyle(.primary)
-                                    HStack(spacing: 8) {
-                                        if let phone = customer.phone, !phone.isEmpty { Text(phone) }
-                                        if let address = customer.address, !address.isEmpty {
-                                            Text(address).lineLimit(1)
-                                        }
-                                    }
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
-
-                        if filteredCustomers.count > 8 {
-                            Text("İlk 8 sonuç gösteriliyor. Aramayı daraltarak diğer sonuçlara ulaşabilirsiniz.")
+            if let selectedCustomer {
+                HStack {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(selectedCustomer.name)
+                            .font(.subheadline.weight(.semibold))
+                        if let phone = selectedCustomer.phone, !phone.isEmpty {
+                            Text(phone)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
-
-                    Button { showCreateCustomer = true } label: {
-                        Label("Yeni Müşteri Oluştur", systemImage: "person.badge.plus")
+                    Spacer()
+                    Button("Değiştir") {
+                        selectedCustomerId = nil
+                        customerSearch = ""
+                    }
+                    .font(.caption.weight(.semibold))
+                }
+            } else if hasCustomerSearchQuery && filteredCustomers.isEmpty {
+                ContentUnavailableView(
+                    "Müşteri bulunamadı",
+                    systemImage: "person.crop.circle.badge.questionmark",
+                    description: Text("Aramayı değiştirin veya yeni bir müşteri oluşturun.")
+                )
+            } else {
+                ForEach(filteredCustomers.prefix(8)) { customer in
+                    Button {
+                        selectedCustomerId = customer.id
+                        customerSearch = ""
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(customer.name)
+                                .foregroundStyle(.primary)
+                            HStack(spacing: 8) {
+                                if let phone = customer.phone, !phone.isEmpty { Text(phone) }
+                                if let address = customer.address, !address.isEmpty {
+                                    Text(address).lineLimit(1)
+                                }
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .guideTourTarget("create-customer")
+
+                if filteredCustomers.count > 8 {
+                    Text("İlk 8 sonuç gösteriliyor. Aramayı daraltarak diğer sonuçlara ulaşabilirsiniz.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Button { showCreateCustomer = true } label: {
+                Label("Yeni Müşteri Oluştur", systemImage: "person.badge.plus")
+            }
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let fixedCustomer {
+                    Section("Müşteri") {
+                        Label(fixedCustomer.name, systemImage: "lock.fill")
+                        if let phone = fixedCustomer.phone, !phone.isEmpty {
+                            Text(phone).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if !equipment.isEmpty {
+                            Picker("Cihaz", selection: $equipmentID) {
+                                Text("Cihaz belirtilmemiş").tag(Optional<Int>.none)
+                                ForEach(equipment) { device in Text(device.label).tag(Optional(device.id)) }
+                            }
+                            .accessibilityIdentifier("customers.ticket.device")
+                        }
+                    }
+                } else {
+                    customerPicker
+                        .guideTourTarget("create-customer")
+                }
                 
                 Section("İş Detayı") {
                     JobKindPicker(selection: $jobType)
@@ -1062,7 +1093,12 @@ struct CreateTicketSheet: View {
     private func createTicket() async {
         PusulaKeyboard.dismiss()
         guard !isSaving else { return }
-        guard let customerId = selectedCustomerId else { return }
+        guard let owner = SessionManager.shared.authenticatedSnapshot else { return }
+        guard let customerId = fixedCustomer?.id ?? selectedCustomerId else { return }
+        if fixedCustomer != nil {
+            guard !SessionManager.shared.isReadOnly, SessionManager.shared.isFeatureEnabled("SERVICE_TICKETS"),
+                  SessionManager.shared.isAdmin || SessionManager.shared.isTechnician else { return }
+        }
         guard let start = combinedSchedule(day: scheduledDay, time: scheduledStart),
               let end = combinedSchedule(day: scheduledDay, time: scheduledEnd), end > start else {
             errorMessage = "Bitiş saati başlangıç saatinden sonra olmalıdır."
@@ -1080,7 +1116,9 @@ struct CreateTicketSheet: View {
                 scheduledEndDate: backendDateTime(end)
             )
             request.jobType = jobType
-            _ = try await TicketService.createTicket(request, requestId: submissionId)
+            if fixedCustomer != nil { request.equipmentId = equipmentID }
+            _ = try await TicketService.createTicket(request, requestId: submissionId, authToken: owner.token)
+            guard SessionManager.shared.isCurrent(owner) else { dismiss(); return }
             await onCreated()
             await MainActor.run { dismiss() }
         } catch {

@@ -190,6 +190,13 @@ enum CustomerService {
         try await NetworkManager.shared.delete("/api/customers/\(id)")
     }
 
+    static func equipment(customerID: Int, snapshot: AuthenticatedSessionSnapshot) async throws -> [UnitRow] {
+        let rows: [UnitRow] = try await NetworkManager.shared.request(
+            .GET, path: "/api/maintenance/customers/\(customerID)/equipment", authTokenOverride: snapshot.token
+        )
+        return rows.filter { $0.customerId == customerID }
+    }
+
     static func getServiceHistory(customerId: Int, authToken: String? = nil) async throws -> [FieldTicketDTO] {
         try await NetworkManager.shared.request(
             .GET, path: "/api/tickets/customer/\(customerId)", authTokenOverride: authToken

@@ -18,8 +18,11 @@ enum TicketService {
         try await NetworkManager.shared.request(.GET, path: "/api/audit-logs/ticket/\(ticketId)", authTokenOverride: authToken)
     }
     
-    static func createTicket(_ request: CreateTicketRequest, requestId: UUID) async throws -> FieldTicketDTO {
-        try await NetworkManager.shared.post("/api/reliable-mutations/tickets", body: request, idempotencyKey: requestId)
+    static func createTicket(_ request: CreateTicketRequest, requestId: UUID, authToken: String? = nil) async throws -> FieldTicketDTO {
+        try await NetworkManager.shared.request(
+            .POST, path: "/api/reliable-mutations/tickets", body: request,
+            authTokenOverride: authToken, idempotencyKey: requestId
+        )
     }
 
     static func updateTicket(id: Int, request: UpdateTicketRequest) async throws -> FieldTicketDTO {

@@ -164,6 +164,11 @@ struct CustomerView: View {
         }
     }
     
+    private var canOpenService: Bool {
+        !isReadFixture && !session.isReadOnly && session.isFeatureEnabled("SERVICE_TICKETS")
+            && (session.isAdmin || session.isTechnician)
+    }
+
     private func customerRow(_ customer: CustomerDTO) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { selectedCustomer = customer } label: {
@@ -197,7 +202,7 @@ struct CustomerView: View {
                     Label("Servis Fişi Aç", systemImage: "doc.badge.plus")
                 }
                 .readOnlyProtected()
-                .disabled(isReadFixture)
+                .disabled(!canOpenService || customer.id == nil)
 
                 Spacer()
 
@@ -238,7 +243,7 @@ struct CustomerView: View {
             Button { ticketCustomer = customer } label: {
                 Label("Servis Fişi Aç", systemImage: "doc.badge.plus")
             }
-            .disabled(session.isReadOnly || isReadFixture)
+            .disabled(!canOpenService || customer.id == nil)
             Divider()
             Button(role: .destructive) { customerPendingDeletion = customer } label: {
                 Label("Müşteriyi Sil", systemImage: "trash")
@@ -336,7 +341,14 @@ struct CustomerDetailSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @StateObject private var session = SessionManager.shared
-    @State private var tickets: [FieldTicketDTO] = []
+    @State private var tickets: [CustomerServiceRow] = []
+    @State private var units: [UnitRow] = []
+    @State private var equipmentRequest = RefreshRequestState()
+    @State private var equipmentError: String?
+    @State private var tab = CustomerCardTab.history
+    @State private var balanceRefresh = UUID()
+    @State private var filter = CustomerHistoryFilter()
+    @State private var creating = false
     @State private var selectedTicket: FieldTicketDTO?
     @State private var refreshRequest = RefreshRequestState()
     @State private var loadedSession: AuthenticatedSessionSnapshot?
@@ -359,125 +371,253 @@ struct CustomerDetailSheet: View {
 #endif
     }
 
+    private var hasService: Bool {
+        customer.id != nil && session.isFeatureEnabled("SERVICE_TICKETS")
+    }
+
+    private var canReadHistory: Bool { isReadFixture || (session.isAdmin && hasService) }
+    private var liveAdmin: Bool { !isReadFixture && !guideTourMode && session.isAdmin && customer.id != nil }
+    private var canCreate: Bool {
+        !isReadFixture && !guideTourMode && !session.isReadOnly && hasService && (session.isAdmin || session.isTechnician)
+    }
+
+    private var tabs: [CustomerCardTab] {
+        var values = [CustomerCardTab]()
+        if canReadHistory { values.append(.history) }
+        if liveAdmin && hasService { values.append(.maintenance) }
+        if liveAdmin && session.isFeatureEnabled("FINANCE_MODULE") { values.append(.balance) }
+        if canReadHistory || (liveAdmin && session.isFeatureEnabled("CUSTOMER_MANAGEMENT")) { values.append(.warranties) }
+        if liveAdmin { values.append(.consent) }
+        return values
+    }
+
+    @State private var devices: [CustomerDevice] = []
+
+    private func rebuildDevices() {
+        devices = CustomerDevice.catalog(customerID: customer.id ?? 0, units: units,
+                                         ticketIDs: tickets.compactMap { $0.entry.equipmentID })
+        if let id = filter.device.id, !devices.contains(where: { $0.id == id }) {
+            filter.device = .all
+        }
+        if filter.device == .unlinked && !tickets.contains(where: { $0.entry.equipmentID == nil }) {
+            filter.device = .all
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
-                Section("Müşteri") {
-                    LabeledContent("Ad / Firma", value: customer.name)
-                    if let phone = customer.phone, !phone.isEmpty {
-                        LabeledContent("Telefon", value: phone)
+                contact
+                if isReadFixture || guideTourMode {
+                    warranties
+                    if canReadHistory { history }
+                } else if !tabs.isEmpty {
+                    if tabs.count > 1 {
+                        CustomerCardTabs(tabs: tabs, reminders: units.filter(\.needsOfficeCall).count,
+                                         selection: $tab)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
                     }
-                    if let address = customer.address, !address.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Adres").font(.caption).foregroundStyle(.secondary)
-                            Text(address)
-                        }
-                    }
-                }
-
-                .guideTourTarget("customer-contact")
-                if !isReadFixture, session.isAdmin, let customerId = customer.id {
-                    Section("WhatsApp Bilgilendirme") {
-                        CustomerWhatsAppConsentSection(customerId: customerId)
-                    }
-                }
-
-                if !guideTourMode, !isReadFixture, session.isAdmin, session.isFeatureEnabled("CUSTOMER_MANAGEMENT"), let id=customer.id {
-                    NavigationLink("Garanti takibi"){CustomerWarrantyCenter(customerId:id)}
-                }
-                if !guideTourMode, !isReadFixture, session.isAdmin, !session.isReadOnly, session.isFeatureEnabled("COMMERCIAL_DEVICES"), let id=customer.id {
-                    NavigationLink("Satış"){RetailSalesView(customerId:id,scope:session.onboardingAccountIdentifier)}
-                }
-                if hasLoaded {
-                    Section("Cihaz, parça ve işçilik garantileri") {
-                        if !tickets.contains(where:{!($0.warrantyCards ?? []).isEmpty}){Text("Kayıtlı garanti yok.").foregroundStyle(.secondary)}
-                        ForEach(tickets) { t in
-                            ForEach(t.warrantyCards ?? []) { card in
-                                CustomerWarrantyRow(ticketId:t.id,card:card,canOpen:session.isAdmin && !session.isReadOnly && !isReadFixture && t.statusEnum == .completed){await loadHistory()}
-                            }
-                        }
-                    }
-                }
-                Section("İşlem Geçmişi") {
-                    if let loadError {
-                        CustomerReadFailureView(
-                            titleKey: "customers.history.load_failed",
-                            message: loadError,
-                            retryIdentifier: "customers.history.retry",
-                            isLoading: refreshRequest.isLoading,
-                            showsCachedRecords: hasLoaded && !tickets.isEmpty
-                        ) { await loadHistory() }
-                    }
-                    if !hasLoaded && (refreshRequest.isLoading || (!hasAttemptedLoad && readSnapshot != nil && loadError == nil)) {
-                        HStack { Spacer(); ProgressView(); Spacer() }
-                    } else if !hasLoaded && loadError == nil {
-                        CustomerReadFailureView(
-                            titleKey: "customers.history.load_failed",
-                            message: String(localized: "customers.history.load_unavailable"),
-                            retryIdentifier: "customers.history.retry",
-                            isLoading: false
-                        ) { await loadHistory() }
-                    } else if hasLoaded && tickets.isEmpty && loadError == nil {
-                        ContentUnavailableView(
-                            "İşlem geçmişi yok",
-                            systemImage: "clock.arrow.circlepath",
-                            description: Text("Bu müşteri için henüz servis kaydı bulunmuyor.")
-                        )
-                        .accessibilityIdentifier("customers.history.empty")
-                    }
-                    if !tickets.isEmpty {
-                        ForEach(tickets) { ticket in
-                            Button { selectedTicket = ticket } label: {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    HStack {
-                                        Text("İş Emri #\(ticket.id)")
-                                            .font(.subheadline.weight(.semibold))
-                                        Spacer()
-                                        Label(ticket.statusEnum.displayName, systemImage: ticket.statusEnum.iconName)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Text(ticket.description ?? "Açıklama bulunmuyor")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(2)
-                                    if let date = serviceDate(ticket) {
-                                        Text(date)
-                                            .font(.caption)
-                                            .foregroundStyle(.tertiary)
-                                    }
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isReadFixture)
-                            .accessibilityIdentifier("customers.history.ticket.\(ticket.id)")
-                        }
-                    }
+                    activeSection
                 }
             }
             .guideTourTarget("customer-history")
             .guideTourScrollable()
+            .pusulaKeyboardDismissal()
             .navigationTitle(customer.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Kapat") { dismiss() }
+                ToolbarItem(placement: .topBarTrailing) { Button("Kapat") { dismiss() } }
+            }
+            .task(id: readSnapshot) {
+                guard isReadFixture || readSnapshot != nil else { return }
+                if !tabs.contains(tab) { tab = tabs.first ?? .history }
+                await reload()
+            }
+            .onChange(of: tabs) { _, values in
+                if !values.contains(tab) { tab = values.first ?? .history }
+            }
+            .onChange(of: readSnapshot) { previous, next in
+                if previous != nil && previous != next {
+                    tickets = []
+                    units = []
+                    devices = []
+                    dismiss()
                 }
             }
-            .task(id: readSnapshot) { await loadHistory() }
-            .onDisappear { refreshRequest.invalidate() }
-            .refreshable { await loadHistory() }
-            .sheet(item: $selectedTicket) { ticket in
+            .onDisappear {
+                refreshRequest.invalidate()
+                equipmentRequest.invalidate()
+            }
+            .refreshable {
+                if tab == .balance { balanceRefresh = UUID() }
+                else { await reload() }
+            }
+            .sheet(item: $selectedTicket, onDismiss: { Task { await reload() } }) { ticket in
                 NavigationStack {
-                    TicketDetailView(ticket: ticket, isAdmin: true, onComplete: { await loadHistory() })
+                    // Refresh once on dismissal, including edits made in the device and maintenance form.
+                    TicketDetailView(ticket: ticket, isAdmin: session.isAdmin, onComplete: {})
+                }
+            }
+            .sheet(isPresented: $creating) {
+                if canCreate {
+                    CreateTicketFromCustomerSheet(customer: customer, devices: devices,
+                                                  selectedDevice: filter.device.id) {
+                        filter = CustomerHistoryFilter()
+                        tab = .history
+                        await reload()
+                    }
                 }
             }
         }
     }
 
+    private var contact: some View {
+        Section("Müşteri") {
+            LabeledContent("Ad / Firma", value: customer.name)
+            if let phone = customer.phone, !phone.isEmpty {
+                LabeledContent("Telefon", value: phone)
+            }
+            if let address = customer.address, !address.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Adres").font(.caption).foregroundStyle(.secondary)
+                    Text(address)
+                }
+            }
+            if canCreate {
+                Button { creating = true } label: {
+                    Label("Yeni servis", systemImage: "doc.badge.plus")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(PusulaTheme.accent)
+                .disabled(refreshRequest.isLoading || equipmentRequest.isLoading)
+                .accessibilityIdentifier("customers.history.new")
+            }
+            if liveAdmin, !session.isReadOnly, session.isFeatureEnabled("COMMERCIAL_DEVICES"), let id = customer.id {
+                NavigationLink("Satış") { RetailSalesView(customerId: id, scope: session.onboardingAccountIdentifier) }
+            }
+        }
+        .guideTourTarget("customer-contact")
+    }
+
+    @ViewBuilder private var activeSection: some View {
+        if let id = customer.id, tabs.contains(tab) {
+            switch tab {
+            case .history:
+                history
+            case .maintenance:
+                CustomerMaintenanceSection(
+                    customer: customer, units: units, loading: equipmentRequest.isLoading,
+                    error: equipmentError, onRefresh: { await reload() },
+                    showHistory: { equipmentID in
+                        filter = CustomerHistoryFilter(device: .device(equipmentID))
+                        tab = .history
+                    }
+                )
+            case .balance:
+                CustomerBalanceSection(customerID: id).id(balanceRefresh)
+            case .warranties:
+                warranties
+            case .consent:
+                Section("WhatsApp Bilgilendirme") {
+                    CustomerWhatsAppConsentSection(customerId: id)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var warranties: some View {
+        if liveAdmin, session.isFeatureEnabled("CUSTOMER_MANAGEMENT"), let id = customer.id {
+            NavigationLink("Garanti takibi") { CustomerWarrantyCenter(customerId: id) }
+        }
+        if hasLoaded {
+            Section("Cihaz, parça ve işçilik garantileri") {
+                if !tickets.contains(where: { !($0.ticket.warrantyCards ?? []).isEmpty }) {
+                    Text("Kayıtlı garanti yok.").foregroundStyle(.secondary)
+                }
+                ForEach(tickets) { row in
+                    ForEach(row.ticket.warrantyCards ?? []) { card in
+                        CustomerWarrantyRow(ticketId: row.id, card: card,
+                                            canOpen: liveAdmin && !session.isReadOnly && row.ticket.statusEnum == .completed) {
+                            await reload()
+                        }
+                    }
+                }
+            }
+        } else if canReadHistory, !isReadFixture {
+            historyState
+        }
+    }
+
+    @ViewBuilder private var history: some View {
+        if !hasLoaded || tickets.isEmpty || loadError != nil { historyState }
+        if !tickets.isEmpty {
+            CustomerHistoryList(
+                customerName: customer.name, rows: tickets, devices: devices,
+                canExport: liveAdmin && hasService && session.isFeatureEnabled("SERVICE_PDF_EXPORT"),
+                preview: isReadFixture || guideTourMode, filter: $filter
+            ) { selectedTicket = $0 }
+        }
+    }
+
+    private var historyState: some View {
+        Section("Servis geçmişi") {
+            if let loadError {
+                CustomerReadFailureView(
+                    titleKey: "customers.history.load_failed",
+                    message: loadError,
+                    retryIdentifier: "customers.history.retry",
+                    isLoading: refreshRequest.isLoading,
+                    showsCachedRecords: hasLoaded && !tickets.isEmpty
+                ) { await loadHistory() }
+            } else if !hasLoaded && (refreshRequest.isLoading || (!hasAttemptedLoad && readSnapshot != nil)) {
+                HStack { Spacer(); ProgressView(); Spacer() }
+            } else if !hasLoaded {
+                CustomerReadFailureView(
+                    titleKey: "customers.history.load_failed",
+                    message: String(localized: "customers.history.load_unavailable"),
+                    retryIdentifier: "customers.history.retry",
+                    isLoading: false
+                ) { await loadHistory() }
+            } else if tickets.isEmpty {
+                ContentUnavailableView(
+                    "İşlem geçmişi yok",
+                    systemImage: "clock.arrow.circlepath",
+                    description: Text("Bu müşteri için henüz servis kaydı bulunmuyor.")
+                )
+                .accessibilityIdentifier("customers.history.empty")
+            }
+        }
+    }
+
+    private func reload() async {
+        async let historyRead: Void = loadHistory()
+        async let equipmentRead: Void = loadEquipment()
+        _ = await (historyRead, equipmentRead)
+    }
+
+    private func loadEquipment() async {
+        guard liveAdmin, hasService, let customerID = customer.id, let snapshot = readSnapshot,
+              !Task.isCancelled, let request = equipmentRequest.begin(for: snapshot) else { return }
+        defer { equipmentRequest.finish(request) }
+        do {
+            let loaded = try await CustomerService.equipment(customerID: customerID, snapshot: snapshot)
+            guard equipmentRequest.accepts(request, session: readSnapshot, isCancelled: Task.isCancelled) else { return }
+            units = loaded
+            rebuildDevices()
+            equipmentError = nil
+        } catch {
+            guard equipmentRequest.accepts(request, session: readSnapshot, isCancelled: Task.isCancelled),
+                  !LoadCancellationPolicy.isCancellation(error) else { return }
+            equipmentError = "Cihaz ve bakım bilgileri yenilenemedi."
+        }
+    }
+
     @MainActor
     private func loadHistory() async {
+        guard canReadHistory else { return }
         guard let customerId = customer.id else {
             loadError = String(localized: "customers.history.missing_id")
             return
@@ -496,7 +636,9 @@ struct CustomerDetailSheet: View {
             let loaded = try await readHistory(customerId: customerId, snapshot: snapshot)
             guard refreshRequest.accepts(request, session: readSnapshot,
                                          isCancelled: Task.isCancelled) else { return }
-            tickets = loaded
+            tickets = loaded.filter { $0.customerId == nil || $0.customerId == customerId }
+                .map(CustomerServiceRow.init(ticket:))
+            rebuildDevices()
             hasLoaded = true
             loadError = nil
         } catch {
@@ -518,16 +660,6 @@ struct CustomerDetailSheet: View {
         return try await CustomerService.getServiceHistory(customerId: customerId, authToken: snapshot.token)
     }
 
-    private func serviceDate(_ ticket: FieldTicketDTO) -> String? {
-        let raw = ticket.completedAt ?? ticket.scheduledDate ?? ticket.createdAt
-        guard let raw else { return nil }
-        guard let date = TicketFilters.parseBusinessDate(raw) else { return raw }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "tr_TR")
-        formatter.timeZone = TimeZone(identifier: "Europe/Istanbul")
-        formatter.dateFormat = "d MMMM yyyy, HH:mm"
-        return formatter.string(from: date)
-    }
 }
 
 @MainActor
@@ -913,66 +1045,38 @@ struct CustomerEditorSheet: View {
     }
 }
 
+@MainActor
 struct CreateTicketFromCustomerSheet: View {
-    @State private var jobType = "OTHER"
     let customer: CustomerDTO
+    var devices: [CustomerDevice] = []
+    var selectedDevice: Int? = nil
     let onCreated: () async -> Void
-    
-    @Environment(\.dismiss) private var dismiss
-    @State private var description = ""
-    @State private var notes = ""
-    @State private var isCreating = false
-    @State private var submissionId = UUID()
-    @State private var errorMessage: String?
-    
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("Müşteri") {
-                    Text(customer.name)
-                }
-                Section("İş") {
-                    JobKindPicker(selection: $jobType)
-                    TextField("Açıklama", text: $description, axis: .vertical)
-                    TextField("Notlar", text: $notes, axis: .vertical)
-                }
-            }
-            .pusulaKeyboardDismissal()
-            .navigationTitle("Servis Fişi")
-            .interactiveDismissDisabled(isCreating)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("İptal") { dismiss() }.disabled(isCreating) }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Oluştur") {
-                        Task { await createTicket() }
-                    }
-                    .disabled(description.trimmingCharacters(in: .whitespaces).isEmpty || isCreating)
-                    .readOnlyProtected()
-                }
-            }
-            .alert("Servis Fişi Oluşturulamadı", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
-                Button("Tamam", role: .cancel) { errorMessage = nil }
-            } message: { Text(errorMessage ?? "") }
-        }
-    }
 
-    private func createTicket() async {
-        PusulaKeyboard.dismiss()
-        guard !isCreating else { return }
-        guard let customerId = customer.id else {
-            errorMessage = "Müşteri kimliği bulunamadı."
-            return
+    @ObservedObject private var session = SessionManager.shared
+    @State private var technicians: [TechnicianDTO] = []
+    @State private var currentDevices: [CustomerDevice] = []
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        CreateTicketSheet(
+            customers: [customer], technicians: technicians, fixedCustomer: customer,
+            equipment: devices.isEmpty ? currentDevices : devices, initialEquipmentID: selectedDevice,
+            onCreated: onCreated
+        )
+        .onChange(of: session.authenticatedSnapshot) { previous, next in
+            if previous != next { dismiss() }
         }
-        isCreating = true
-        defer { isCreating = false }
-        do {
-            var request = CreateTicketRequest(customerId: customerId, description: description, notes: notes.nilIfEmpty)
-            request.jobType = jobType
-            _ = try await TicketService.createTicket(request, requestId: submissionId)
-            await onCreated()
-            dismiss()
-        } catch {
-            errorMessage = error.localizedDescription
+        .task(id: session.authenticatedSnapshot) {
+            guard let id = customer.id, session.isAdmin, session.isFeatureEnabled("SERVICE_TICKETS"),
+                  let snapshot = session.authenticatedSnapshot else { return }
+            async let people: [TechnicianDTO]? = try? NetworkManager.shared.request(
+                .GET, path: "/api/users/technicians", authTokenOverride: snapshot.token
+            )
+            if devices.isEmpty, let loaded = try? await CustomerService.equipment(customerID: id, snapshot: snapshot),
+               session.isCurrent(snapshot), !Task.isCancelled {
+                currentDevices = CustomerDevice.catalog(customerID: id, units: loaded, ticketIDs: [])
+            }
+            if let users = await people, session.isCurrent(snapshot), !Task.isCancelled { technicians = users }
         }
     }
 }
