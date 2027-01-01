@@ -19,8 +19,15 @@ public interface GooglePlayVerificationService {
             String linkedTokenHash,
             String basePlanId,
             String deferredProductId,
-            String acknowledgementState
+            String acknowledgementState,
+            Instant productionStart
     ) {
+        public GoogleVerificationResult(boolean valid, String subscriptionId, String productId, String reason,
+                Instant expiresAt, String state, boolean retryable, String account, String linked, String base,
+                String deferred, String acknowledgement) {
+            this(valid, subscriptionId, productId, reason, expiresAt, state, retryable, account, linked, base,
+                    deferred, acknowledgement, null);
+        }
         public GoogleVerificationResult(boolean valid, String subscriptionId, String productId, String reason,
                 Instant expiresAt, String state, boolean retryable, String account) {
             this(valid, subscriptionId, productId, reason, expiresAt, state, retryable, account, null, null, null, null);

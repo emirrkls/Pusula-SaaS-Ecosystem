@@ -124,7 +124,7 @@ public class SuperAdminController {
                 : 0.0;
 
         CompanyQuotaStatusDTO response = new CompanyQuotaStatusDTO(
-                company.getPlanType().name(),
+                (String) featureContext.get("planType"),
                 usage,
                 limit,
                 percent,
@@ -234,7 +234,10 @@ public class SuperAdminController {
             company.setEmail(email);
         }
         if (request.planType != null && !request.planType.isBlank()) {
-            company.setPlanType(parsePlanType(request.planType));
+            PlanType requestedPlan = parsePlanType(request.planType);
+            if (requestedPlan != company.getPlanType() && company.getPatronTrial() != null)
+                company.getPatronTrial().close(java.time.Instant.now());
+            company.setPlanType(requestedPlan);
         }
         if (request.subscriptionStatus != null && !request.subscriptionStatus.isBlank()) {
             company.setSubscriptionStatus(request.subscriptionStatus.trim().toUpperCase(Locale.ROOT));
@@ -617,6 +620,7 @@ public class SuperAdminController {
         response.orgCode = company.getOrgCode();
         response.isReadOnly = company.getIsReadOnly();
         response.trialEndsAt = company.getTrialEndsAt();
+        response.patronTrial = com.pusula.backend.service.PatronTrialPolicy.describe(company, java.time.Instant.now());
         response.subscriptionExpiresAt = company.getSubscriptionExpiresAt();
         response.createdAt = company.getCreatedAt();
         response.adminUsername = admin != null ? admin.getUsername() : null;
@@ -746,6 +750,7 @@ public class SuperAdminController {
         public String orgCode;
         public Boolean isReadOnly;
         public LocalDateTime trialEndsAt;
+        public com.pusula.backend.service.PatronTrialPolicy.View patronTrial;
         public LocalDateTime subscriptionExpiresAt;
         public LocalDateTime createdAt;
         public String adminUsername;

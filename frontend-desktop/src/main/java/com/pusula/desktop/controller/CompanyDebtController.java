@@ -66,6 +66,9 @@ public class CompanyDebtController {
     @FXML
     private ComboBox<String> statusFilter;
     @FXML private TextField partySearchField;
+    @FXML private Button clearPartySearch;
+    @FXML private TextField debtSearchField;
+    @FXML private Button clearDebtSearch;
     @FXML
     private Label totalDebtLabel;
     @FXML private Label activeSupplierCountLabel;
@@ -83,7 +86,7 @@ public class CompanyDebtController {
     @FXML private ScrollPane debtPageScroll;
 
     private CompanyDebtApi api;
-    private ObservableList<CompanyDebtDTO> debts = FXCollections.observableArrayList();
+    private final ObservableList<CompanyDebtDTO> debts = FXCollections.observableArrayList();
     private final ObservableList<PayablePartySummaryDTO> allParties = FXCollections.observableArrayList();
     private PayablePartySummaryDTO selectedPayableParty;
     private DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy");
@@ -146,7 +149,6 @@ public class CompanyDebtController {
         });
 
         setupActionsColumn();
-        debtTable.setItems(debts);
     }
 
     private void setupActionsColumn() {
@@ -216,8 +218,17 @@ public class CompanyDebtController {
         statusFilter.setItems(FXCollections.observableArrayList(
                 "Borcu Olanlar", "Tüm Kartlar", "Borcu Kapananlar"));
         statusFilter.setValue("Borcu Olanlar");
-        statusFilter.valueProperty().addListener((observable, oldValue, newValue) -> applyPartyFilters());
-        partySearchField.textProperty().addListener((observable, oldValue, newValue) -> applyPartyFilters());
+        FinanceSearch.bind(partyTable, allParties, partySearchField, clearPartySearch, (query, row) -> {
+            boolean open = row.getBalance() != null && row.getBalance().signum() > 0;
+            if ("Borcu Olanlar".equals(statusFilter.getValue()) && !open) return false;
+            if ("Borcu Kapananlar".equals(statusFilter.getValue()) && open) return false;
+            return query.matches(row.getName()) || query.matchesPhone(row.getPhone());
+        }, statusFilter.valueProperty());
+        FinanceSearch.bind(debtTable, debts, debtSearchField, clearDebtSearch, (query, row) ->
+                query.matches(row.getCreditorName()) || query.matchesPhone(row.getCreditorPhone())
+                        || query.matches(row.getDescription()) || query.matches(row.getNotes())
+                        || query.matches(getCategoryText(row.getExpenseCategory()))
+                        || query.matches(getStatusText(row.getStatus())));
     }
 
     @FXML
@@ -229,7 +240,7 @@ public class CompanyDebtController {
             public void onResponse(Call<List<CompanyDebtDTO>> call, Response<List<CompanyDebtDTO>> response) {
                 Platform.runLater(() -> {
                     if (response.isSuccessful() && response.body() != null) {
-                        debts.setAll(response.body());
+                        if (selectedPayableParty == null) debts.setAll(response.body());
                         long openCount = response.body().stream()
                                 .filter(row -> row.getRemainingAmount() != null && row.getRemainingAmount().signum() > 0)
                                 .count();
@@ -264,20 +275,9 @@ public class CompanyDebtController {
     }
 
     @FXML
-    public void applyFilter() {
-        applyPartyFilters();
-    }
-
-    @FXML
-    private void clearFilters() {
-        partySearchField.clear();
-        statusFilter.setValue("Borcu Olanlar");
-        applyPartyFilters();
-    }
-
-    @FXML
     private void handleRefresh() {
         selectedPayableParty = null;
+        debtSearchField.clear();
         debtDetailPane.setExpanded(false);
         debtDetailPane.setText("Hareket geçmişi");
         debtDetailLabel.setText("Bir tedarikçi kartı seçin");
@@ -446,7 +446,6 @@ public class CompanyDebtController {
                                 .filter(row -> row.getBalance() != null && row.getBalance().signum() > 0)
                                 .count();
                         activeSupplierCountLabel.setText(String.valueOf(activeCount));
-                        applyPartyFilters();
                     }
                 });
             }
@@ -458,11 +457,15 @@ public class CompanyDebtController {
 
     private void showPartyDebts(PayablePartySummaryDTO party) {
         if (party == null) return;
+        boolean switched = selectedPayableParty == null
+                || !java.util.Objects.equals(selectedPayableParty.getPartyId(), party.getPartyId());
         selectedPayableParty = party;
         api.getPartyDebts(party.getPartyId()).enqueue(new Callback<>() {
             @Override public void onResponse(Call<List<CompanyDebtDTO>> call, Response<List<CompanyDebtDTO>> response) {
                 Platform.runLater(() -> {
+                    if (selectedPayableParty != party) return;
                     if (response.isSuccessful() && response.body() != null) {
+                        if (switched) debtSearchField.clear();
                         debts.setAll(response.body());
                         debtDetailLabel.setText(party.getName() + " · Alım ve Hareketler");
                         debtDetailPane.setText(party.getName() + " · Hareket geçmişi");
@@ -474,28 +477,11 @@ public class CompanyDebtController {
                 });
             }
             @Override public void onFailure(Call<List<CompanyDebtDTO>> call, Throwable throwable) {
-                Platform.runLater(() -> showError("Kart hareketleri yüklenemedi: " + throwable.getMessage()));
+                Platform.runLater(() -> {
+                    if (selectedPayableParty == party) showError("Kart hareketleri yüklenemedi: " + throwable.getMessage());
+                });
             }
         });
-    }
-
-    private void applyPartyFilters() {
-        if (partyTable == null) return;
-        Locale tr = new Locale("tr", "TR");
-        String query = partySearchField == null || partySearchField.getText() == null
-                ? "" : partySearchField.getText().trim().toLowerCase(tr);
-        String status = statusFilter == null ? "Borcu Olanlar" : statusFilter.getValue();
-        List<PayablePartySummaryDTO> filtered = allParties.stream()
-                .filter(row -> query.isBlank() || (row.getName() != null
-                        && row.getName().toLowerCase(tr).contains(query)))
-                .filter(row -> {
-                    boolean hasBalance = row.getBalance() != null && row.getBalance().signum() > 0;
-                    if ("Borcu Olanlar".equals(status)) return hasBalance;
-                    if ("Borcu Kapananlar".equals(status)) return !hasBalance;
-                    return true;
-                })
-                .toList();
-        partyTable.setItems(FXCollections.observableArrayList(filtered));
     }
 
     private void refreshDebtRows() {

@@ -2753,6 +2753,8 @@
 .topbar-user-name { -fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -pusula-navy; }
 .topbar-user-role { -fx-font-size: 12px; -fx-text-fill: -pusula-text-muted; }
 .topbar-plan-badge { -fx-background-color: -pusula-surface; -fx-text-fill: -pusula-primary; -fx-font-size: 11px; -fx-font-weight: bold; -fx-background-radius: 7; -fx-padding: 4 8; }
+.trial-action { -fx-text-fill: -pusula-primary; -fx-background-color: -pusula-surface; -fx-border-color: -pusula-primary; -fx-border-radius: 7; -fx-background-radius: 7; -fx-padding: 6 10; -fx-cursor: hand; }
+.trial-action:ending { -fx-font-weight: bold; -fx-border-color: #d97706; }
 .topbar-divider { -fx-pref-width: 1; -fx-max-height: 28; -fx-background-color: -pusula-border; }
 
 /* One neutral default; emphasis is assigned to the action, wherever it opens. */
@@ -2952,6 +2954,7 @@
 }
 .stock-filter-row .filter-chip { -fx-min-height: 32; -fx-padding: 6 12; }
 .compact-ui .workspace-tools { -fx-padding: 14; -fx-spacing: 8; }
+.workspace-tools.finance-search-bar { -fx-padding: 0; }
 .compact-ui .stock-filter-row { -fx-padding: 0 14 12; }
 .narrow-ui .workspace-tools { -fx-spacing: 6; }
 .narrow-ui .workspace-tools .button { -fx-padding: 6 8; }

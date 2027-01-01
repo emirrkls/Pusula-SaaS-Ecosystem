@@ -3,6 +3,7 @@ package com.pusula.desktop.controller;
 import com.pusula.desktop.api.AuthApi;
 import com.pusula.desktop.api.NotificationApi;
 import com.pusula.desktop.dto.AuthRequest;
+import com.pusula.desktop.dto.AccessContext;
 import com.pusula.desktop.dto.AuthResponse;
 import com.pusula.desktop.network.RetrofitClient;
 import com.pusula.desktop.util.AlertHelper;
@@ -112,6 +113,83 @@ public class MainDashboardController {
 
     private boolean isDark = false;
     private Button activeNavButton;
+    @FXML private Button trialButton;
+    private AccessContext access;
+    private boolean loadingAccess;
+    private final PauseTransition accessTimer = new PauseTransition();
+    private long accessRevision;
+
+    private void loadAccess(boolean start) {
+        if (loadingAccess || accessRevision != SessionManager.getSupportRevision() || !SessionManager.isLoggedIn()) return;
+        accessTimer.stop();
+        loadingAccess = true;
+        trialButton.setDisable(true);
+        if (start) trialButton.setText("Başlatılıyor…");
+        String bearer = "Bearer " + SessionManager.getToken();
+        AuthApi api = RetrofitClient.getClient().create(AuthApi.class);
+        (start ? api.startTrial(bearer) : api.access(bearer)).enqueue(new Callback<AccessContext>() {
+            @Override public void onResponse(Call<AccessContext> call, Response<AccessContext> response) {
+                Platform.runLater(() -> finishAccess(response.body(), start));
+            }
+            @Override public void onFailure(Call<AccessContext> call, Throwable error) {
+                Platform.runLater(() -> finishAccess(null, start));
+            }
+        });
+    }
+
+    private void finishAccess(AccessContext result, boolean start) {
+        if (accessRevision != SessionManager.getSupportRevision()) return;
+        loadingAccess = false;
+        trialButton.setDisable(false);
+        boolean admin = "COMPANY_ADMIN".equals(SessionManager.getUserRole());
+        double delay = 900;
+        if (SessionManager.applyAccess(accessRevision, result)) {
+            access = result;
+            setupUserProfile();
+            applyPlanFeatures();
+            refreshNavigationGroups();
+            trialButton.setText(result.buttonText());
+            setVisibleAndManaged(trialButton, admin && (result.eligible() || result.active()));
+            boolean warn = result.active() && result.trialDaysRemaining() <= 3;
+            trialButton.pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("ending"), warn);
+            if (result.active()) {
+                try {
+                    java.time.Instant end = java.time.Instant.parse(result.patronTrial().endsAt());
+                    long left = java.time.Duration.between(java.time.Instant.now(), end).getSeconds();
+                    if (left > 0) delay = Math.min(delay, left + 1);
+                    trialButton.setTooltip(new Tooltip("Bitiş: " + end.atZone(java.time.ZoneId.of("Europe/Istanbul"))
+                            .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")) + " · Türkiye saati"));
+                } catch (java.time.DateTimeException | NullPointerException ignored) { /* Use server day count. */ }
+            } else trialButton.setTooltip(null);
+        } else {
+            access = null;
+            delay = 120;
+            trialButton.setText("Paketi yenile");
+            setVisibleAndManaged(trialButton, admin);
+            if (start) NotificationService.modal(currentStage(), NotificationService.Kind.WARNING,
+                    "Deneme doğrulanamadı", "Paketinizi yenileyerek durumu kontrol edin.");
+        }
+        accessTimer.setDuration(Duration.seconds(delay));
+        accessTimer.setOnFinished(event -> loadAccess(false));
+        accessTimer.playFromStart();
+    }
+
+    @FXML private void showTrial() {
+        if (loadingAccess || !"COMPANY_ADMIN".equals(SessionManager.getUserRole())) return;
+        if (access == null) { loadAccess(false); return; }
+        if (access.active()) {
+            NotificationService.modal(currentStage(), NotificationService.Kind.INFO, "Patron denemesi",
+                    access.trialDaysRemaining() + " gün kaldı. Abone olmazsanız Çırak paketine dönersiniz. "
+                    + "Ücret alınmaz, kayıtlarınız korunur.");
+            return;
+        }
+        if (!access.eligible()) return;
+        boolean confirmed = NotificationService.confirm(currentStage(), "Patron’u 7 gün ücretsiz denemek ister misiniz?",
+                "İşletmenizin tek deneme hakkı şimdi başlar. Kart gerekmez. Abone olmazsanız 7 gün sonra "
+                + "ücret alınmadan Çırak paketine dönersiniz. Kayıtlarınız korunur.");
+        if (confirmed && access != null && access.eligible()) loadAccess(true);
+    }
+
     private Timeline notificationRefreshTimer;
     private Timeline supportRefreshTimer;
     private boolean sidebarCollapsed;
@@ -160,7 +238,6 @@ public class MainDashboardController {
             hideButton(navServiceNetwork);
         }
 
-        if(!SessionManager.isAdmin()||!SessionManager.hasFeature("SERVICE_TICKETS")) hideButton(navMaintenance);
         applyPlanFeatures();
         refreshNavigationGroups();
 
@@ -175,6 +252,8 @@ public class MainDashboardController {
         });
 
         setupIdleTimer();
+        accessRevision = SessionManager.getSupportRevision();
+        loadAccess(false);
         showDashboard();
         Platform.runLater(this::registerKeyboardShortcuts);
     }
@@ -187,6 +266,7 @@ public class MainDashboardController {
     }
 
     private void applyPlanFeatures() {
+        setVisibleAndManaged(navMaintenance, SessionManager.isAdmin() && SessionManager.hasFeature("SERVICE_TICKETS"));
         hideUnlessEnabled(navInventory, "BASIC_INVENTORY");
         hideUnlessEnabled(navCustomers, "CUSTOMER_MANAGEMENT");
         hideUnlessEnabled(btnFinance, "FINANCE_MODULE");
@@ -196,9 +276,8 @@ public class MainDashboardController {
     }
 
     private void hideUnlessEnabled(Button button, String featureKey) {
-        if (!SessionManager.hasFeature(featureKey)) {
-            hideButton(button);
-        }
+        boolean adminOnly = button == btnFinance || button == btnActivityLog;
+        setVisibleAndManaged(button, (!adminOnly || SessionManager.isAdmin()) && SessionManager.hasFeature(featureKey));
     }
 
     private void setupUserProfile() {
@@ -750,6 +829,8 @@ public class MainDashboardController {
     }
 
     private void stopSessionServices() {
+        accessRevision = -1;
+        accessTimer.stop();
         if(supportRefreshTimer!=null){supportRefreshTimer.stop();supportRefreshTimer=null;}
         if (notificationRefreshTimer != null) {
             notificationRefreshTimer.stop();

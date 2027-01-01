@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "companies")
 @SQLDelete(sql = "UPDATE companies SET is_deleted = true WHERE id = ?")
 @Where(clause = "is_deleted = false")
@@ -36,6 +37,13 @@ public class Company extends BaseEntity {
 
     @Column(name = "org_code", unique = true, length = 20)
     private String orgCode;
+
+    @Embedded
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private PatronTrial patronTrial;
+
+    public PatronTrial getPatronTrial() { return patronTrial; }
+    public void setPatronTrial(PatronTrial trial) { patronTrial = trial; }
 
     @Column(name = "trial_ends_at")
     private LocalDateTime trialEndsAt;

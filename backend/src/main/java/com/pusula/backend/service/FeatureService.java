@@ -71,11 +71,14 @@ public class FeatureService {
     public Map<String, Object> getFeatureContext(Long companyId) {
         Company company = getCompany(companyId);
         Map<String, Object> context = new HashMap<>();
-        context.put("planType", company.getPlanType().name());
-        context.put("features", getFeatureFlags(company.getPlanType()));
-        context.put("quota", getQuota(companyId));
+        var trial = PatronTrialPolicy.describe(company, java.time.Instant.now());
+        PlanType plan = "ACTIVE".equals(trial.state()) ? PlanType.PATRON : company.getPlanType();
+        context.put("planType", plan.name());
+        context.put("features", getFeatureFlags(plan));
+        context.put("quota", quotaFor(companyId, getPlan(plan)));
         context.put("isReadOnly", isReadOnly(company));
-        context.put("trialDaysRemaining", calculateTrialDays(company));
+        context.put("trialDaysRemaining", trial.daysRemaining() != null ? trial.daysRemaining() : calculateTrialDays(company));
+        context.put("patronTrial", trial);
         context.put("appAccountToken", company.getAppStoreAccountToken().toString());
         return context;
     }
@@ -93,19 +96,19 @@ public class FeatureService {
     }
 
     public Map<String,Boolean> featuresForCompany(Long companyId) {
-        return getFeatureFlags(getCompany(companyId).getPlanType());
+        return getFeatureFlags(CompanyAccessPolicy.effectivePlan(getCompany(companyId)));
     }
 
     public void checkFeature(Long companyId, String featureKey) {
         Company company = getCompany(companyId);
-        if (!getFeatureFlags(company.getPlanType()).getOrDefault(featureKey, false)) {
-            throw new FeatureNotAvailableException(featureKey, company.getPlanType().name());
+        if (!getFeatureFlags(CompanyAccessPolicy.effectivePlan(company)).getOrDefault(featureKey, false)) {
+            throw new FeatureNotAvailableException(featureKey, CompanyAccessPolicy.effectivePlan(company).name());
         }
     }
 
     public void checkQuota(Long companyId, String usageType) {
         Company company = getCompany(companyId);
-        Plan plan = getPlan(company.getPlanType());
+        Plan plan = getPlan(CompanyAccessPolicy.effectivePlan(company));
         int limit = getQuotaLimit(plan, usageType);
         int current = getCurrentUsage(companyId, usageType);
         if (limit >= 0 && current >= limit) {
@@ -114,7 +117,7 @@ public class FeatureService {
     }
 
     public void checkStorageQuota(Long companyId, long additionalBytes) {
-        Plan plan = getPlan(getCompany(companyId).getPlanType());
+        Plan plan = getPlan(CompanyAccessPolicy.effectivePlan(getCompany(companyId)));
         Integer limitMb = plan.getStorageLimitMb();
         if (limitMb == null) {
             return;
@@ -129,7 +132,10 @@ public class FeatureService {
 
     public QuotaDTO getQuota(Long companyId) {
         Company company = getCompany(companyId);
-        Plan plan = getPlan(company.getPlanType());
+        return quotaFor(companyId, getPlan(CompanyAccessPolicy.effectivePlan(company)));
+    }
+
+    private QuotaDTO quotaFor(Long companyId, Plan plan) {
         QuotaDTO dto = new QuotaDTO();
         dto.setMaxCompanyAdmins(limitValue(plan.getMaxCompanyAdmins()));
         dto.setMaxTechnicians(limitValue(plan.getMaxTechnicians()));
@@ -155,7 +161,7 @@ public class FeatureService {
     }
 
     public Integer getAuditRetentionDays(Long companyId) {
-        return getPlan(getCompany(companyId).getPlanType()).getAuditRetentionDays();
+        return getPlan(CompanyAccessPolicy.effectivePlan(getCompany(companyId))).getAuditRetentionDays();
     }
 
     /** Legacy usage ledger retained for analytics; enforcement uses real data. */

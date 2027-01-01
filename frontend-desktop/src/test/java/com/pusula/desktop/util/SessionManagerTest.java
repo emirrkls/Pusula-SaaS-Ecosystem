@@ -10,6 +10,27 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SessionManagerTest {
 
+    @Test
+    void refreshChangesGatesWithoutChangingLoginOrCrossingCompanies() {
+        SessionManager.setSession("test","a","COMPANY_ADMIN",7L,"CIRAK",Map.of());
+        long original = SessionManager.getSupportRevision();
+        var trial = new com.pusula.desktop.dto.AccessContext("PATRON", Map.of("FINANCE_MODULE",true),false,3,
+                new com.pusula.desktop.dto.AccessContext.Trial("ACTIVE", "2027-01-08T12:00:00Z"));
+        assertTrue(trial.active());
+        assertFalse(trial.eligible());
+        assertTrue(SessionManager.applyAccess(original,trial));
+        assertTrue(SessionManager.hasFeature("FINANCE_MODULE"));
+        assertEquals(original,SessionManager.getSupportRevision());
+        var free = new com.pusula.desktop.dto.AccessContext("CIRAK", Map.of(),false,null,
+                new com.pusula.desktop.dto.AccessContext.Trial("EXPIRED",null));
+        assertFalse(free.eligible());
+        assertTrue(SessionManager.applyAccess(original,free));
+        assertFalse(SessionManager.hasFeature("FINANCE_MODULE"));
+        SessionManager.setSession("other","b","COMPANY_ADMIN",8L,"CIRAK",Map.of());
+        assertFalse(SessionManager.applyAccess(original,trial));
+        assertEquals("CIRAK",SessionManager.getPlanType());
+    }
+
     @AfterEach
     void cleanUp() {
         SessionManager.clearSession();

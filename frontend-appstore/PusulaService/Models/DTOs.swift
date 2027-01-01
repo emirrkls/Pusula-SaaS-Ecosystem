@@ -153,6 +153,7 @@ enum TicketStatus: String, Codable, CaseIterable {
 }
 
 struct SubscriptionContextDTO: Codable {
+    var patronTrial: PatronTrialInfo? = nil
     let planType: String?
     let features: [String: Bool]?
     let quota: QuotaDTO?

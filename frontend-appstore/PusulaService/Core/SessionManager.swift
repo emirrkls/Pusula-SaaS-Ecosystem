@@ -41,6 +41,23 @@ final class SessionManager: ObservableObject {
     @Published var quota: QuotaDTO?
     @Published var isReadOnly: Bool = false
     @Published var trialDaysRemaining: Int?
+    @Published private(set) var patronTrial: PatronTrialInfo?
+    private var subscriptionGeneration = UUID()
+
+    var canStartPatronTrial: Bool {
+        authenticatedSnapshot != nil && patronTrial?.canStart(role: role, plan: planType, readOnly: isReadOnly,
+            guide: GuideReadOnlyGate.shared.isActive) == true
+    }
+
+    func startPatronTrial() async throws {
+        guard canStartPatronTrial, let snapshot = authenticatedSnapshot else { throw CancellationError() }
+        subscriptionGeneration = UUID()
+        let context: SubscriptionContextDTO = try await NetworkManager.shared.request(
+            .POST, path: "/api/subscription/patron-trial", authTokenOverride: snapshot.token)
+        guard isCurrent(snapshot) else { throw CancellationError() }
+        subscriptionGeneration = UUID()
+        applySubscriptionContext(context)
+    }
     @Published var onboardingVersion: Int = 0
     
     // MARK: - Computed Properties
@@ -62,7 +79,7 @@ final class SessionManager: ObservableObject {
     
     var showTrialBanner: Bool {
         guard planType != "CIRAK", let days = trialDaysRemaining else { return false }
-        return days <= 7 && days > 0
+        return PatronTrialInfo.shouldWarn(days)
     }
     
     var isTrialExpired: Bool {
@@ -96,6 +113,7 @@ final class SessionManager: ObservableObject {
         self.features = response.features ?? [:]
         self.quota = response.quota
         self.isReadOnly = response.isReadOnly ?? false
+        self.patronTrial = nil
         self.trialDaysRemaining = planType == "CIRAK" ? nil : response.trialDaysRemaining
         self.onboardingVersion = response.onboardingVersion ?? 0
         self.isAuthenticated = true
@@ -147,6 +165,7 @@ final class SessionManager: ObservableObject {
         features = [:]
         quota = nil
         isReadOnly = false
+        patronTrial = nil
         trialDaysRemaining = nil
         onboardingVersion = 0
         StoreKitManager.shared.sessionDidChange()
@@ -256,9 +275,10 @@ final class SessionManager: ObservableObject {
     func refreshSubscriptionContext(expectedSession: AuthenticatedSessionSnapshot? = nil) async -> Bool {
         guard let snapshot = authenticatedSnapshot,
               expectedSession == nil || expectedSession == snapshot else { return false }
+        let generation = subscriptionGeneration
         do {
             let context = try await AuthService.refreshFeatureContext(authToken: snapshot.token)
-            guard !Task.isCancelled, isCurrent(snapshot) else { return false }
+            guard !Task.isCancelled, isCurrent(snapshot), generation == subscriptionGeneration else { return false }
             applySubscriptionContext(context)
             return true
         } catch {
@@ -273,6 +293,7 @@ final class SessionManager: ObservableObject {
     }
 
     private func applySubscriptionContext(_ context: SubscriptionContextDTO) {
+        patronTrial = context.patronTrial
         appAccountToken = context.appAccountToken
         if let plan = context.planType { planType = plan }
         if let enabledFeatures = context.features { features = enabledFeatures }

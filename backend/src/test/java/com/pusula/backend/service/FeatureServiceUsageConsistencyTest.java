@@ -177,6 +177,43 @@ class FeatureServiceUsageConsistencyTest {
     }
 
     @Test
+    void patronTrialChangesRealQuotasAndRevertsWithoutModifyingRecords() {
+        Company company = new Company();
+        company.setId(10L);
+        CompanyAccessPolicy.initializeFreePlan(company);
+        company.setPatronTrial(new com.pusula.backend.entity.PatronTrial(java.time.Instant.now(), false));
+        when(companyRepository.findById(10L)).thenReturn(Optional.of(company));
+        for (PlanType type : new PlanType[]{PlanType.CIRAK, PlanType.PATRON}) {
+            boolean patron = type == PlanType.PATRON;
+            Plan plan = new Plan();
+            plan.setName(type.name());
+            plan.setId(patron ? 3L : 1L);
+            plan.setMaxCustomers(patron ? 10000 : 100);
+            plan.setStorageLimitMb(patron ? 25000 : 250);
+            when(planRepository.findByName(type.name())).thenReturn(Optional.of(plan));
+            PlanFeature flag = new PlanFeature();
+            flag.setFeatureKey("COMMERCIAL_DEVICES");
+            flag.setEnabled(patron);
+            when(planFeatureRepository.findByPlanId(plan.getId())).thenReturn(java.util.List.of(flag));
+        }
+        when(customerRepository.countByCompanyId(10L)).thenReturn(105L);
+        when(storageUsageService.getUsageBytes(10L)).thenReturn(350L * 1024 * 1024);
+        featureService.checkQuota(10L, "CUSTOMERS");
+        featureService.checkStorageQuota(10L, 1);
+        assertEquals("PATRON", featureService.getFeatureContext(10L).get("planType"));
+        assertEquals(true, featureService.featuresForCompany(10L).get("COMMERCIAL_DEVICES"));
+        company.getPatronTrial().close(java.time.Instant.now());
+        assertEquals("CIRAK", featureService.getFeatureContext(10L).get("planType"));
+        assertEquals(false, featureService.featuresForCompany(10L).get("COMMERCIAL_DEVICES"));
+        assertEquals(false, featureService.getFeatureContext(10L).get("isReadOnly"));
+        assertEquals(105, featureService.getQuota(10L).getCurrentCustomers());
+        assertThrows(QuotaExceededException.class, () -> featureService.checkQuota(10L, "CUSTOMERS"));
+        assertThrows(QuotaExceededException.class, () -> featureService.checkStorageQuota(10L, 1));
+        featureService.checkStorageQuota(10L, 0);
+        org.mockito.Mockito.verify(customerRepository, org.mockito.Mockito.never()).deleteAll();
+    }
+
+    @Test
     void featureFlags_areReadFromPlanFeatureRows() {
         Plan plan = new Plan();
         plan.setId(3L);

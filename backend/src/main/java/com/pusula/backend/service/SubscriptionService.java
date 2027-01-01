@@ -87,6 +87,8 @@ public class SubscriptionService {
         company.setSubscriptionStatus("ACTIVE");
         company.setIyzicoSubscriptionId(iyzicoSubscriptionId);
         company.setSubscriptionProvider("IYZICO");
+        if (company.getPatronTrial() != null && iyzicoSubscriptionId != null && !iyzicoSubscriptionId.isBlank())
+            company.getPatronTrial().recordSubscription(Instant.now(), newPlan);
         company.setExternalSubscriptionId(iyzicoSubscriptionId);
 
         // Set subscription expiry to 30 days from now
@@ -206,6 +208,8 @@ public class SubscriptionService {
             throw new IllegalArgumentException("Verified Google product does not match the requested product");
         Company updated = upgradePlanFromGooglePlay(companyId, verifiedPlan, verification.subscriptionId(),
                 verification.expiresAt());
+        if (updated.getPatronTrial() != null)
+            updated.getPatronTrial().recordSubscription(verification.productionStart(), verifiedPlan);
         paymentEvent.setExternalSubscriptionId(verification.subscriptionId());
         paymentEvent.setStatus(PaymentEventStatus.PROCESSED);
         paymentEvent.setFailureReason(null);
@@ -292,6 +296,8 @@ public class SubscriptionService {
         if (result.valid() && result.expiresAt().isAfter(Instant.now())) {
             upgradePlanFromGooglePlay(company.getId(), requireAllowedGoogleProduct(result.productId()),
                     result.subscriptionId(), result.expiresAt());
+            if (company.getPatronTrial() != null)
+                company.getPatronTrial().recordSubscription(result.productionStart(), company.getPlanType());
             receipt.setExternalSubscriptionId(result.subscriptionId());
             paymentEventRepository.save(receipt);
         } else {
@@ -461,6 +467,7 @@ public class SubscriptionService {
         company.setAppStorePurchaseDate(verification.purchaseDate());
         company.setAppStoreSignedDate(verification.signedDate());
         company.setAppStoreEnvironment(verification.environment());
+        PatronTrialPolicy.appleSubscription(company, verification.environment(), verification.purchaseDate());
 
         Company saved = companyRepository.saveAndFlush(company);
         log.info("App Store plan upgraded: companyId={}, {} -> {}, expiresAt={}",

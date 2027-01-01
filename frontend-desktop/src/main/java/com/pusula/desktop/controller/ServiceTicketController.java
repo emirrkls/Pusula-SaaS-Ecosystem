@@ -635,22 +635,8 @@ public class ServiceTicketController {
     @FXML
     private void handleCreateTicket() {
         try {
-            ResourceBundle bundle = ResourceBundle.getBundle("i18n.messages",
-                    new java.util.Locale("tr", "TR"), new UTF8Control());
-            javafx.fxml.FXMLLoader loader = new javafx.fxml.FXMLLoader(
-                    getClass().getResource("/view/ticket_dialog.fxml"), bundle);
-            javafx.scene.Parent root = loader.load();
-
-            TicketDialogController controller = loader.getController();
-            controller.setOnSaveSuccess(this::loadTickets);
-
-            javafx.stage.Stage stage = new javafx.stage.Stage();
-            stage.setTitle("Yeni servis işi");
-            stage.setScene(ThemeHelper.createDialogScene(root));
-            ThemeHelper.configureDialogStage(stage, ticketsListView.getScene().getWindow(),
-                    ThemeHelper.DialogProfile.WORKFLOW);
-            stage.initModality(javafx.stage.Modality.APPLICATION_MODAL);
-            stage.showAndWait();
+            TicketDialogController.showNew(ticketsListView.getScene().getWindow(), null,
+                    List.of(), CustomerDevice.ALL, this::loadTickets);
         } catch (Exception e) {
             e.printStackTrace();
             NotificationHelper.showError("Servis formu açılamadı: " + e.getMessage());

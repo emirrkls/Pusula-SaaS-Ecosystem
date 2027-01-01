@@ -90,6 +90,8 @@
                   <Region HBox.hgrow="ALWAYS" />
                   <HBox alignment="CENTER_RIGHT" spacing="8.0" styleClass="topbar-actions">
                      <children>
+                        <Button fx:id="trialButton" onAction="#showTrial" visible="false" managed="false"
+                                mnemonicParsing="false" text="Paket bilgisi" styleClass="trial-action" />
                         <Button fx:id="btnThemeToggle" mnemonicParsing="false" onAction="#toggleTheme" styleClass="icon-button" />
                         <StackPane>
                            <Button fx:id="btnNotifications" accessibleText="Bildirimler" mnemonicParsing="false" onAction="#showNotifications" styleClass="icon-button" />

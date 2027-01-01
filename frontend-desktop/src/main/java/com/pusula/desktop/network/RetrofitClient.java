@@ -26,6 +26,11 @@ public class RetrofitClient {
                                                                 || "/api/auth/register".equals(path);
                                                 String token = publicAuth ? null
                                                                 : com.pusula.desktop.util.SessionManager.getToken();
+                                                String pinned = original.header("Authorization");
+                                                if (path.startsWith("/api/subscription/") && pinned != null
+                                                        && (token == null || !pinned.equals("Bearer " + token))) {
+                                                        throw new IOException("Oturum değişti.");
+                                                }
                                                 if (token != null && !token.isEmpty()) {
                                                         okhttp3.Request request = original.newBuilder()
                                                                         .header("Authorization", "Bearer " + token)

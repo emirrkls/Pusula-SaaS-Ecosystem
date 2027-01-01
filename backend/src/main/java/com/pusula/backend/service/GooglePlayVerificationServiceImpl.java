@@ -112,7 +112,7 @@ public class GooglePlayVerificationServiceImpl implements GooglePlayVerification
             return new GoogleVerificationResult(valid, GooglePlayAccountBinding.sha256(purchaseToken), actualProduct,
                     valid ? null : "SUBSCRIPTION_NOT_ENTITLED", expiry, state, false, account,
                     linked == null ? null : GooglePlayAccountBinding.sha256(linked), selected.basePlan(), selected.deferred(),
-                    body.get("acknowledgementState") instanceof String value ? value : null);
+                    body.get("acknowledgementState") instanceof String value ? value : null, productionStart(body));
         } catch (HttpStatusCodeException ex) {
             int status = ex.getStatusCode().value();
             // URLs and exception messages can contain the purchase token. Never log them.
@@ -130,6 +130,12 @@ public class GooglePlayVerificationServiceImpl implements GooglePlayVerification
                 : !other.expiry().isAfter(clock.instant());
     }
     private record Line(String product, Instant expiry, String basePlan, String deferred) {}
+
+    static Instant productionStart(Map<?, ?> body) {
+        if (body.containsKey("testPurchase") || !(body.get("startTime") instanceof String date)) return null;
+        try { return Instant.parse(date); }
+        catch (java.time.DateTimeException invalid) { return null; }
+    }
 
     private GoogleVerificationResult failure(String reason, boolean retryable) {
         return new GoogleVerificationResult(false, null, null, reason, null, null, retryable, null);

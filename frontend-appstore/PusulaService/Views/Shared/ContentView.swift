@@ -21,6 +21,24 @@ struct ContentView: View {
             }
         }
         .tint(PusulaTheme.accent)
+        .task(id: session.patronTrial) {
+            while !Task.isCancelled {
+                var delay = 900.0
+                if let value = session.patronTrial?.endsAt, session.trialDaysRemaining != nil {
+                    let parser = ISO8601DateFormatter()
+                    parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                    if let end = parser.date(from: value) ?? ISO8601DateFormatter().date(from: value),
+                       end.timeIntervalSinceNow > 0 {
+                        delay = min(delay, end.timeIntervalSinceNow + 1)
+                    }
+                }
+                do { try await Task.sleep(nanoseconds: UInt64(max(1, delay) * 1_000_000_000)) }
+                catch { return }
+                if navigation.isSceneActive && !guideTour.isActive && session.isAuthenticated {
+                    await session.refreshSubscriptionContext()
+                }
+            }
+        }
         .animation(.easeInOut(duration: 0.3), value: session.isAuthenticated)
         .sheet(isPresented: $showPlanUpgrade, onDismiss: { isRootSheetPresented = false }) {
             NavigationStack { PlanUpgradeView() }

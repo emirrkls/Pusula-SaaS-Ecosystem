@@ -243,21 +243,30 @@
                         </padding>
                         <children>
                            <HBox alignment="CENTER_LEFT" spacing="12.0" styleClass="finance-command-bar">
-                              <VBox spacing="3.0" HBox.hgrow="ALWAYS">
+                              <VBox spacing="3.0" minWidth="0" HBox.hgrow="ALWAYS">
                                  <Label text="%finance.tab.current_accounts" styleClass="section-heading" />
-                                 <Label text="%current_account.list.subtitle" styleClass="section-caption" />
+                                 <Label text="%current_account.list.subtitle" wrapText="true" minWidth="0" minHeight="-Infinity" styleClass="section-caption" />
                               </VBox>
-                              <Button onAction="#handleManageAccountParties" styleClass="btn-secondary" text="%current_account.parties" />
-                              <Button onAction="#handleExportCurrentAccountsPdf" styleClass="btn-export" text="%current_account.export_all" />
+                              <Button onAction="#handleManageAccountParties" minWidth="-Infinity" styleClass="btn-secondary" text="%current_account.parties" />
+                              <Button onAction="#handleExportCurrentAccountsPdf" minWidth="-Infinity" styleClass="btn-export" text="%current_account.export_all" />
                            </HBox>
 
+                           <HBox alignment="CENTER_LEFT" spacing="10" styleClass="workspace-tools, finance-search-bar">
+                              <StackPane alignment="CENTER_LEFT" styleClass="workspace-search" minWidth="130" maxWidth="420" HBox.hgrow="ALWAYS">
+                                 <TextField fx:id="currentAccountSearchField" minWidth="0" promptText="Müşteri, kurum veya firma ara"
+                                            accessibleText="Cari hesaplarda ara"/>
+                                 <FontIcon iconLiteral="mdi2m-magnify" iconSize="19" mouseTransparent="true"/>
+                              </StackPane>
+                              <Button fx:id="clearCurrentAccountSearch" styleClass="btn-secondary" text="%btn.clear"
+                                      accessibleText="Cari hesap aramasını temizle"/>
+                           </HBox>
                            <TableView fx:id="currentAccountsTable" styleClass="premium-table" VBox.vgrow="ALWAYS">
                               <placeholder><Label styleClass="empty-state" text="%current_account.empty" /></placeholder>
                               <columns>
-                                 <TableColumn fx:id="colAccountCustomer" text="%current_account.customer" prefWidth="260.0" />
-                                 <TableColumn fx:id="colAccountBalance" text="%current_account.balance" prefWidth="180.0" />
-                                 <TableColumn fx:id="colAccountLastUpdated" text="%current_account.last_updated" prefWidth="220.0" />
-                                 <TableColumn fx:id="colAccountActions" text="%table.actions" prefWidth="195.0" />
+                                 <TableColumn fx:id="colAccountCustomer" text="%current_account.customer" minWidth="134" prefWidth="260.0" />
+                                 <TableColumn fx:id="colAccountBalance" text="%current_account.balance" minWidth="106" prefWidth="180.0" />
+                                 <TableColumn fx:id="colAccountLastUpdated" text="%current_account.last_updated" minWidth="142" prefWidth="220.0" />
+                                 <TableColumn fx:id="colAccountActions" text="%table.actions" minWidth="244" prefWidth="248" />
                               </columns>
                               <columnResizePolicy>
                                  <TableView fx:constant="CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN" />

@@ -41,6 +41,9 @@ struct PusulaServiceApp: App {
             AppNavigation.shared.setSceneActive(phase == .active)
             guard phase == .active else { return }
             PushNotificationManager.shared.appDidBecomeActive()
+            if !GuideReadOnlyGate.shared.isActive && SessionManager.shared.trialDaysRemaining != nil {
+                Task { await SessionManager.shared.refreshSubscriptionContext() }
+            }
         }
     }
     

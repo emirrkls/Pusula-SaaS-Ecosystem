@@ -96,6 +96,7 @@ public class AppStoreNotificationService {
         company.setAppStorePurchaseDate(event.getPurchaseDate());
         company.setAppStoreSignedDate(event.getSignedDate());
         company.setAppStoreEnvironment(event.getEnvironment());
+        if (active) PatronTrialPolicy.appleSubscription(company, event.getEnvironment(), event.getPurchaseDate());
         if (!manualRestriction) {
             company.setIsReadOnly(!active);
             company.setSubscriptionStatus(revoked ? "REVOKED" : active ? "ACTIVE" : "EXPIRED");

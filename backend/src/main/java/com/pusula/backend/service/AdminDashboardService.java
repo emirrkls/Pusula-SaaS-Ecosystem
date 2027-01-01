@@ -511,7 +511,7 @@ public class AdminDashboardService {
                         quotaItem(
                                 "STORAGE", quota.getCurrentStorageMb(), quota.getStorageLimitMb()));
         String planName = companyRepository.findById(companyId)
-                .map(company -> company.getPlanType().name())
+                .map(company -> CompanyAccessPolicy.effectivePlan(company).name())
                 .orElse("UNKNOWN");
         return QuotaStatus.builder()
                 .planName(planName)

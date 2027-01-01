@@ -265,7 +265,7 @@ public class AuthenticationService {
 
         private AuthResponse buildAuthResponse(String token, User user, Company company) {
                 Map<String, Boolean> features = company != null
-                                ? featureService.getFeatureFlags(company.getPlanType())
+                                ? featureService.getFeatureFlags(CompanyAccessPolicy.effectivePlan(company))
                                 : Collections.emptyMap();
 
                 Integer trialDays = CompanyAccessPolicy.trialDaysRemaining(company);
@@ -277,7 +277,7 @@ public class AuthenticationService {
                                 .fullName(user.getFullName())
                                 .companyId(user.getCompanyId())
                                 .companyName(company != null ? company.getName() : null)
-                                .planType(company != null ? company.getPlanType().name() : "CIRAK")
+                                .planType(company != null ? CompanyAccessPolicy.effectivePlan(company).name() : "CIRAK")
                                 .features(features)
                                 .quota(company != null ? featureService.getQuota(company.getId()) : QuotaDTO.unlimited())
                                 .readOnly(isReadOnly)

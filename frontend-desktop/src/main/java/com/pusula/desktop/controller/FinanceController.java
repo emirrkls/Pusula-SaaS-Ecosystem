@@ -18,6 +18,7 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.chart.LineChart;
 import javafx.scene.chart.PieChart;
@@ -28,7 +29,9 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.javafx.FontIcon;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import retrofit2.Call;
@@ -137,6 +140,8 @@ public class FinanceController {
     // Current Accounts Tab
     @FXML
     private TableView<CurrentAccountDTO> currentAccountsTable;
+    @FXML private TextField currentAccountSearchField;
+    @FXML private Button clearCurrentAccountSearch;
     @FXML
     private TableColumn<CurrentAccountDTO, String> colAccountCustomer;
     @FXML
@@ -206,6 +211,7 @@ public class FinanceController {
     private BigDecimal assetNetCashValue = BigDecimal.ZERO;
     private BigDecimal assetTotalIncome = BigDecimal.ZERO;
     private BigDecimal assetTotalExpenses = BigDecimal.ZERO;
+    private final ObservableList<CurrentAccountDTO> currentAccounts = FXCollections.observableArrayList();
     private final ObservableList<CurrentAccountHistoryDTO.Transaction> currentAccountHistory =
             FXCollections.observableArrayList();
     private CurrentAccountDTO selectedCurrentAccount;
@@ -1046,6 +1052,8 @@ public class FinanceController {
     // ========== CURRENT ACCOUNTS TAB ==========
 
     private void setupCurrentAccountsTable() {
+        FinanceSearch.bind(currentAccountsTable, currentAccounts, currentAccountSearchField, clearCurrentAccountSearch,
+                (query, row) -> query.matches(row.getAccountName()));
         colAccountCustomer.setCellValueFactory(
                 cellData -> new javafx.beans.property.SimpleStringProperty(cellData.getValue().getAccountName()));
 
@@ -1200,6 +1208,55 @@ public class FinanceController {
         }
     }
 
+    static VBox accountPartyList(TableView<AccountPartyDTO> table, ObservableList<AccountPartyDTO> cards,
+                                 Button add, ResourceBundle bundle) {
+        TableColumn<AccountPartyDTO, String> name = new TableColumn<>("Kurum/Firma");
+        name.setMinWidth(150);
+        name.setPrefWidth(260);
+        name.setCellValueFactory(row -> new javafx.beans.property.SimpleStringProperty(row.getValue().getDisplayName()));
+        TableColumn<AccountPartyDTO, String> contact = new TableColumn<>("Yetkili / Telefon");
+        contact.setMinWidth(190);
+        contact.setPrefWidth(320);
+        contact.setCellValueFactory(row -> new javafx.beans.property.SimpleStringProperty(
+                java.util.stream.Stream.of(row.getValue().getContactPerson(), row.getValue().getPhone())
+                        .filter(value -> value != null && !value.isBlank()).collect(Collectors.joining(" · "))));
+        TableColumn<AccountPartyDTO, String> term = new TableColumn<>("Vade");
+        term.setMinWidth(82);
+        term.setMaxWidth(118);
+        term.setCellValueFactory(row -> new javafx.beans.property.SimpleStringProperty(
+                (row.getValue().getPaymentTermDays() != null ? row.getValue().getPaymentTermDays() : 0) + " gün"));
+        table.getColumns().addAll(name, contact, term);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setPlaceholder(new Label("Henüz kurum/firma cari kartı yok."));
+        TextField search = new TextField();
+        search.setId("accountPartySearchField");
+        search.setPromptText("Firma, yetkili, telefon veya vergi no ara");
+        search.setAccessibleText("Kurum ve firma cari kartlarında ara");
+        search.setMinWidth(0);
+        FontIcon icon = new FontIcon("mdi2m-magnify");
+        icon.setIconSize(19);
+        icon.setMouseTransparent(true);
+        StackPane searchBox = new StackPane(search, icon);
+        searchBox.setAlignment(Pos.CENTER_LEFT);
+        searchBox.getStyleClass().add("workspace-search");
+        searchBox.setMinWidth(130);
+        searchBox.setPrefWidth(350);
+        searchBox.setMaxWidth(420);
+        HBox.setHgrow(searchBox, Priority.ALWAYS);
+        Button clear = new Button(bundle.getString("btn.clear"));
+        clear.getStyleClass().add("btn-secondary");
+        clear.setAccessibleText("Cari kart aramasını temizle");
+        FinanceSearch.bind(table, cards, search, clear, FinanceSearch::matchesCard);
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        HBox tools = new HBox(10, searchBox, clear, gap, add);
+        tools.setAlignment(Pos.CENTER_LEFT);
+        tools.getStyleClass().addAll("workspace-tools", "finance-search-bar");
+        VBox content = new VBox(10, tools, table);
+        VBox.setVgrow(table, Priority.ALWAYS);
+        return content;
+    }
+
     @FXML
     private void handleManageAccountParties() {
         Dialog<Void> dialog = new Dialog<>();
@@ -1209,31 +1266,17 @@ public class FinanceController {
         dialog.setHeaderText(bundle.getString("account_party.list.subtitle"));
         dialog.getDialogPane().getButtonTypes().add(new ButtonType(
                 bundle.getString("common.close"), ButtonBar.ButtonData.CANCEL_CLOSE));
-
         TableView<AccountPartyDTO> table = new TableView<>();
-        TableColumn<AccountPartyDTO, String> name = new TableColumn<>("Kurum/Firma");
-        name.setCellValueFactory(row -> new javafx.beans.property.SimpleStringProperty(row.getValue().getDisplayName()));
-        TableColumn<AccountPartyDTO, String> contact = new TableColumn<>("Yetkili / Telefon");
-        contact.setCellValueFactory(row -> new javafx.beans.property.SimpleStringProperty(
-                java.util.stream.Stream.of(row.getValue().getContactPerson(), row.getValue().getPhone())
-                        .filter(value -> value != null && !value.isBlank()).collect(Collectors.joining(" · "))));
-        TableColumn<AccountPartyDTO, String> term = new TableColumn<>("Vade");
-        term.setCellValueFactory(row -> new javafx.beans.property.SimpleStringProperty(
-                (row.getValue().getPaymentTermDays() != null ? row.getValue().getPaymentTermDays() : 0) + " gün"));
-        table.getColumns().addAll(name, contact, term);
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.setPlaceholder(new Label("Henüz kurum/firma cari kartı yok."));
+        var cards = FXCollections.<AccountPartyDTO>observableArrayList();
         Button add = new Button("+ Yeni Kurum/Firma");
         add.getStyleClass().add("btn-primary");
-        VBox content = new VBox(10, add, table);
-        VBox.setVgrow(table, Priority.ALWAYS);
-        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().setContent(accountPartyList(table, cards, add, bundle));
 
         AccountPartyApi api = RetrofitClient.getClient().create(AccountPartyApi.class);
         Runnable reload = () -> api.getParties("ORGANIZATION").enqueue(new Callback<>() {
             @Override public void onResponse(Call<List<AccountPartyDTO>> call, Response<List<AccountPartyDTO>> response) {
                 Platform.runLater(() -> { if (response.isSuccessful() && response.body() != null)
-                    table.setItems(FXCollections.observableArrayList(response.body())); });
+                    cards.setAll(response.body()); });
             }
             @Override public void onFailure(Call<List<AccountPartyDTO>> call, Throwable throwable) {
                 Platform.runLater(() -> table.setPlaceholder(new Label("Kurumlar yüklenemedi: " + throwable.getMessage())));
@@ -1517,7 +1560,7 @@ public class FinanceController {
             public void onResponse(Call<List<CurrentAccountDTO>> call, Response<List<CurrentAccountDTO>> response) {
                 if (response.isSuccessful() && response.body() != null) {
                     Platform.runLater(() -> {
-                        currentAccountsTable.setItems(FXCollections.observableArrayList(response.body()));
+                        currentAccounts.setAll(response.body());
                     });
                 } else {
                     System.err.println("API call failed: " + response.code() + " - " + response.message());

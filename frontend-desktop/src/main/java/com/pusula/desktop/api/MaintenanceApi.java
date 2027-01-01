@@ -3,7 +3,11 @@ import java.util.List;
 import retrofit2.Call;
 import retrofit2.http.*;
 public interface MaintenanceApi {
-    record Unit(Long id,long revision,Long customerId,String customerName,String customerPhone,String label,String dueDate,Long sourceTicketId,Long bookedTicketId,String status){
+    record Unit(Long id,long revision,Long customerId,String customerName,String customerPhone,String label,String dueDate,Long sourceTicketId,Long bookedTicketId,String status,String notifyOn){
+        public Unit(Long id, long revision, Long customerId, String customerName, String customerPhone,
+                    String label, String dueDate, Long sourceTicketId, Long bookedTicketId, String status) {
+            this(id, revision, customerId, customerName, customerPhone, label, dueDate, sourceTicketId, bookedTicketId, status, null);
+        }
         public String toString(){return label;}
         public String display(){return customerName+" · "+label+" · "+dueDate+" · "+(bookedTicketId!=null?"Randevulu #"+bookedTicketId:"OVERDUE".equals(status)?"Gecikmiş":"UPCOMING".equals(status)?"Aranacak":"Planlandı");}
     }

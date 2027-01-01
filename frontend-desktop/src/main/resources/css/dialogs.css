@@ -144,3 +144,31 @@
     -fx-font-weight: bold;
 }
 .entry-form .add-customer .ikonli-font-icon { -fx-icon-color: -pusula-primary; }
+
+/* Leave room for the service list even on short, high-DPI displays. */
+.customer-card.dialog-root { -fx-padding: 18 22 14; }
+.narrow-ui .customer-card.dialog-root { -fx-padding: 12 16 10; -fx-spacing: 10; }
+.customer-history .table-row-cell .table-cell { -fx-padding: 5 8 5 12; }
+.customer-history .status-badge { -fx-font-size: 12px; -fx-padding: 4 8; }
+.customer-card .workspace-tools.history-filters { -fx-padding: 0; }
+.customer-card .tab-pane > .tab-header-area { -fx-padding: 0 0 8; }
+.customer-card .history-filters .date-picker:invalid-range { -fx-border-color: -pusula-danger; }
+.customer-history .history-number { -fx-text-fill: -pusula-text-muted; -fx-font-size: 12px; }
+.narrow-ui .customer-card .history-filters { -fx-spacing: 6; }
+.narrow-ui .customer-card .history-filters .text-field { -fx-min-height: 34; }
+.narrow-ui .customer-card .history-filters .date-picker { -fx-min-height: 36; }
+.narrow-ui .customer-card .history-filters .date-picker > .text-field { -fx-min-height: 32; }
+
+.customer-card .customer-balance .balance-metric { -fx-font-size: 19px; -fx-font-weight: bold; }
+.customer-card .customer-balance .ticket-summary-card { -fx-padding: 10 14; -fx-pref-width: 340; }
+.narrow-ui .customer-card .customer-balance .ticket-summary-card { -fx-padding: 5 10; }
+.narrow-ui .customer-card .customer-balance .balance-metric { -fx-font-size: 16px; }
+
+.dialog-action-bar .history-quick { -fx-padding: 6 11; -fx-font-size: 13px; }
+.narrow-ui .dialog-action-bar .history-quick { -fx-padding: 5 8; -fx-font-size: 12px; }
+.narrow-ui .customer-card .history-filters .combo-box { -fx-min-height: 36; -fx-pref-width: 150; }
+.adaptive-dialog-shell > .dialog-action-bar .history-actions .button { -fx-min-width: 74; }
+.customer-card .history-filters .button { -fx-min-width: 70; }
+.fixed-customer { -fx-background-color: -pusula-surface-muted; -fx-background-radius: 9; -fx-padding: 8 12; }
+.fixed-customer .ikonli-font-icon { -fx-icon-color: -pusula-text-muted; }
+.narrow-ui .customer-card .tab-pane > .tab-header-area .tab { -fx-padding: 3 8 3 5; }

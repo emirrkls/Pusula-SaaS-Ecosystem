@@ -9,11 +9,16 @@ import com.pusula.desktop.dto.UserDTO;
 import com.pusula.desktop.network.RetrofitClient;
 import com.pusula.desktop.util.AlertHelper;
 import com.pusula.desktop.util.CustomerSearchSupport;
+import com.pusula.desktop.util.ThemeHelper;
 import com.pusula.desktop.util.UTF8Control;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.stage.Modality;
+import javafx.stage.Window;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.stage.Stage;
@@ -21,6 +26,7 @@ import javafx.util.StringConverter;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
+import retrofit2.Retrofit;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -57,7 +63,45 @@ public class TicketDialogController {
     @FXML
     private TextArea technicianPrivateNoteArea;
 
+    @FXML private javafx.scene.layout.VBox equipmentRow;
+    @FXML private ComboBox<CustomerDevice> equipmentBox;
+    @FXML private javafx.scene.layout.HBox customerPicker;
+    @FXML private Label customerIdentity;
+    @FXML private Button saveTicketButton;
+    private final CustomerDTO fixedCustomer;
+    private final Retrofit client;
     private Runnable onSaveSuccess;
+
+    public TicketDialogController() {
+        this(null);
+    }
+
+    TicketDialogController(CustomerDTO customer) {
+        this(customer, RetrofitClient.getClient());
+    }
+
+    TicketDialogController(CustomerDTO customer, Retrofit client) {
+        this.fixedCustomer = customer;
+        this.client = client;
+    }
+
+    static void showNew(Window owner, CustomerDTO customer, List<CustomerDevice> devices,
+                        CustomerDevice selected, Runnable onSaved) throws java.io.IOException {
+        var bundle = ResourceBundle.getBundle("i18n.messages", Locale.forLanguageTag("tr-TR"), new UTF8Control());
+        var loader = new FXMLLoader(TicketDialogController.class.getResource("/view/ticket_dialog.fxml"), bundle);
+        var controller = new TicketDialogController(customer);
+        loader.setControllerFactory(type -> controller);
+        Parent root = loader.load();
+        controller.setDevices(devices, selected);
+        controller.setOnSaveSuccess(onSaved);
+        Stage stage = new Stage();
+        stage.setTitle("Yeni servis işi");
+        stage.setScene(ThemeHelper.createDialogScene(root));
+        ThemeHelper.configureDialogStage(stage, owner, ThemeHelper.DialogProfile.WORKFLOW);
+        stage.initModality(Modality.APPLICATION_MODAL);
+        stage.showAndWait();
+    }
+
     private ObservableList<CustomerDTO> allCustomers;
     private ObservableList<CustomerDTO> filteredCustomers;
     private ResourceBundle bundle;
@@ -74,8 +118,27 @@ public class TicketDialogController {
         filteredCustomers = FXCollections.observableArrayList();
         configureCustomerComboBox();
         configureScheduleControls();
-        loadCustomers();
+        if (fixedCustomer == null) {
+            loadCustomers();
+        } else {
+            // A ticket opened from a card is always tied to that customer's saved ID.
+            customerPicker.setManaged(false);
+            customerPicker.setVisible(false);
+            customerIdentity.setText(CustomerSearchSupport.displayText(fixedCustomer));
+            customerIdentity.setTooltip(new Tooltip(customerIdentity.getText()));
+            customerIdentity.setManaged(true);
+            customerIdentity.setVisible(true);
+        }
         loadTechnicians();
+    }
+
+    void setDevices(List<CustomerDevice> devices, CustomerDevice selected) {
+        if (fixedCustomer == null || devices.isEmpty()) return;
+        equipmentBox.getItems().setAll(CustomerDevice.MISSING);
+        equipmentBox.getItems().addAll(devices);
+        equipmentBox.setValue(selected != null && devices.contains(selected) ? selected : CustomerDevice.MISSING);
+        equipmentRow.setManaged(true);
+        equipmentRow.setVisible(true);
     }
 
     private void configureScheduleControls() {
@@ -97,7 +160,7 @@ public class TicketDialogController {
     }
 
     private void loadTechnicians() {
-        RetrofitClient.getClient().create(UserApi.class).getTechnicians().enqueue(new Callback<>() {
+        client.create(UserApi.class).getTechnicians().enqueue(new Callback<>() {
             @Override public void onResponse(Call<List<UserDTO>> call, Response<List<UserDTO>> response) {
                 if (response.isSuccessful() && response.body() != null) {
                     Platform.runLater(() -> technicianComboBox.setItems(FXCollections.observableArrayList(response.body())));
@@ -160,7 +223,7 @@ public class TicketDialogController {
     }
 
     private void loadCustomers() {
-        CustomerApi api = RetrofitClient.getClient().create(CustomerApi.class);
+        CustomerApi api = client.create(CustomerApi.class);
         api.getAllCustomers().enqueue(new Callback<List<CustomerDTO>>() {
             @Override
             public void onResponse(Call<List<CustomerDTO>> call, Response<List<CustomerDTO>> response) {
@@ -231,7 +294,8 @@ public class TicketDialogController {
 
     @FXML
     private void handleSave() {
-        CustomerDTO selectedCustomer = customerComboBox.getValue();
+        if (saveTicketButton.isDisabled()) return;
+        CustomerDTO selectedCustomer = fixedCustomer != null ? fixedCustomer : customerComboBox.getValue();
         String description = descriptionField.getText();
 
         if (selectedCustomer == null) {
@@ -240,7 +304,7 @@ public class TicketDialogController {
             return;
         }
 
-        if (description.isEmpty()) {
+        if (description.isBlank()) {
             AlertHelper.showAlert(Alert.AlertType.WARNING, descriptionField.getScene().getWindow(),
                     "Eksik Bilgi", "Servis açıklaması zorunludur.");
             return;
@@ -248,6 +312,9 @@ public class TicketDialogController {
 
         ServiceTicketDTO newTicket = new ServiceTicketDTO();
         newTicket.setCustomerId(selectedCustomer.getId());
+        if (fixedCustomer != null && equipmentBox.getValue() != null) {
+            newTicket.setEquipmentId(equipmentBox.getValue().id());
+        }
         newTicket.setDescription(description);
         newTicket.setJobType(jobTypeBox.getValue().name());
         newTicket.setNotes(notesArea.getText());
@@ -268,20 +335,21 @@ public class TicketDialogController {
         UserDTO selectedTechnician = technicianComboBox.getValue();
         if (selectedTechnician != null) newTicket.setAssignedTechnicianId(selectedTechnician.getId());
 
-        ServiceTicketApi api = RetrofitClient.getClient().create(ServiceTicketApi.class);
+        Window owner = saveTicketButton.getScene().getWindow();
+        ServiceTicketApi api = client.create(ServiceTicketApi.class);
+        saveTicketButton.setDisable(true);
         api.createTicket(newTicket).enqueue(new Callback<ServiceTicketDTO>() {
             @Override
             public void onResponse(Call<ServiceTicketDTO> call, Response<ServiceTicketDTO> response) {
                 if (response.isSuccessful()) {
                     Platform.runLater(() -> {
-                        if (onSaveSuccess != null) {
-                            onSaveSuccess.run();
-                        }
                         closeDialog();
+                        if (onSaveSuccess != null) onSaveSuccess.run();
                     });
                 } else {
                     Platform.runLater(() -> {
-                        AlertHelper.showAlert(Alert.AlertType.ERROR, descriptionField.getScene().getWindow(),
+                        saveTicketButton.setDisable(false);
+                        AlertHelper.showAlert(Alert.AlertType.ERROR, owner,
                                 "Hata", "Servis fişi oluşturulamadı: " + response.code());
                     });
                 }
@@ -290,7 +358,8 @@ public class TicketDialogController {
             @Override
             public void onFailure(Call<ServiceTicketDTO> call, Throwable t) {
                 Platform.runLater(() -> {
-                    AlertHelper.showAlert(Alert.AlertType.ERROR, descriptionField.getScene().getWindow(),
+                    saveTicketButton.setDisable(false);
+                    AlertHelper.showAlert(Alert.AlertType.ERROR, owner,
                             "Bağlantı Hatası", "Sunucuya bağlanılamadı: " + t.getMessage());
                 });
             }
@@ -298,7 +367,8 @@ public class TicketDialogController {
     }
 
     private void closeDialog() {
-        Stage stage = (Stage) descriptionField.getScene().getWindow();
-        stage.close();
+        // The action bar stays attached even when the scrollable fields are no longer visible.
+        var scene = saveTicketButton.getScene();
+        if (scene != null && scene.getWindow() instanceof Stage stage) stage.close();
     }
 }

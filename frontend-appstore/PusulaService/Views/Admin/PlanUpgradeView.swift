@@ -8,6 +8,9 @@ struct PlanUpgradeView: View {
     @State private var selectedPlan: PlanTier = .usta
     @State private var billingCycle: SubscriptionBillingCycle = .monthly
     @State private var showAlert = false
+    @State private var confirmTrial = false
+    @State private var startingTrial = false
+    @State private var trialError = false
     @State private var alertMessage = ""
     @State private var planDefinitions: [String: PlanSummaryDTO] = [:]
     @State private var planLoadFailed = false
@@ -30,6 +33,7 @@ struct PlanUpgradeView: View {
                 }
                 .padding(.top, 10)
                 
+                trialCard
                 // Plan cards
                 Picker("billing.cycle", selection: $billingCycle) {
                     ForEach(SubscriptionBillingCycle.allCases, id: \.self) { cycle in
@@ -81,7 +85,7 @@ struct PlanUpgradeView: View {
                             Label("billing.restore", systemImage: "arrow.clockwise")
                         }
                     }
-                    .disabled(storeManager.isRestoring || storeManager.isPurchasing)
+                    .disabled(startingTrial || storeManager.isRestoring || storeManager.isPurchasing)
 
                     Spacer()
 
@@ -99,6 +103,9 @@ struct PlanUpgradeView: View {
         .refreshable {
             guard session.isAdmin else { return }
             async let products: Void = storeManager.loadProducts()
+            if !GuideReadOnlyGate.shared.isActive {
+                trialError = !(await session.refreshSubscriptionContext())
+            }
             await loadPlanDefinitions()
             await products
         }
@@ -109,6 +116,9 @@ struct PlanUpgradeView: View {
                 return
             }
             async let products: Void = storeManager.loadProducts()
+            if !GuideReadOnlyGate.shared.isActive {
+                trialError = !(await session.refreshSubscriptionContext())
+            }
             await loadPlanDefinitions()
             await products
         }
@@ -134,6 +144,57 @@ struct PlanUpgradeView: View {
             Button("billing.ok", role: .cancel) {}
         } message: {
             Text(alertMessage)
+        }
+    }
+
+    @ViewBuilder private var trialCard: some View {
+        if session.canStartPatronTrial || session.trialDaysRemaining != nil ||
+            session.patronTrial?.state == "EXPIRED" || session.patronTrial?.state == "ENDED" || trialError {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Patron denemesi", systemImage: "clock.badge.checkmark")
+                    .font(.headline)
+                if trialError {
+                    Text("Deneme durumu doğrulanamadı.").font(.subheadline)
+                    Button("Yeniden kontrol et") {
+                        Task { trialError = !(await session.refreshSubscriptionContext()) }
+                    }
+                } else if session.canStartPatronTrial {
+                    Text("İşletmeniz için 7 gün ücretsiz. Kart gerekmez, otomatik yenilenmez.")
+                    Button {
+                        confirmTrial = true
+                    } label: {
+                        if startingTrial { ProgressView() } else { Text("7 gün ücretsiz dene") }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(startingTrial || storeManager.isRestoring || storeManager.isPurchasing)
+                    .accessibilityIdentifier("plans.trial.start")
+                    .alert("Deneme şimdi başlasın mı?", isPresented: $confirmTrial) {
+                        Button("Vazgeç", role: .cancel) {}
+                        Button("Başlat") {
+                            guard !startingTrial, session.canStartPatronTrial,
+                                  !storeManager.isRestoring, !storeManager.isPurchasing else { return }
+                            startingTrial = true
+                            Task {
+                                defer { startingTrial = false }
+                                do { try await session.startPatronTrial() }
+                                catch is CancellationError { return }
+                                catch { trialError = true }
+                            }
+                        }
+                    } message: {
+                        Text("İşletmenizin tek deneme hakkı kullanılacak. Abone olmazsanız 7 gün sonra Çırak’a dönersiniz. Kayıtlarınız korunur.")
+                    }
+                } else if let days = session.trialDaysRemaining {
+                    Text("\(days) gün kaldı. Deneme bitince ücret alınmadan Çırak’a dönersiniz. Kayıtlarınız korunur.")
+                } else {
+                    Text("Denemeniz bitti. Çırak paketiyle devam edebilirsiniz.")
+                }
+            }
+            .font(.subheadline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+            .background(PusulaTheme.raisedSurface)
+            .clipShape(RoundedRectangle(cornerRadius: PusulaTheme.radius))
         }
     }
 
@@ -191,7 +252,7 @@ struct PlanUpgradeView: View {
     private func planCard(_ plan: PlanTier) -> some View {
         let isPopular = plan == .usta
         let currentPlan = PlanTier(rawValue: session.planType.uppercased()) ?? .cirak
-        let isCurrentTier = currentPlan == plan
+        let isCurrentTier = currentPlan == plan && session.trialDaysRemaining == nil
         let hasAppStorePurchase = !storeManager.purchasedProductIDs.isEmpty
         let isCurrent = isCurrentTier && (!hasAppStorePurchase || storeManager.isPurchased(plan, billingCycle: billingCycle))
         let isAvailable = plan == .cirak || (!planLoadFailed && !isLoadingPlanDefinitions && planDefinitions[plan.rawValue] != nil
@@ -302,7 +363,7 @@ struct PlanUpgradeView: View {
                 .background(plan.color)
                 .foregroundColor(.white)
                 .clipShape(RoundedRectangle(cornerRadius: PusulaTheme.radius))
-                .disabled(storeManager.isPurchasing || storeManager.isRestoring || !session.isAdmin || !isAvailable)
+                .disabled(startingTrial || storeManager.isPurchasing || storeManager.isRestoring || !session.isAdmin || !isAvailable)
             }
         }
         .accessibilityIdentifier("plans.card.\(plan.rawValue)")
@@ -329,6 +390,7 @@ struct PlanUpgradeView: View {
     }
 
     private func actionTitle(from current: PlanTier, to target: PlanTier) -> String {
+        if session.trialDaysRemaining != nil { return "Abone ol · " + target.displayName }
         if target == current {
             return String(localized: billingCycle == .monthly ? "billing.switch_monthly" : "billing.switch_yearly")
         }

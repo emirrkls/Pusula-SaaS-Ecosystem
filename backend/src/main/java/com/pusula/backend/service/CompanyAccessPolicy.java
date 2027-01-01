@@ -9,6 +9,10 @@ import java.time.temporal.ChronoUnit;
 public final class CompanyAccessPolicy {
     private CompanyAccessPolicy() {}
 
+    public static PlanType effectivePlan(Company company) {
+        return PatronTrialPolicy.active(company, java.time.Instant.now()) ? PlanType.PATRON : company.getPlanType();
+    }
+
     public static void initializeFreePlan(Company company) {
         company.setPlanType(PlanType.CIRAK);
         company.setSubscriptionStatus("ACTIVE");
@@ -31,6 +35,10 @@ public final class CompanyAccessPolicy {
     }
 
     public static Integer trialDaysRemaining(Company company) {
+        java.time.Instant now = java.time.Instant.now();
+        if (PatronTrialPolicy.active(company, now)) {
+            return PatronTrialPolicy.days(company.getPatronTrial(), now);
+        }
         if (company == null || company.getPlanType() == PlanType.CIRAK
                 || !"TRIAL".equals(company.getSubscriptionStatus()) || company.getTrialEndsAt() == null) return null;
         return Math.max(0, (int) ChronoUnit.DAYS.between(LocalDateTime.now(), company.getTrialEndsAt()));

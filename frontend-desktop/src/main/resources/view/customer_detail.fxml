@@ -1,88 +1,153 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.Insets?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<VBox fx:controller="com.pusula.desktop.controller.CustomerDetailController"
-      prefHeight="600.0" prefWidth="800.0" spacing="20.0" styleClass="dialog-root"
-      xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
-   <padding>
-      <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
-   </padding>
-   <children>
-      <Label styleClass="dialog-title" text="%customer.details.title">
-         <graphic><StackPane styleClass="form-heading-icon"><FontIcon iconLiteral="mdi2a-account-outline"/></StackPane></graphic>
-      </Label>
-      <HBox spacing="20.0">
-         <VBox spacing="10.0" HBox.hgrow="ALWAYS">
-            <Label styleClass="field-label" text="%customer.name" />
-            <TextField fx:id="nameField" />
-         </VBox>
-         <VBox spacing="10.0" HBox.hgrow="ALWAYS">
-            <Label styleClass="field-label" text="%customer.phone" />
-            <HBox alignment="CENTER_LEFT" spacing="5">
-               <TextField fx:id="phoneField" HBox.hgrow="ALWAYS" />
-               <Button fx:id="btnWhatsApp" mnemonicParsing="false" onAction="#handleWhatsAppClick"
+<!-- Each tab owns its viewport. The history table must not be nested in the form scroller. -->
+<BorderPane fx:controller="com.pusula.desktop.controller.CustomerDetailController"
+            prefWidth="1060" prefHeight="690" styleClass="dialog-container, adaptive-dialog-shell"
+            xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1">
+   <center>
+      <VBox minWidth="0" minHeight="0" styleClass="dialog-root, customer-card">
+         <HBox alignment="CENTER_LEFT" spacing="12">
+            <StackPane styleClass="form-heading-icon">
+               <FontIcon iconLiteral="mdi2a-account-outline" iconSize="23"/>
+            </StackPane>
+            <Label styleClass="dialog-title" text="%customer.details.title"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="btnWarrantyTracker" onAction="#openWarrantyTracker" styleClass="btn-secondary" text="Garanti takibi">
+               <graphic><FontIcon iconLiteral="mdi2s-shield-check-outline" iconSize="17"/></graphic>
+            </Button>
+            <Button fx:id="btnRetailSales" onAction="#openRetailSales" styleClass="btn-secondary" text="Satış">
+               <graphic><FontIcon iconLiteral="mdi2c-cart-outline" iconSize="17"/></graphic>
+            </Button>
+            <Button fx:id="newTicket" onAction="#createCustomerTicket" styleClass="btn-primary" text="Yeni servis"
+                    visible="false" managed="false">
+               <graphic><FontIcon iconLiteral="mdi2p-plus" iconSize="17"/></graphic>
+            </Button>
+         </HBox>
+
+         <GridPane hgap="14" vgap="5">
+            <columnConstraints>
+               <ColumnConstraints percentWidth="28"/>
+               <ColumnConstraints percentWidth="33"/>
+               <ColumnConstraints percentWidth="39"/>
+            </columnConstraints>
+            <Label styleClass="field-label" text="%customer.name"/>
+            <Label styleClass="field-label" text="%customer.phone" GridPane.columnIndex="1"/>
+            <Label styleClass="field-label" text="%customer.address" GridPane.columnIndex="2"/>
+            <TextField fx:id="nameField" minWidth="0" accessibleText="%customer.name" GridPane.rowIndex="1"/>
+            <HBox spacing="6" alignment="CENTER_LEFT" minWidth="0" GridPane.rowIndex="1" GridPane.columnIndex="1">
+               <TextField fx:id="phoneField" minWidth="0" accessibleText="%customer.phone" HBox.hgrow="ALWAYS"/>
+               <Button fx:id="btnWhatsApp" onAction="#handleWhatsAppClick" accessibleText="WhatsApp"
                        styleClass="btn-whatsapp, btn-whatsapp-icon"/>
             </HBox>
-         </VBox>
-      </HBox>
-      <VBox spacing="10.0">
-         <Label styleClass="field-label" text="%customer.address" />
-         <TextField fx:id="addressField" />
+            <TextField fx:id="addressField" minWidth="0" accessibleText="%customer.address"
+                       GridPane.rowIndex="1" GridPane.columnIndex="2"/>
+         </GridPane>
+
+         <TabPane fx:id="detailTabs" minHeight="0" minWidth="0" VBox.vgrow="ALWAYS" tabClosingPolicy="UNAVAILABLE">
+            <Tab fx:id="historyTab" text="%customer.history.title">
+               <graphic><FontIcon iconLiteral="mdi2h-history" iconSize="18"/></graphic>
+               <VBox minHeight="0" minWidth="0" spacing="8">
+                  <HBox alignment="CENTER_LEFT" spacing="10" styleClass="workspace-tools, history-filters">
+                     <StackPane alignment="CENTER_LEFT" minWidth="95" prefWidth="110" HBox.hgrow="ALWAYS" styleClass="workspace-search">
+                        <TextField fx:id="historySearch" minWidth="0" promptText="Fiş no, sorun, teknisyen veya durum ara"
+                                   accessibleText="Servis geçmişinde ara">
+                           <tooltip><Tooltip text="Fiş numarası, sorun, teknisyen veya durumla arayın."/></tooltip>
+                        </TextField>
+                        <FontIcon iconLiteral="mdi2m-magnify" iconSize="19" mouseTransparent="true"/>
+                     </StackPane>
+                     <ComboBox fx:id="historyDevice" prefWidth="174" minWidth="150" visible="false" managed="false"
+                               accessibleText="Cihaza göre filtrele" promptText="Tüm cihazlar"/>
+                     <HBox spacing="6" alignment="CENTER_LEFT" styleClass="date-range-group">
+                        <DatePicker fx:id="historyStart" prefWidth="150" minWidth="138" promptText="Başlangıç"
+                                    accessibleText="%filter.start_date">
+                           <tooltip><Tooltip text="Başlangıç tarihi (dahil)"/></tooltip>
+                        </DatePicker>
+                        <Label text="–" styleClass="date-range-separator"/>
+                        <DatePicker fx:id="historyEnd" prefWidth="150" minWidth="138" promptText="Bitiş"
+                                    accessibleText="%filter.end_date">
+                           <tooltip><Tooltip text="Bitiş tarihi (dahil)"/></tooltip>
+                        </DatePicker>
+                     </HBox>
+                     <Button fx:id="clearHistoryFilters" minWidth="-Infinity" text="%btn.clear" onAction="#clearHistoryFilters"
+                             accessibleText="Geçmiş filtrelerini temizle" styleClass="btn-secondary"/>
+                  </HBox>
+                  <TableView fx:id="historyTable" minHeight="0" minWidth="0" VBox.vgrow="ALWAYS"
+                             accessibleText="%customer.history.title" styleClass="premium-table, bordered-table, customer-history">
+                     <columns>
+                        <TableColumn fx:id="colDate" minWidth="105" prefWidth="120" maxWidth="146" text="%table.date"/>
+                        <TableColumn fx:id="colIssue" minWidth="146" prefWidth="305" text="Fiş / Sorun"/>
+                        <TableColumn fx:id="colDevice" minWidth="104" prefWidth="150" text="Cihaz" visible="false"/>
+                        <TableColumn fx:id="colStatus" minWidth="118" prefWidth="136" maxWidth="176" text="%table.status"/>
+                        <TableColumn fx:id="colTechnician" minWidth="112" prefWidth="164" maxWidth="230" text="%table.technician"/>
+                        <TableColumn fx:id="colHistoryActions" minWidth="74" prefWidth="80" maxWidth="102"
+                                     sortable="false" text="%common.detail"/>
+                     </columns>
+                     <columnResizePolicy><TableView fx:constant="UNCONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                  </TableView>
+               </VBox>
+            </Tab>
+            <Tab text="Garantiler">
+               <graphic><FontIcon iconLiteral="mdi2s-shield-check-outline" iconSize="17"/></graphic>
+               <ScrollPane fitToWidth="true" styleClass="scroll-pane-transparent">
+                  <VBox fx:id="warrantyPane" spacing="12" styleClass="form-card"/>
+               </ScrollPane>
+            </Tab>
+            <Tab fx:id="maintenanceTab" text="Bakım">
+               <graphic><FontIcon iconLiteral="mdi2c-calendar-clock" iconSize="17"/></graphic>
+            </Tab>
+            <Tab fx:id="balanceTab" text="Cari özet">
+               <graphic><FontIcon iconLiteral="mdi2w-wallet-outline" iconSize="17"/></graphic>
+            </Tab>
+            <Tab fx:id="consentTab" text="WhatsApp izni">
+               <graphic><FontIcon iconLiteral="mdi2w-whatsapp" iconSize="17"/></graphic>
+               <ScrollPane fitToWidth="true" styleClass="scroll-pane-transparent">
+                  <VBox fx:id="whatsappConsentPane" spacing="10.0" styleClass="form-card">
+                     <VBox spacing="5.0">
+                        <HBox alignment="CENTER_LEFT" spacing="10.0">
+                           <Label styleClass="section-heading" text="%customer.whatsapp_consent.title" />
+                           <Label fx:id="whatsappConsentStatusLabel" styleClass="status-badge" />
+                           <ProgressIndicator fx:id="whatsappConsentProgress" maxHeight="18.0" maxWidth="18.0"
+                                              managed="false" visible="false" />
+                        </HBox>
+                        <Label styleClass="section-caption" text="%customer.whatsapp_consent.caption" wrapText="true" />
+                        <Label fx:id="whatsappConsentDetailLabel" styleClass="section-caption" wrapText="true" />
+                     </VBox>
+                     <FlowPane alignment="CENTER_LEFT" hgap="10.0" vgap="8.0">
+                        <ComboBox fx:id="whatsappConsentSourceCombo" minWidth="190.0"
+                                  promptText="%customer.whatsapp_consent.source_prompt" />
+                        <Button fx:id="btnGrantWhatsAppConsent" mnemonicParsing="false"
+                                onAction="#handleGrantWhatsAppConsent" styleClass="button-primary"
+                                text="%customer.whatsapp_consent.grant" />
+                        <Button fx:id="btnRevokeWhatsAppConsent" mnemonicParsing="false"
+                                onAction="#handleRevokeWhatsAppConsent" styleClass="button-secondary"
+                                text="%customer.whatsapp_consent.revoke" />
+                     </FlowPane>
+                  </VBox>
+               </ScrollPane>
+            </Tab>
+         </TabPane>
       </VBox>
-      <Button fx:id="btnRetailSales" onAction="#openRetailSales" text="Satış" />
-      <Button fx:id="btnWarrantyTracker" onAction="#openWarrantyTracker" text="Garanti takibi" />
-      <VBox fx:id="warrantyPane" spacing="6" styleClass="form-card"/>
-      <VBox fx:id="whatsappConsentPane" spacing="10.0" styleClass="form-card">
-         <VBox spacing="5.0">
-            <HBox alignment="CENTER_LEFT" spacing="10.0">
-               <Label styleClass="section-heading" text="%customer.whatsapp_consent.title" />
-               <Label fx:id="whatsappConsentStatusLabel" styleClass="status-badge" />
-               <ProgressIndicator fx:id="whatsappConsentProgress" maxHeight="18.0" maxWidth="18.0"
-                                  managed="false" visible="false" />
-            </HBox>
-            <Label styleClass="section-caption" text="%customer.whatsapp_consent.caption" wrapText="true" />
-            <Label fx:id="whatsappConsentDetailLabel" styleClass="section-caption" wrapText="true" />
-         </VBox>
-         <FlowPane alignment="CENTER_LEFT" hgap="10.0" vgap="8.0">
-            <ComboBox fx:id="whatsappConsentSourceCombo" minWidth="190.0"
-                      promptText="%customer.whatsapp_consent.source_prompt" />
-            <Button fx:id="btnGrantWhatsAppConsent" mnemonicParsing="false"
-                    onAction="#handleGrantWhatsAppConsent" styleClass="button-primary"
-                    text="%customer.whatsapp_consent.grant" />
-            <Button fx:id="btnRevokeWhatsAppConsent" mnemonicParsing="false"
-                    onAction="#handleRevokeWhatsAppConsent" styleClass="button-secondary"
-                    text="%customer.whatsapp_consent.revoke" />
-         </FlowPane>
-      </VBox>
-      <HBox alignment="CENTER_RIGHT" spacing="10.0" styleClass="dialog-action-bar">
-         <Button cancelButton="true" mnemonicParsing="false" onAction="#handleCancel" styleClass="btn-secondary" text="%btn.cancel" />
-         <Button mnemonicParsing="false" onAction="#handleSave" styleClass="btn-success" text="%btn.save" />
+   </center>
+   <bottom>
+      <HBox spacing="10" alignment="CENTER_RIGHT" styleClass="dialog-action-bar">
+         <HBox fx:id="historyActions" alignment="CENTER_LEFT" spacing="8" minWidth="0" styleClass="history-actions"
+               visible="${historyTab.selected}" managed="${historyTab.selected}">
+            <Button fx:id="weekRange" text="Son 7 gün" styleClass="btn-secondary, history-quick"/>
+            <Button fx:id="monthRange" text="Son 30 gün" styleClass="btn-secondary, history-quick"/>
+            <Button fx:id="yearRange" text="Bu yıl" styleClass="btn-secondary, history-quick"/>
+            <Button fx:id="historyPdf" text="PDF" onAction="#exportHistory" styleClass="btn-secondary"
+                    accessibleText="Servis geçmişini PDF olarak kaydet">
+               <graphic><FontIcon iconLiteral="mdi2f-file-pdf-box" iconSize="18"/></graphic>
+               <tooltip><Tooltip text="Listedeki servis kayıtlarını PDF olarak kaydet"/></tooltip>
+            </Button>
+         </HBox>
+         <Region HBox.hgrow="ALWAYS"/>
+         <Button cancelButton="true" onAction="#handleCancel" styleClass="btn-secondary" text="%btn.cancel"/>
+         <Button onAction="#handleSave" styleClass="btn-success" text="%btn.save"/>
       </HBox>
-      <HBox alignment="CENTER_LEFT" spacing="10.0">
-         <VBox.margin>
-            <Insets top="10.0" />
-         </VBox.margin>
-         <children>
-            <Label styleClass="section-title" text="%customer.history.title" />
-            <Label styleClass="section-caption" text="%customer.history.hint" />
-         </children>
-      </HBox>
-      <TableView fx:id="historyTable" prefHeight="200.0" styleClass="premium-table" VBox.vgrow="ALWAYS">
-        <placeholder><Label styleClass="empty-state" text="Henüz servis kaydı yok."/></placeholder>
-        <columns>
-          <TableColumn fx:id="colDate" prefWidth="100.0" text="%table.date" />
-          <TableColumn fx:id="colIssue" prefWidth="200.0" text="%table.issue" />
-          <TableColumn fx:id="colStatus" prefWidth="100.0" text="%table.status" />
-          <TableColumn fx:id="colTechnician" prefWidth="150.0" text="%table.technician" />
-          <TableColumn fx:id="colHistoryActions" minWidth="82.0" prefWidth="90.0" text="%common.detail" />
-        </columns>
-         <columnResizePolicy>
-            <TableView fx:constant="UNCONSTRAINED_RESIZE_POLICY" />
-         </columnResizePolicy>
-      </TableView>
-   </children>
-</VBox>
+   </bottom>
+</BorderPane>

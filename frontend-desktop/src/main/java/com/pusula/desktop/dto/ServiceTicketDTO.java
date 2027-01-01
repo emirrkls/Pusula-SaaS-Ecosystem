@@ -11,7 +11,8 @@ public class ServiceTicketDTO {
     public void setJobType(String value){jobType=value;}
     public String getJobType(){return jobType;}
     public String getNextMaintenanceDate(){return nextMaintenanceDate;}
-    public Long getEquipmentId(){return equipmentId;}
+    public Long getEquipmentId() { return equipmentId; }
+    public void setEquipmentId(Long value) { equipmentId = value; }
     public Integer getMaintenanceLeadDays(){return maintenanceLeadDays;}
     private Long id;
     private Long companyId;

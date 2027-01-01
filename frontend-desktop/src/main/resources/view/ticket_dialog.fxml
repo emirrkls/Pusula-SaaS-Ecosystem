@@ -17,16 +17,26 @@
             <Region HBox.hgrow="ALWAYS"/>
             <Label styleClass="form-hint" text="* Zorunlu alan"/>
          </HBox>
-         <VBox spacing="6">
-            <Label styleClass="field-label" text="Müşteri *"/>
-            <HBox spacing="10" alignment="CENTER_LEFT">
-               <ComboBox fx:id="customerComboBox" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"
-                         accessibleText="Müşteri" promptText="Ad veya telefon numarasıyla arayın"/>
-               <Button onAction="#handleAddCustomer" styleClass="btn-secondary, add-customer" text="Yeni müşteri">
-                  <graphic><FontIcon iconLiteral="mdi2p-plus" iconSize="18"/></graphic>
-               </Button>
-            </HBox>
-         </VBox>
+         <HBox spacing="14">
+            <VBox minWidth="0" HBox.hgrow="ALWAYS" spacing="6">
+               <Label styleClass="field-label" text="Müşteri *"/>
+               <HBox fx:id="customerPicker" spacing="10" alignment="CENTER_LEFT">
+                  <ComboBox fx:id="customerComboBox" minWidth="0" maxWidth="Infinity" HBox.hgrow="ALWAYS"
+                            accessibleText="Müşteri" promptText="Ad veya telefon numarasıyla arayın"/>
+                  <Button onAction="#handleAddCustomer" styleClass="btn-secondary, add-customer" text="Yeni müşteri">
+                     <graphic><FontIcon iconLiteral="mdi2p-plus" iconSize="18"/></graphic>
+                  </Button>
+               </HBox>
+               <Label fx:id="customerIdentity" minWidth="0" maxWidth="Infinity" minHeight="40" graphicTextGap="8"
+                      styleClass="fixed-customer" managed="false" visible="false">
+                  <graphic><FontIcon iconLiteral="mdi2l-lock-outline" iconSize="16"/></graphic>
+               </Label>
+            </VBox>
+            <VBox fx:id="equipmentRow" minWidth="165" prefWidth="250" spacing="6" managed="false" visible="false">
+               <Label styleClass="field-label" text="Müşteri cihazı"/>
+               <ComboBox fx:id="equipmentBox" minWidth="0" maxWidth="Infinity" accessibleText="Müşteri cihazı"/>
+            </VBox>
+         </HBox>
          <HBox spacing="14">
             <VBox spacing="6" prefWidth="180">
                <Label styleClass="field-label" text="İş türü"/>
@@ -79,7 +89,7 @@
          </GridPane>
          <HBox alignment="CENTER_RIGHT" spacing="10" styleClass="dialog-action-bar">
             <Button cancelButton="true" onAction="#handleCancel" styleClass="btn-secondary" text="%button.cancel"/>
-            <Button defaultButton="true" onAction="#handleSave" styleClass="btn-success" text="Servis işi oluştur"/>
+            <Button fx:id="saveTicketButton" defaultButton="true" onAction="#handleSave" styleClass="btn-success" text="Servis işi oluştur"/>
          </HBox>
       </VBox>
    </content>

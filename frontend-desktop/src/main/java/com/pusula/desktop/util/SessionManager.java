@@ -51,6 +51,14 @@ public class SessionManager {
         return userRole;
     }
 
+    public static synchronized boolean applyAccess(long revision, com.pusula.desktop.dto.AccessContext context) {
+        if (authToken == null || supportRevision != revision || context == null
+                || context.planType() == null || context.features() == null) return false;
+        features = Map.copyOf(context.features());
+        planType = context.planType();
+        return true;
+    }
+
     public static String getPlanType() {
         return planType;
     }
