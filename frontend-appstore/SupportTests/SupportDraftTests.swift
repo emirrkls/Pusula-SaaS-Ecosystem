@@ -2,6 +2,20 @@ import XCTest
 @testable import PusulaSupport
 
 final class SupportDraftTests: XCTestCase {
+    func testConversationPollPreservesHistoryAndReceiptsOnlyIncludeVisibleReplies() {
+        let ticket=SupportTicketDTO(id:7,number:"DST-7",subject:"Soru",category:"QUESTION",status:"NEW",
+            priority:"NORMAL",platform:"IOS",appVersion:"1",updatedAt:"",unread:true)
+        func message(_ id:Int)->SupportMessageDTO {
+            SupportMessageDTO(id:id,body:"Yanıt",staff:id != 2,internalNote:id == 3,createdAt:"",attachments:[])
+        }
+        let old=SupportDetailDTO(ticket:ticket,messages:[message(1),message(2)],nextBefore:1)
+        let page=SupportDetailDTO(ticket:ticket,messages:[message(2),message(3),message(4)],nextBefore:2)
+        let merged=old.mergingLatest(page)
+        XCTAssertEqual(merged.messages.map{$0.id},[1,2,3,4])
+        XCTAssertEqual(merged.nextBefore,1)
+        XCTAssertEqual(merged.pendingReceipts(excluding:[1]),[4])
+        XCTAssertEqual(merged.pendingReceipts(excluding:[1,4]),[])
+    }
     func testDisplayDatesRespectOffsetsNaiveBusinessTimeAndInvalidInput() {
         let expected=SupportPresentation.displayDate("2026-10-17T16:20:00Z")
         XCTAssertEqual(expected,SupportPresentation.displayDate("2026-10-17T19:20:00+03:00"))

@@ -12,7 +12,7 @@ import Foundation
 #endif
     }
     private let scenario=ProcessInfo.processInfo.environment["PUSULA_SUPPORT_FIXTURE"] ?? "normal"
-    enum Entry: String { case direct, admin, technician }
+    enum Entry: String { case direct, admin, technician, notification }
     var entry: Entry { Entry(rawValue: ProcessInfo.processInfo.environment["PUSULA_SUPPORT_ENTRY"] ?? "direct") ?? .direct }
     var settingsLoadFails: Bool { scenario == "settings-load-failure" }
     let resetDraft=ProcessInfo.processInfo.environment["PUSULA_SUPPORT_RESET_DRAFT"] == "1"
@@ -48,6 +48,12 @@ import Foundation
             switch fixture.entry {
             case .admin: SettingsView(supportFlowFixture:fixture)
             case .technician: ProfileView(supportFlowFixture:fixture)
+            case .notification:
+                if case let .support(route)? = PushNavigationDestination.parse([
+                    "type":"SUPPORT_REPLY","companyId":12,"recipientId":26,"supportTicketId":1
+                ]) {
+                    SupportCenterView(initialID:route.id,flowFixture:fixture)
+                }
             case .direct: SupportCenterView(flowFixture:fixture)
             }
         }

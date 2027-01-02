@@ -12,8 +12,17 @@ enum SupportService {
         if let id = draft.ticketId { return try await NetworkManager.shared.request(.POST,path:"/api/support/tickets/\(id)/messages",body:SupportReplyRequest(draft),authTokenOverride:token) }
         return try await NetworkManager.shared.request(.POST,path:"/api/support/tickets",body:SupportCreateRequest(draft),authTokenOverride:token)
     }
-    static func markRead(id: Int, token: String) async throws {
-        let _: EmptyResponse = try await NetworkManager.shared.request(.PATCH,path:"/api/support/tickets/\(id)/read",authTokenOverride:token)
+    static func alerts(token:String) async throws -> [SupportAlertDTO] {
+        try await NetworkManager.shared.request(.GET,path:"/api/support/alerts",authTokenOverride:token)
+    }
+    static func latest(id:Int,token:String) async throws -> Int? {
+        let result:[String:Int]=try await NetworkManager.shared.request(.GET,path:"/api/support/tickets/\(id)/latest",authTokenOverride:token)
+        return result["id"]
+    }
+    static func markRead(id:Int,ids:[Int],token:String) async throws {
+        guard !ids.isEmpty else{return}
+        let query=ids.map {String($0)}.joined(separator:",")
+        let _: EmptyResponse = try await NetworkManager.shared.request(.PATCH,path:"/api/support/tickets/\(id)/read?messageIds=\(query)",authTokenOverride:token)
     }
     // Only for partitioning protected local drafts. Never used as authorization or displayed.
     static func accountKey(_ token: String, company: Int) -> String? {

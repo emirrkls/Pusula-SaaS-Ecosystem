@@ -40,6 +40,7 @@ class SupportPostgresIntegrationTest extends SupportServiceIntegrationTest {
             // Only the five newly introduced tables in this task's empty, isolated test database.
             sql.execute("DROP TABLE support_mail_outbox,support_attachments,support_events,support_messages,support_tickets");
             ScriptUtils.executeSqlScript(connection,new ClassPathResource("db/migration/V49__support_center.sql"));
+            ScriptUtils.executeSqlScript(connection,new ClassPathResource("db/migration/V60__support_reply_receipts.sql"));
             try(var rows=sql.executeQuery("SELECT count(*) FROM pg_indexes WHERE schemaname='public' AND indexname='ix_support_mail_due'")){assertTrue(rows.next());assertEquals(1,rows.getInt(1));}
         }
     }

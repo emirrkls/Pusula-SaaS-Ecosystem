@@ -3,10 +3,17 @@ import CoreFoundation
 
 /// Only value types cross from the notification callback to the UI actor.
 enum PushNavigationDestination: Equatable, Sendable {
+    case support(SupportRoute)
     case ticket(Int)
     case network(referenceType: String, referenceId: Int)
 
     static func parse(_ userInfo: [AnyHashable: Any]) -> Self? {
+        if userInfo["type"] as? String == "SUPPORT_REPLY" || userInfo["supportTicketId"] != nil {
+            guard let id=positiveID(userInfo["supportTicketId"]),
+                  let recipient=positiveID(userInfo["recipientId"]),
+                  let company=positiveID(userInfo["companyId"]) else { return nil }
+            return .support(SupportRoute(id:id,recipient:recipient,company:company))
+        }
         if let reference = userInfo["referenceType"] as? String,
            reference.hasPrefix("NETWORK_") {
             guard let id = positiveID(userInfo["referenceId"]) else { return nil }
@@ -31,6 +38,22 @@ enum PushNavigationDestination: Equatable, Sendable {
         }
         guard let id, id > 0 else { return nil }
         return id
+    }
+}
+
+struct SupportRoute: Equatable, Identifiable, Sendable {
+    let id:Int
+    let recipient:Int
+    let company:Int
+    func matches(companyId:Int?,token:String?)->Bool {
+        guard company==companyId, let token else{return false}
+        let parts=token.split(separator:".")
+        guard parts.count==3 else{return false}
+        var middle=String(parts[1]).replacingOccurrences(of:"-",with:"+").replacingOccurrences(of:"_",with:"/")
+        while middle.count % 4 != 0 { middle += "=" }
+        guard let bytes=Data(base64Encoded:middle),
+              let payload=try? JSONSerialization.jsonObject(with:bytes) as? [String:Any] else{return false}
+        return (payload["userId"] as? Int)==recipient
     }
 }
 

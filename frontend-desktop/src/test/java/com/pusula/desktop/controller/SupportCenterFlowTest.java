@@ -28,6 +28,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class SupportCenterFlowTest {
     @TempDir Path drafts;
     private HttpServer server;
+    private volatile boolean focused;
+    private final List<String> receipts=new CopyOnWriteArrayList<>();
+    private final AtomicInteger latest=new AtomicInteger(20);
     private final AtomicInteger lists=new AtomicInteger();
     private final List<String> keys=new CopyOnWriteArrayList<>();
     private final Set<String> committed=ConcurrentHashMap.newKeySet();
@@ -44,6 +47,9 @@ class SupportCenterFlowTest {
         server.createContext("/api/",exchange->{
             String path=exchange.getRequestURI().getPath();int status=200;String response;
             if(path.endsWith("support-contact"))response="{\"enabled\":true,\"email\":\"support@example.invalid\"}";
+            else if(path.endsWith("/tickets/7/latest"))response="{\"id\":"+latest.get()+"}";
+            else if(path.endsWith("/tickets/7/read")){receipts.add(exchange.getRequestURI().getQuery());response="{}";}
+            else if(path.endsWith("/tickets/7"))response="{\"ticket\":"+TICKET+",\"messages\":[{\"id\":"+latest.get()+",\"body\":\"Yanıt "+latest.get()+"\",\"staff\":true,\"attachments\":[]}]}";
             else if("POST".equals(exchange.getRequestMethod())){
                 var request=new Gson().fromJson(new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8),Map.class);
                 String key=String.valueOf(request.get("clientKey"));keys.add(key);committed.add(key);
@@ -58,10 +64,25 @@ class SupportCenterFlowTest {
         SessionManager.setSession("synthetic-support-token","qa-local","TECHNICIAN",0L);
     }
     @AfterEach void stopServer(){server.stop(0);SessionManager.clearSession();}
-    private SupportCenterView view() throws Exception {
+    private SupportCenterView view() throws Exception {return view(null);}
+    private SupportCenterView view(Long target) throws Exception {
         SupportApi api=new Retrofit.Builder().baseUrl("http://127.0.0.1:"+server.getAddress().getPort()+"/")
                 .addConverterFactory(GsonConverterFactory.create()).build().create(SupportApi.class);
-        return fx(()->{var view=new SupportCenterView(api,new SupportDraftStore(drafts));new Scene(view,800,700);view.resize(800,700);view.applyCss();view.layout();return view;});
+        return fx(()->{var view=new SupportCenterView(api,new SupportDraftStore(drafts),target,()->{}){ @Override boolean windowFocused(){return focused;} };new Scene(view,800,700);view.resize(800,700);view.applyCss();view.layout();return view;});
+    }
+    @Test void directOpenAndAutomaticRefreshDoNotReadWhileHiddenOrReplaceDraft() throws Exception {
+        var view=view(7L);
+        waitFor(()->hasButton(view,"Yanıtla / yeniden aç"));
+        assertTrue(receipts.isEmpty());assertEquals(0,lists.get());
+        focused=true;
+        fx(()->{view.checkConversation();return null;});
+        waitFor(()->receipts.contains("messageIds=20"));
+        fx(()->{button(view,"Yanıtla / yeniden aç").fire();((TextArea)view.lookup("#support-body")).setText("Taslak");return null;});
+        latest.set(21);
+        waitFor(()->{view.checkConversation();return receipts.contains("messageIds=21");});
+        assertEquals("Taslak",fx(()->((TextArea)view.lookup("#support-body")).getText()));
+        assertEquals(2,receipts.size());
+        fx(()->{view.getScene().setRoot(new javafx.scene.layout.Pane());return null;});
     }
     @Test void retryPreservesSubmissionKeyAndProtectedDraft() throws Exception {
         var view=view();waitFor(()->hasButton(view,"Yeni talep")&&!button(view,"Yeni talep").isDisabled());

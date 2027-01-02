@@ -70,6 +70,12 @@ struct AdminDashboardView: View {
         }
         .refreshable { await loadData() }
         .task { await loadData(); await loadUnreadCount() }
+        .task(id:navigation.isSceneActive) {
+            while navigation.isSceneActive && !Task.isCancelled && !guideTourMode {
+                do { try await Task.sleep(for:.seconds(30)) } catch { return }
+                await loadUnreadCount()
+            }
+        }
         .overlay {
             if isLoading {
                 ZStack {

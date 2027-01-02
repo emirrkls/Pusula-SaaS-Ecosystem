@@ -192,6 +192,7 @@ public class MainDashboardController {
 
     private Timeline notificationRefreshTimer;
     private Timeline supportRefreshTimer;
+    private Runnable refreshSupport=()->{};
     private boolean sidebarCollapsed;
 
     // Load saved theme preference
@@ -333,12 +334,17 @@ public class MainDashboardController {
             public void onResponse(retrofit2.Call<com.pusula.desktop.support.SupportModels.Contact> call,retrofit2.Response<com.pusula.desktop.support.SupportModels.Contact> response) {
                 if(!response.isSuccessful()||response.body()==null||!response.body().enabled())return;
                 javafx.application.Platform.runLater(()->{if(capturedRevision!=SessionManager.getSupportRevision())return;
-                    Runnable refresh=()->{if(navSupport.getScene()==null||navSupport.getScene().getWindow()==null||!navSupport.getScene().getWindow().isFocused())return;
+                    refreshSupport=()->{if(navSupport.getScene()==null||navSupport.getScene().getWindow()==null||!navSupport.getScene().getWindow().isFocused())return;
                         api.unread("Bearer "+capturedToken).enqueue(new retrofit2.Callback<>(){
-                            public void onResponse(retrofit2.Call<java.util.Map<String,Long>> c,retrofit2.Response<java.util.Map<String,Long>> r){if(r.isSuccessful()&&r.body()!=null)javafx.application.Platform.runLater(()->{if(capturedRevision==SessionManager.getSupportRevision()){long count=r.body().getOrDefault("count",0L);navSupport.setText("Yardım ve Destek"+(count>0?" ("+count+")":""));}});}
+                            public void onResponse(retrofit2.Call<java.util.Map<String,Long>> c,retrofit2.Response<java.util.Map<String,Long>> r){if(r.isSuccessful()&&r.body()!=null)javafx.application.Platform.runLater(()->{if(capturedRevision==SessionManager.getSupportRevision()){long count=r.body().getOrDefault("count",0L);if(SessionManager.isTechnician()){
+                                btnNotifications.setGraphic(FontIcon.of(MaterialDesignB.BELL_OUTLINE,20));
+                                btnNotifications.setVisible(true);btnNotifications.setManaged(true);
+                                notificationBadge.setVisible(count>0);notificationBadge.setManaged(count>0);notificationBadge.setText(String.valueOf(count));
+                            }
+                            navSupport.setText("Yardım ve Destek"+(count>0?" ("+count+")":""));}});}
                             public void onFailure(retrofit2.Call<java.util.Map<String,Long>> c,Throwable error){}
                         });};
-                    refresh.run();supportRefreshTimer=new Timeline(new KeyFrame(Duration.seconds(60),e->refresh.run()));supportRefreshTimer.setCycleCount(Timeline.INDEFINITE);supportRefreshTimer.play();
+                    refreshSupport.run();supportRefreshTimer=new Timeline(new KeyFrame(Duration.seconds(30),e->refreshSupport.run()));supportRefreshTimer.setCycleCount(Timeline.INDEFINITE);supportRefreshTimer.play();
                 });
             }
             public void onFailure(retrofit2.Call<com.pusula.desktop.support.SupportModels.Contact> call,Throwable error){}
@@ -581,6 +587,29 @@ public class MainDashboardController {
 
     @FXML
     public void showNotifications() {
+        if (SessionManager.isTechnician()) {
+            var revision=SessionManager.getSupportRevision();
+            var api=RetrofitClient.getClient().create(com.pusula.desktop.support.SupportApi.class);
+            api.alerts("Bearer "+SessionManager.getToken()).enqueue(new Callback<>() {
+                public void onResponse(Call<java.util.List<com.pusula.desktop.support.SupportModels.Alert>> c,Response<java.util.List<com.pusula.desktop.support.SupportModels.Alert>> r){
+                    Platform.runLater(()->{
+                        if(revision!=SessionManager.getSupportRevision())return;
+                        if(!r.isSuccessful()||r.body()==null||r.body().isEmpty()){showSupport();return;}
+                        var menu=new javafx.scene.control.ContextMenu();
+                        r.body().stream().map(com.pusula.desktop.support.SupportModels.Alert::ticketId).distinct().forEach(id->{
+                            var item=new javafx.scene.control.MenuItem("Destek yanıtı · DST-"+String.format("%06d",id));
+                            item.setOnAction(e->{if(revision==SessionManager.getSupportRevision())openSupportFromNotification(id);});
+                            menu.getItems().add(item);
+                        });
+                        menu.show(btnNotifications,javafx.geometry.Side.BOTTOM,0,0);
+                    });
+                }
+                public void onFailure(Call<java.util.List<com.pusula.desktop.support.SupportModels.Alert>> c,Throwable e){
+                    Platform.runLater(()->{if(revision==SessionManager.getSupportRevision())showSupport();});
+                }
+            });
+            return;
+        }
         if (!SessionManager.isAdmin()) return;
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/view/notifications.fxml"), bundle());
@@ -721,7 +750,10 @@ public class MainDashboardController {
     }
 
     @FXML private void showSupport() {
-        loadContent(new SupportCenterView(), "Yardım ve Destek", "Sorular, hatalar ve geliştirme önerileri", navSupport);
+        openSupportFromNotification(null);
+    }
+    void openSupportFromNotification(Long ticketId) {
+        loadContent(new SupportCenterView(ticketId,()->{refreshSupport.run();refreshNotificationBadge();}), "Yardım ve Destek", "Sorular, hatalar ve geliştirme önerileri", navSupport);
     }
 
     @FXML

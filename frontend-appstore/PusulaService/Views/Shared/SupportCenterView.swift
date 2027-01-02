@@ -5,6 +5,13 @@ import ImageIO
 
 struct SupportCenterView: View {
     var tourComposer = false
+    var initialID:Int? = nil
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var confirmed:Set<Int> = []
+    private var watchingID:Int? {
+        guard !tourMode,scenePhase == .active,!showComposer,!previewReport,!previewPhoto else{return nil}
+        return detail?.ticket.id
+    }
     @Environment(\.guideTourMode) private var tourMode
     @Environment(\.dynamicTypeSize) private var textSize
 #if DEBUG
@@ -90,8 +97,11 @@ struct SupportCenterView: View {
         }
         }
         .task { await start() }
+        .task(id:watchingID) {
+            if let id=watchingID { await watch(id) }
+        }
         .task(id:draft) { await persistDraft() }
-        .onChange(of:session.token) { _,_ in clearSharedFile();tickets=[];detail=nil;draft=SupportDraft();showComposer=false;restored=false;snapshot=nil;draftKey=nil;reportPreview="";photoPreviewData=nil;previewReport=false;previewPhoto=false;photos=[] }
+        .onChange(of:session.token) { _,_ in clearSharedFile();confirmed=[];tickets=[];detail=nil;draft=SupportDraft();showComposer=false;restored=false;snapshot=nil;draftKey=nil;reportPreview="";photoPreviewData=nil;previewReport=false;previewPhoto=false;photos=[] }
         .onDisappear { clearSharedFile() }
         .onChange(of:photos) { _,items in Task { await attachPhotos(items) } }
         .sheet(isPresented:$previewReport) { NavigationStack { ScrollView { Text(reportPreview).font(.system(.caption,design:.monospaced)).padding().textSelection(.enabled) }.navigationTitle("support.report_preview").toolbar {Button("support.done"){previewReport=false}} } }
@@ -179,7 +189,7 @@ struct SupportCenterView: View {
     }
     private func conversation(_ value:SupportDetailDTO)->some View {
         VStack(alignment:.leading,spacing:18) {
-            Button { detail=nil;showComposer=false } label: {Label("support.back_list",systemImage:"chevron.left").font(.subheadline)}
+            Button { detail=nil;showComposer=false;Task{await refresh()} } label: {Label("support.back_list",systemImage:"chevron.left").font(.subheadline)}
             VStack(alignment:.leading,spacing:12) {
                 HStack {Text(value.ticket.number).font(.caption.weight(.semibold)).foregroundStyle(.secondary);Spacer();statusBadge(value.ticket.status)}
                 Text(value.ticket.subject).font(.title2.bold()).textSelection(.enabled)
@@ -339,11 +349,14 @@ struct SupportCenterView: View {
 #endif
         if !tourMode,let snapshot,let key=SupportService.accountKey(snapshot.token,company:snapshot.companyId) {
             draftKey=key
-            if let saved=await SupportDraftStore.shared.load(key),isCurrent(snapshot) {draft=saved;lastFrozen=saved.frozen ? saved:nil;showComposer=saved.hasContent}
+            if let saved=await SupportDraftStore.shared.load(key),isCurrent(snapshot) {draft=saved;lastFrozen=saved.frozen ? saved:nil;showComposer=initialID == nil && saved.hasContent}
         }
         restored=true
         do{let value=try await loadContact();contact=value}catch{self.error=String(localized:"support.connection_fallback")}
-        if contact?.enabled==true {await refresh()}
+        if contact?.enabled==true {
+            if let id=initialID,!tourMode { await open(id) }
+            else { await refresh() }
+        }
     }
     @MainActor private func refresh() async {
         guard let snapshot,isCurrent(snapshot),!busy else{return};busy=true;defer{busy=false}
@@ -354,7 +367,6 @@ struct SupportCenterView: View {
         guard let snapshot,isCurrent(snapshot),!busy else{return};busy=true;defer{busy=false}
         do{let value=try await loadDetail(id:id,before:before,token:snapshot.token);guard isCurrent(snapshot) else{return};
             if before != nil,let old=detail {detail=SupportDetailDTO(ticket:value.ticket,messages:value.messages+old.messages,nextBefore:value.nextBefore)}else{detail=value;showComposer=false}
-            if !tourMode { try? await markRead(id:id,token:snapshot.token) }
         }catch{if isCurrent(snapshot){self.error=String(localized:"support.connection_fallback")}}
     }
     @MainActor private func send() async {
@@ -425,11 +437,32 @@ struct SupportCenterView: View {
 #endif
         return try await SupportService.send(value,token:token)
     }
-    private func markRead(id:Int,token:String) async throws {
+    @MainActor private func watch(_ id:Int) async {
 #if DEBUG
         if SupportFlowFixture.isEnabled,flowFixture != nil {return}
 #endif
-        try await SupportService.markRead(id:id,token:token)
+        guard let captured=snapshot,isCurrent(captured) else{return}
+        while !Task.isCancelled,watchingID==id,isCurrent(captured),let current=detail {
+            let ids=Array(current.pendingReceipts(excluding:confirmed).prefix(100))
+            if !ids.isEmpty {
+                do {
+                    try await SupportService.markRead(id:id,ids:ids,token:captured.token)
+                    guard !Task.isCancelled,isCurrent(captured) else{return}
+                    confirmed.formUnion(ids)
+                    NotificationCenter.default.post(name:.pusulaAdminNotificationReceived,object:nil)
+                    if ids.count==100 { continue }
+                } catch { if Task.isCancelled {return} }
+            }
+            do {
+                try await Task.sleep(for:.seconds(8))
+                guard !busy,watchingID==id,isCurrent(captured),
+                      let latest=try await SupportService.latest(id:id,token:captured.token),
+                      latest != detail?.messages.last?.id else{continue}
+                let fresh=try await loadDetail(id:id,before:nil,token:captured.token)
+                guard !Task.isCancelled,!busy,isCurrent(captured),watchingID==id else{continue}
+                detail=detail?.mergingLatest(fresh)
+            } catch { if Task.isCancelled {return} }
+        }
     }
     private func downloadBytes(_ id:Int,token:String) async throws -> Data {
 #if DEBUG

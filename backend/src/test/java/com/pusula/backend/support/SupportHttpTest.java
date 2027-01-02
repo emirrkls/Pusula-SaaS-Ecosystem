@@ -13,6 +13,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class SupportHttpTest {
+    @Test void visibleMessageIdsAndLegacyReadHaveDistinctSemantics() throws Exception {
+        http.perform(patch("/api/support/tickets/7/read?messageIds=5,9")).andExpect(status().isOk());
+        verify(service).read(7L,false,java.util.List.of(5L,9L));
+        http.perform(patch("/api/support/tickets/7/read")).andExpect(status().isOk());
+        verify(service).read(7L,false,null);
+    }
     private final SupportService service=mock(SupportService.class);
     private final MockMvc http=MockMvcBuilders.standaloneSetup(new SupportController(service)).setControllerAdvice(new SupportErrors(),new SupportBodyAdvice()).build();
     @Test void responseIsPrivateAndForbiddenDoesNotExposePrincipalOrExceptionText() throws Exception {

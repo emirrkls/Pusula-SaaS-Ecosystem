@@ -3,6 +3,20 @@ import XCTest
 @testable import PusulaRouting
 
 final class NotificationRoutingTests: XCTestCase {
+    func testSupportReplyIsOwnerScopedAndCannotFallThroughToWorkOrder() throws {
+        var payload:[AnyHashable:Any]=["type":"SUPPORT_REPLY","recipientId":26,"companyId":12,"supportTicketId":"42","ticketId":7]
+        let route=SupportRoute(id:42,recipient:26,company:12)
+        XCTAssertEqual(PushNavigationDestination.parse(payload),.support(route))
+        let token="test."+Data(#"{"userId":26}"#.utf8).base64EncodedString()+".test"
+        XCTAssertTrue(route.matches(companyId:12,token:token))
+        XCTAssertFalse(route.matches(companyId:11,token:token))
+        XCTAssertFalse(route.matches(companyId:12,token:"bad"))
+        XCTAssertFalse(SupportRoute(id:42,recipient:25,company:12).matches(companyId:12,token:token))
+        payload["supportTicketId"]=false
+        XCTAssertNil(PushNavigationDestination.parse(payload))
+        payload.removeValue(forKey:"supportTicketId")
+        XCTAssertNil(PushNavigationDestination.parse(payload))
+    }
     func testAssignmentPayloadAcceptsIntegerTicketID() {
         XCTAssertEqual(PushNavigationDestination.parse(["type": "TICKET_ASSIGNED", "ticketId": 75]), .ticket(75))
     }

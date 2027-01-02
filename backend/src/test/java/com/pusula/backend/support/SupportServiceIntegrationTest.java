@@ -34,6 +34,44 @@ class SupportServiceIntegrationTest {
     @Autowired SupportService service; @Autowired SupportPrivacyService privacy;
     @Autowired SupportTickets tickets; @Autowired SupportMessages messages; @Autowired SupportAttachments attachments;
     @Autowired SupportMails mails;
+    @Autowired NotificationRepository notifications;
+    @Test void readReceiptsArePerMessageOwnerOnlyAndIndependentOfBell() {
+        var owner=actor("TECHNICIAN"); login(owner);
+        var id=service.create(create(UUID.randomUUID().toString())).ticket().id();
+        var otherId=service.create(create(UUID.randomUUID().toString())).ticket().id();
+        var staff=actor("SUPER_ADMIN"); login(staff);
+        var internal=service.reply(id,reply("Özel not",true),true).messages().get(1);
+        assertTrue(notifications.findAll().isEmpty());
+        var input=reply("Özel içerik",false);
+        var first=service.reply(id,input,true).messages().get(2);
+        service.reply(id,input,true);
+        assertEquals(1,notifications.count());
+        var bell=notifications.findAll().get(0);
+        assertEquals(owner.getId(),bell.getUserId());
+        assertEquals(owner.getCompanyId(),bell.getCompanyId());
+        assertEquals(id,bell.getReferenceId());assertEquals("SUPPORT_TICKET",bell.getReferenceType());
+        assertFalse(bell.getMessage().contains("Özel"));assertEquals(2,mails.count());
+        bell.setRead(true);notifications.saveAndFlush(bell);
+        var second=service.reply(id,reply("Yeni",false),true).messages().get(3);
+        assertTrue(first.receiptTracked());assertFalse(internal.receiptTracked());
+        assertNull(service.receipts(id,List.of(first.id())).get(0).readAt());
+        var other=actor("TECHNICIAN");other.setCompanyId(owner.getCompanyId());users.saveAndFlush(other);login(other);
+        assertTrue(service.alerts().isEmpty());
+        assertThrows(ResponseStatusException.class,()->service.read(id,false,List.of(first.id())));
+        login(owner);
+        assertThrows(ResponseStatusException.class,()->service.read(otherId,false,List.of(first.id())));
+        assertThrows(ResponseStatusException.class,()->service.read(id,false,List.of(internal.id())));
+        assertThrows(AccessDeniedException.class,()->service.receipts(id,List.of(first.id())));
+        service.read(id,false,List.of(first.id()));
+        assertEquals(1,service.unread(false));assertEquals(1,service.alerts().size());
+        assertEquals(second.id(),service.latest(id));
+        var time=messages.findById(first.id()).orElseThrow().getReadAt();assertNotNull(time);
+        service.read(id,false,List.of(first.id(),second.id()));
+        assertEquals(0,service.unread(false));assertTrue(service.alerts().isEmpty());
+        login(staff);assertEquals(time,service.receipts(id,List.of(first.id())).get(0).readAt());
+        assertNotNull(service.receipts(id,List.of(second.id())).get(0).readAt());
+        privacy.eraseUser(owner.getId());assertEquals(0,notifications.count());
+    }
     @Autowired UserRepository users; @Autowired CompanyRepository companies; @Autowired SupportProperties config;
     @AfterEach void clear(){SecurityContextHolder.clearContext();com.pusula.backend.context.TenantContext.clear();config.setEnabled(true);}
     private User actor(String role) {

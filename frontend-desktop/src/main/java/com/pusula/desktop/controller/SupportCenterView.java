@@ -25,11 +25,24 @@ public class SupportCenterView extends BorderPane {
     private final Label feedback=new Label();private final VBox content=new VBox(14);
     private Contact contact=new Contact(false,"pusulaiklimlendirme.didim@gmail.com","https://www.pusulaiklimlendirme.com/destek");
     private Draft draft=new Draft();private Detail detail;private Page list;private int page;private boolean composer,busy;private boolean draftReady=token==null;private volatile long version;private ScheduledFuture<?> autosave;
-    public SupportCenterView(){
-        this(RetrofitClient.getClient().newBuilder().client(new okhttp3.OkHttpClient.Builder().readTimeout(30,TimeUnit.SECONDS).connectTimeout(10,TimeUnit.SECONDS).build()).build().create(SupportApi.class),new SupportDraftStore());
+    private final Runnable onRead;
+    private final Set<Long> acknowledged=new HashSet<>();
+    private boolean checking,reading;
+    private VBox conversation;
+    private final javafx.animation.Timeline watcher=new javafx.animation.Timeline(
+            new javafx.animation.KeyFrame(javafx.util.Duration.seconds(8),e->checkConversation()));
+    public SupportCenterView(){this(null,()->{});}
+    SupportCenterView(Long target,Runnable onRead){
+        this(RetrofitClient.getClient().newBuilder().client(new okhttp3.OkHttpClient.Builder().readTimeout(30,TimeUnit.SECONDS).connectTimeout(10,TimeUnit.SECONDS).build()).build().create(SupportApi.class),new SupportDraftStore(),target,onRead);
     }
     /** Package-local injection keeps UI regression tests on a synthetic loopback server. */
     SupportCenterView(SupportApi api,SupportDraftStore store){
+        this(api,store,null,()->{});
+    }
+    SupportCenterView(SupportApi api,SupportDraftStore store,Long target,Runnable onRead){
+        this.onRead=onRead;
+        watcher.setCycleCount(javafx.animation.Timeline.INDEFINITE);
+        sceneProperty().addListener((p,old,scene)->{if(scene==null)watcher.stop();else if(token!=null)watcher.play();});
         this.api=Objects.requireNonNull(api);this.store=Objects.requireNonNull(store);
         getStyleClass().add("support-center");
         feedback.getStyleClass().add("support-feedback");
@@ -38,8 +51,8 @@ public class SupportCenterView extends BorderPane {
         feedback.managedProperty().bind(feedback.visibleProperty());
         setTop(feedback);
         var scroll=new ScrollPane(content);scroll.setFitToWidth(true);setCenter(scroll);render();
-        if(token!=null)IO.execute(()->{try{var saved=store.load(account);Platform.runLater(()->{if(current()){draft=saved;composer=saved.hasContent();draftReady=true;render();}});}catch(Exception e){Platform.runLater(()->{if(current()){feedback.setText("Korumalı taslak açılamadı. Üzerine yazmamak için e-posta ile ulaşın.");render();}});}});
-        call(api.contact(),value->{contact=value;render();if(token!=null&&contact.enabled())load();});
+        if(token!=null)IO.execute(()->{try{var saved=store.load(account);Platform.runLater(()->{if(current()){draft=saved;composer=target==null&&saved.hasContent();draftReady=true;render();acknowledge();}});}catch(Exception e){Platform.runLater(()->{if(current()){feedback.setText("Korumalı taslak açılamadı. Üzerine yazmamak için e-posta ile ulaşın.");render();}});}});
+        call(api.contact(),value->{contact=value;render();if(token!=null&&contact.enabled()){if(target!=null)open(target,null);else load();}});
     }
     private boolean current(){return Objects.equals(token,SessionManager.getToken())&&revision==SessionManager.getSupportRevision();}
     private String bearer(){return "Bearer "+token;}
@@ -67,17 +80,13 @@ public class SupportCenterView extends BorderPane {
         if(busy||!draftReady)content.getChildren().add(new ProgressIndicator());
         if(!draftReady)return;
         var create=button("Yeni talep",()->compose(null));create.getStyleClass().add("btn-primary");create.setDisable(busy);
-        var refresh=button("Yenile",this::load);refresh.setDisable(busy);
+        var refresh=button("Yenile",()->{if(detail==null)load();else checkConversation();});refresh.setDisable(busy);
         content.getChildren().add(new HBox(10,create,refresh));
         if(detail!=null){
             content.getChildren().addAll(text(detail.ticket().number()+" · "+detail.ticket().subject()),text(SupportModels.label(detail.ticket().status())));
             if(detail.nextBefore()!=null)content.getChildren().add(button("Önceki mesajlar",()->open(detail.ticket().id(),detail.nextBefore())));
-            for(var message:detail.messages()){
-                var box=new VBox(7,text(message.staff()?"Destek Ekibi":"Siz"),text(message.body()),text(message.createdAt()));box.setPadding(new Insets(12));box.getStyleClass().add("card");
-                for(var file:message.attachments())box.getChildren().add(button(file.fileName(),()->download(file)));
-                content.getChildren().add(box);
-            }
-            content.getChildren().add(new HBox(10,button("Yanıtla / yeniden aç",()->compose(detail.ticket().id())),button("Taleplere dön",()->{detail=null;composer=false;render();})));
+            conversation=new VBox(12);content.getChildren().add(conversation);renderMessages();
+            content.getChildren().add(new HBox(10,button("Yanıtla / yeniden aç",()->compose(detail.ticket().id())),button("Taleplere dön",()->{detail=null;composer=draft.hasContent();render();load();})));
         }else if(!composer&&list!=null){
             for(var ticket:list.items())content.getChildren().add(button((ticket.unread()?"● ":"")+ticket.number()+" · "+ticket.subject()+" — "+SupportModels.label(ticket.status()),()->open(ticket.id(),null)));
             if(list.items().isEmpty())content.getChildren().add(text("Henüz destek talebiniz yok."));
@@ -123,7 +132,60 @@ public class SupportCenterView extends BorderPane {
     private void open(Long id,Long before){
         if(busy)return;busy=true;call(api.detail(bearer(),id,before),value->{
             if(before!=null&&detail!=null){var merged=new ArrayList<>(value.messages());merged.addAll(detail.messages());detail=new Detail(value.ticket(),merged,value.nextBefore());}else detail=value;
-            composer=false;render();api.read(bearer(),id).enqueue(new Callback<>(){public void onResponse(Call<Void> c,Response<Void> r){}public void onFailure(Call<Void> c,Throwable e){}});
+            composer=false;render();acknowledge();
+        });
+    }
+    private void renderMessages(){
+        conversation.getChildren().clear();
+        for(var message:detail.messages()){
+            var box=new VBox(7,text(message.staff()?"Destek Ekibi":"Siz"),text(message.body()),text(message.createdAt()));
+            box.setPadding(new Insets(12));box.getStyleClass().add("card");
+            for(var file:message.attachments())box.getChildren().add(button(file.fileName(),()->download(file)));
+            conversation.getChildren().add(box);
+        }
+    }
+    boolean windowFocused(){return getScene()!=null&&getScene().getWindow()!=null&&getScene().getWindow().isFocused();}
+    private boolean visibleThread(){
+        return current()&&detail!=null&&draftReady&&windowFocused()&&isVisible();
+    }
+    void checkConversation(){
+        if(!visibleThread()||checking||busy)return;
+        acknowledge();
+        var previous=detail;var id=previous.ticket().id();checking=true;
+        api.latest(bearer(),id).enqueue(new Callback<>(){
+            public void onFailure(Call<Map<String,Long>> c,Throwable e){Platform.runLater(()->checking=false);}
+            public void onResponse(Call<Map<String,Long>> c,Response<Map<String,Long>> r){Platform.runLater(()->{
+                checking=false;
+                if(!visibleThread()||detail!=previous||busy||!r.isSuccessful()||r.body()==null)return;
+                var latest=r.body().get("id");
+                if(latest==null||previous.messages().stream().anyMatch(m->latest.equals(m.id())))return;
+                checking=true;
+                api.detail(bearer(),id,null).enqueue(new Callback<>(){
+                    public void onFailure(Call<Detail> c,Throwable e){Platform.runLater(()->checking=false);}
+                    public void onResponse(Call<Detail> c,Response<Detail> response){Platform.runLater(()->{
+                        checking=false;var page=response.body();
+                        if(!visibleThread()||busy||previous!=detail||page==null||!id.equals(page.ticket().id()))return;
+                        var merged=new TreeMap<Long,Message>();
+                        previous.messages().forEach(m->merged.put(m.id(),m));
+                        page.messages().forEach(m->merged.put(m.id(),m));
+                        detail=new Detail(page.ticket(),List.copyOf(merged.values()),previous.nextBefore());
+                        renderMessages();acknowledge();
+                    });}
+                });
+            });}
+        });
+    }
+    private void acknowledge(){
+        if(!visibleThread()||reading)return;
+        var ids=detail.messages().stream().filter(Message::staff).map(Message::id).filter(id->!acknowledged.contains(id)).limit(100).toList();
+        if(ids.isEmpty())return;
+        reading=true;
+        api.read(bearer(),detail.ticket().id(),ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","))).enqueue(new Callback<>(){
+            public void onResponse(Call<Void> c,Response<Void> r){Platform.runLater(()->{
+                reading=false;
+                if(current()&&r.isSuccessful()){acknowledged.addAll(ids);onRead.run();acknowledge();}
+            });}
+            public void onFailure(Call<Void> c,Throwable e){Platform.runLater(()->reading=false);}
         });
     }
     private void send(){

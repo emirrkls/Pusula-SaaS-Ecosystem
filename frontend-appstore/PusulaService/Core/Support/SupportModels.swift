@@ -10,6 +10,17 @@ struct SupportMessageDTO: Decodable, Identifiable {
     let id: Int; let body: String; let staff: Bool; let internalNote: Bool; let createdAt: String; let attachments: [SupportAttachmentDTO]
 }
 struct SupportDetailDTO: Decodable { let ticket: SupportTicketDTO; let messages: [SupportMessageDTO]; let nextBefore: Int? }
+struct SupportAlertDTO: Decodable, Identifiable { let id:Int; let ticketId:Int }
+extension SupportDetailDTO {
+    func pendingReceipts(excluding seen:Set<Int>) -> [Int] {
+        messages.filter { $0.staff && !$0.internalNote && !seen.contains($0.id) }.map { $0.id }
+    }
+    func mergingLatest(_ newer:SupportDetailDTO) -> SupportDetailDTO {
+        guard newer.ticket.id==ticket.id else {return self}
+        guard let last=messages.last?.id,newer.messages.contains(where:{$0.id==last}) else{return newer}
+        return SupportDetailDTO(ticket:newer.ticket,messages:messages+newer.messages.filter{$0.id>last},nextBefore:nextBefore)
+    }
+}
 struct SupportPageDTO: Decodable { let items: [SupportTicketDTO]; let page: Int; let hasNext: Bool; let unreadCount: Int }
 struct SupportUpload: Codable, Equatable, Identifiable {
     var id: String { String(dataBase64.prefix(80)) }

@@ -165,6 +165,11 @@ public class NotificationsController {
     }
 
     private void open(NotificationDTO item) {
+        if ("SUPPORT_TICKET".equals(item.getReferenceType())) {
+            if (mainController != null && item.getReferenceId()!=null && item.getReferenceId()>0)
+                mainController.openSupportFromNotification(item.getReferenceId());
+            return; // Only the visible conversation acknowledges these replies.
+        }
         if (!item.isRead()) {
             api.markRead(item.getId()).enqueue(new Callback<>() {
                 @Override public void onResponse(Call<NotificationDTO> call, Response<NotificationDTO> response) {

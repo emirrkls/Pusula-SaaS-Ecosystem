@@ -46,7 +46,7 @@ public class AdminPushNotificationListener {
         if (!properties.isEnabled()) return;
         Notification notification = notificationRepository.findByIdAndCompanyIdAndUserId(
                 event.notificationId(), event.companyId(), event.userId()).orElse(null);
-        if (notification == null) return;
+        if (notification == null || notification.isRead()) return;
         List<PushDevice> devices = pushDeviceRepository.findByCompanyIdAndUserIdAndActiveTrueAndPlatform(
                 event.companyId(), event.userId(), PushPlatform.IOS);
         if (devices.isEmpty()) return;
@@ -76,7 +76,7 @@ public class AdminPushNotificationListener {
         }
     }
 
-    private String payload(Notification notification, long unreadCount) throws Exception {
+    String payload(Notification notification, long unreadCount) throws Exception {
         Map<String, Object> alert = Map.of("title", notification.getTitle(), "body", notification.getMessage());
         Map<String, Object> aps = new LinkedHashMap<>();
         aps.put("alert", alert);
@@ -87,6 +87,12 @@ public class AdminPushNotificationListener {
         root.put("type", "ADMIN_NOTIFICATION");
         root.put("notificationId", notification.getId());
         root.put("category", notification.getCategory().name());
+        if ("SUPPORT_TICKET".equals(notification.getReferenceType())) {
+            root.put("type", "SUPPORT_REPLY");
+            root.put("supportTicketId", notification.getReferenceId());
+            root.put("recipientId", notification.getUserId());
+            root.put("companyId", notification.getCompanyId());
+        }
         if (notification.getReferenceType() != null && notification.getReferenceType().startsWith("NETWORK_")) {
             root.put("referenceType", notification.getReferenceType());
             root.put("referenceId", notification.getReferenceId());

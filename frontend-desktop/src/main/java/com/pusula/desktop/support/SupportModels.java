@@ -2,6 +2,7 @@ package com.pusula.desktop.support;
 import java.util.*;
 public final class SupportModels {
     private SupportModels(){}
+    public record Alert(Long id,Long ticketId){}
     public record Contact(boolean enabled,String email,String website){}
     public record Ticket(Long id,String number,String subject,String category,String status,String priority,boolean unread,String updatedAt){}
     public record Attachment(Long id,String fileName,String mediaType,int size){}

@@ -1,6 +1,13 @@
 import XCTest
 
 final class SupportFlowTests:XCTestCase {
+    func testSupportNotificationOpensThreadWithoutSubmitting() {
+        let app=launch("normal",entry:"notification")
+        XCTAssertTrue(app.staticTexts["Synthetic support conversation"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["DST-000001"].exists)
+        XCTAssertFalse(app.buttons["support.new"].exists)
+        XCTAssertEqual(app.staticTexts["support.fixture.counts"].value as? String,"0:0:false")
+    }
     override func setUpWithError() throws {continueAfterFailure=false}
     override func tearDownWithError() throws {
         if (testRun?.failureCount ?? 0)>0 {

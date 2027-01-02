@@ -25,7 +25,10 @@ public final class SupportDtos {
                          String subject,String category,String status,String priority,String platform,String appVersion,
                          Instant createdAt,Instant updatedAt,boolean unread) {}
     public record Attachment(Long id,String fileName,String mediaType,int size) {}
-    public record Message(Long id,String body,boolean staff,boolean internalNote,Instant createdAt,List<Attachment> attachments) {}
+    public record Message(Long id,String body,boolean staff,boolean internalNote,Instant createdAt,List<Attachment> attachments,
+                          boolean receiptTracked,Instant readAt) {}
+    public record Alert(Long id,Long ticketId) {}
+    public record Receipt(Long id,Instant readAt) {}
     public record Event(String eventType,String value,Instant createdAt) {}
     public record Detail(Ticket ticket,List<Message> messages,Long nextBefore,List<Event> events) {}
     public record Page(List<Ticket> items,int page,boolean hasNext,long unreadCount,boolean canWrite) {}

@@ -17,4 +17,6 @@ public class SupportMessage {
     private String clientKey;
     private String fingerprint;
     private Instant createdAt;
+    private Instant readAt;
+    private Long notificationId;
 }

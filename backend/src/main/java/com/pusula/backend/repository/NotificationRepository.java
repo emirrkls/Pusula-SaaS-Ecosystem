@@ -9,6 +9,10 @@ import java.util.Optional;
 
 @Repository
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
+    List<Notification> findTop100ByCompanyIdAndUserIdAndReferenceTypeAndIsReadFalseOrderByIdDesc(
+            Long companyId, Long userId, String referenceType);
+    void deleteByCompanyIdAndUserIdAndReferenceTypeAndReferenceId(
+            Long companyId, Long userId, String referenceType, Long referenceId);
     List<Notification> findByUserId(Long userId);
 
     List<Notification> findByUserIdAndIsReadFalse(Long userId);

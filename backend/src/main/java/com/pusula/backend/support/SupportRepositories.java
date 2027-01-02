@@ -17,6 +17,12 @@ interface SupportTickets extends JpaRepository<SupportTicket,Long>, JpaSpecifica
     @Query("select count(t) from SupportTicket t where t.lastUserAt is not null and (t.adminReadAt is null or t.lastUserAt>t.adminReadAt)") long adminUnread();
 }
 interface SupportMessages extends JpaRepository<SupportMessage,Long> {
+    @Query("select max(m.id) from SupportMessage m where m.ticketId=:ticket and m.internalNote=false")
+    Long latestPublic(Long ticket);
+    @Query("select max(m.id) from SupportMessage m where m.ticketId=:ticket and m.staff=true and m.internalNote=false")
+    Long latestReply(Long ticket);
+    @Query("select m from SupportMessage m where m.ticketId=:ticket and m.staff=true and m.internalNote=false and m.id in :ids")
+    List<SupportMessage> publicReplies(Long ticket,Collection<Long> ids);
     Optional<SupportMessage> findByAuthorIdAndClientKey(Long authorId,String clientKey);
     long countByAuthorIdAndCreatedAtAfter(Long authorId,Instant since);
     @Query("select m from SupportMessage m where m.ticketId=:ticket and (:staff=true or m.internalNote=false) and (:before is null or m.id<:before) order by m.id desc")

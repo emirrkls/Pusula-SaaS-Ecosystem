@@ -1,4 +1,49 @@
 import SwiftUI
+import UserNotifications
+
+/// Technicians receive their own support alerts only, never the admin notification feed.
+private struct ThreadLink:Identifiable { let id:Int }
+struct TechnicianSupportBell:View {
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.guideTourMode) private var tourMode
+    @ObservedObject private var session=SessionManager.shared
+    @State private var alerts:[SupportAlertDTO]=[]
+    @State private var selection:ThreadLink?
+    var body:some View {
+        Menu {
+            ForEach(alerts) { alert in
+                Button("Destek yanıtı · DST-"+String(format:"%06d",alert.ticketId)) {
+                    selection=ThreadLink(id:alert.ticketId)
+                }
+            }
+            if alerts.isEmpty { Text("Yeni destek yanıtı yok.") }
+        } label: {
+            Image(systemName:alerts.isEmpty ? "bell" : "bell.badge.fill")
+                .accessibilityLabel("Destek bildirimleri: "+String(alerts.count))
+        }
+        .sheet(item:$selection,onDismiss:{Task{await refresh()}}){ link in
+            NavigationStack {
+                SupportCenterView(initialID:link.id)
+                    .toolbar { ToolbarItem(placement:.cancellationAction){Button("Kapat"){selection=nil}} }
+            }
+        }
+        .task(id:phase) {
+            while phase == .active && !Task.isCancelled && !tourMode {
+                await refresh()
+                do { try await Task.sleep(for:.seconds(30)) } catch { return }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for:.pusulaAdminNotificationReceived)){ _ in Task{await refresh()} }
+        .onChange(of:session.token) { _,_ in alerts=[];selection=nil }
+    }
+    @MainActor private func refresh() async {
+        guard !tourMode,phase == .active,let snapshot=session.authenticatedSnapshot,
+              let rows=try? await SupportService.alerts(token:snapshot.token),session.isCurrent(snapshot) else{return}
+        var seen=Set<Int>()
+        alerts=rows.filter{seen.insert($0.ticketId).inserted}
+        UNUserNotificationCenter.current().setBadgeCount(rows.count){ _ in }
+    }
+}
 
 struct AdminNotificationsView: View {
     @Environment(\.dismiss) private var dismiss
@@ -21,7 +66,13 @@ struct AdminNotificationsView: View {
                 }
             }
             ForEach(notifications) { item in
-                Button { open(item) } label: { notificationRow(item) }
+                Group {
+                    if item.referenceType=="SUPPORT_TICKET",let id=item.referenceId,id>0 {
+                        NavigationLink { SupportCenterView(initialID:id) } label: { notificationRow(item) }
+                    } else {
+                        Button { open(item) } label: { notificationRow(item) }
+                    }
+                }
                     .buttonStyle(.plain)
                     .listRowBackground(PusulaTheme.page)
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -56,6 +107,9 @@ struct AdminNotificationsView: View {
             }
         }
         .task { await load() }
+        .onReceive(NotificationCenter.default.publisher(for:.pusulaAdminNotificationReceived)){ _ in
+            Task { await load();await onChanged() }
+        }
         .onDisappear { refreshRequest.invalidate() }
         .alert("Bildirimler yüklenemedi", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("Tamam", role: .cancel) { errorMessage = nil }
@@ -143,6 +197,7 @@ struct AdminNotificationsView: View {
     }
 
     private func iconName(_ item: AdminNotificationDTO) -> String {
+        if item.referenceType=="SUPPORT_TICKET" {return "bubble.left.and.text.bubble.right"}
         switch item.category {
         case "NEW_SERVICE": return "plus.circle"
         case "SERVICE_RESCHEDULED": return "calendar.badge.clock"

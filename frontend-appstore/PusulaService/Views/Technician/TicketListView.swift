@@ -142,6 +142,11 @@ struct TicketListView: View {
         .background(PusulaTheme.page)
         .pusulaKeyboardDismissal()
         .navigationTitle(isAdmin ? "Operasyon" : "İşlerim")
+        .toolbar {
+            if !isAdmin && !isNavigationBlocked {
+                ToolbarItem(placement:.topBarTrailing) { TechnicianSupportBell() }
+            }
+        }
         .task { await loadTickets() }
         .task(id: collectionRefresh?.id) {
             guard let refresh = collectionRefresh,

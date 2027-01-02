@@ -9,6 +9,8 @@ final class AppNavigation: ObservableObject {
     @Published var adminSelectedTab: AdminTab = .overview
     @Published var operationFilter: String?
     @Published var networkDestination: NetworkNotificationRoute?
+    @Published var supportDestination: SupportRoute?
+    private var pendingSupport: SupportRoute?
     @Published private(set) var ticketQueue = TicketNavigationQueue()
     @Published private(set) var isSceneActive = false
     @Published private(set) var isSessionReady = false
@@ -22,18 +24,24 @@ final class AppNavigation: ObservableObject {
 
     func setSceneActive(_ active: Bool) {
         if isSceneActive != active { isSceneActive = active }
-        activatePendingNetwork()
+        activatePendingDestination()
     }
 
     func updateReadiness(authenticated: Bool, restoring: Bool, blocked: Bool) {
         let ready = authenticated && !restoring
         if isSessionReady != ready { isSessionReady = ready }
         if isRootPresentationBlocked != blocked { isRootPresentationBlocked = blocked }
-        activatePendingNetwork()
+        activatePendingDestination()
     }
 
     func receive(_ destination: PushNavigationDestination) {
+        pendingSupport=nil
         switch destination {
+        case .support(let route):
+            ticketQueue.reset()
+            pendingNetworkDestination=nil
+            pendingSupport=route
+            activatePendingDestination()
         case .ticket(let id): openTicket(id: id)
         case .network(let reference, let id): openNetwork(referenceType: reference, referenceId: id)
         }
@@ -42,11 +50,18 @@ final class AppNavigation: ObservableObject {
     func openNetwork(referenceType: String, referenceId: Int) {
         guard let destination = NetworkNotificationRoute(referenceType: referenceType, referenceId: referenceId) else { return }
         ticketQueue.reset()
+        pendingSupport=nil
         pendingNetworkDestination = destination
-        activatePendingNetwork()
+        activatePendingDestination()
     }
 
-    private func activatePendingNetwork() {
+    private func activatePendingDestination() {
+        if canNavigate,let target=pendingSupport {
+            pendingSupport=nil
+            let session=SessionManager.shared
+            if target.matches(companyId:session.companyId,token:session.token) { supportDestination=target }
+            return
+        }
         guard canNavigate, SessionManager.shared.isAdmin,
               let destination = pendingNetworkDestination else { return }
         adminSelectedTab = .overview
@@ -66,6 +81,7 @@ final class AppNavigation: ObservableObject {
 
     func openTicket(id: Int) {
         guard id > 0 else { return }
+        pendingSupport=nil
         pendingNetworkDestination = nil
         ticketQueue.enqueue(ticketId: id, companyId: SessionManager.shared.companyId)
         logger.info("Ticket navigation queued; presentation will wait for readiness")
@@ -78,6 +94,8 @@ final class AppNavigation: ObservableObject {
     }
 
     func resetForLogout() {
+        pendingSupport=nil
+        supportDestination=nil
         isSessionReady = false
         ticketQueue.reset()
         pendingNetworkDestination = nil

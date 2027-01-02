@@ -40,6 +40,14 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.3), value: session.isAuthenticated)
+        .sheet(item:$navigation.supportDestination) { target in
+            NavigationStack {
+                SupportCenterView(initialID:target.id)
+                    .toolbar { ToolbarItem(placement:.cancellationAction) {
+                        Button("Kapat") { navigation.supportDestination=nil }
+                    } }
+            }
+        }
         .sheet(isPresented: $showPlanUpgrade, onDismiss: { isRootSheetPresented = false }) {
             NavigationStack { PlanUpgradeView() }
                 .onAppear { isRootSheetPresented = true }

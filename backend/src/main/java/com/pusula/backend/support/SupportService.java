@@ -2,6 +2,10 @@ package com.pusula.backend.support;
 
 import com.pusula.backend.context.TenantContext;
 import com.pusula.backend.entity.User;
+import com.pusula.backend.entity.Notification;
+import com.pusula.backend.repository.NotificationRepository;
+import com.pusula.backend.event.AdminNotificationCreatedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.pusula.backend.repository.CompanyRepository;
 import com.pusula.backend.repository.UserRepository;
 import com.pusula.backend.service.ReliableMutationService;
@@ -25,10 +29,14 @@ public class SupportService {
     private final SupportMails mails; private final SupportFiles files; private final SupportProperties config;
     private final UserRepository users; private final CompanyRepository companies;
     private final ReliableMutationService hashes; private final EntityManager entities;
+    private final NotificationRepository notifications;
+    private final ApplicationEventPublisher publisher;
     private static final Set<String> STATES=Set.of("NEW","IN_PROGRESS","WAITING_USER","RESOLVED","EVALUATING","PLANNED");
     public SupportService(SupportTickets tickets,SupportMessages messages,SupportAttachments attachments,
             SupportEvents events,SupportMails mails,SupportFiles files,SupportProperties config,
-            UserRepository users,CompanyRepository companies,ReliableMutationService hashes,EntityManager entities) {
+            UserRepository users,CompanyRepository companies,ReliableMutationService hashes,EntityManager entities,
+            NotificationRepository notifications,ApplicationEventPublisher publisher) {
+        this.notifications=notifications; this.publisher=publisher;
         this.tickets=tickets; this.messages=messages; this.attachments=attachments; this.events=events;
         this.mails=mails; this.files=files; this.config=config; this.users=users; this.companies=companies;
         this.hashes=hashes; this.entities=entities;
@@ -99,7 +107,7 @@ public class SupportService {
         String body=input.body()==null?"":input.body().trim();
         if(body.isEmpty() && input.status()==null && input.priority()==null) throw new IllegalArgumentException("Bir mesaj yazın.");
         if(body.length()>4000) throw new IllegalArgumentException("Mesaj en fazla 4000 karakter olabilir.");
-        if(!staff) { ticket.setStatus("IN_PROGRESS"); ticket.setClosedAt(null); ticket.setLastUserAt(Instant.now()); ticket.setUserReadAt(Instant.now()); }
+        if(!staff) { ticket.setStatus("IN_PROGRESS"); ticket.setClosedAt(null); ticket.setLastUserAt(Instant.now()); }
         else if(!input.internalNote()) ticket.setLastAdminAt(Instant.now());
         if(staff) ticket.setAdminReadAt(Instant.now());
         if(body.isBlank()) body="Talep durumu/önceliği güncellendi.";
@@ -109,11 +117,59 @@ public class SupportService {
     }
     @Transactional
     public void read(Long id,boolean staff) {
+        read(id,staff,null);
+    }
+    @Transactional
+    public void read(Long id,boolean staff,List<Long> messageIds) {
         var actor=actor(staff,false);
         if("SUPER_ADMIN_READONLY".equals(actor.getRole()) || TenantContext.isReadOnlyImpersonation()) throw new AccessDeniedException("Salt okunur erişim.");
         var ticket=visible(id,actor,staff,true);
-        if(staff) ticket.setAdminReadAt(Instant.now()); else ticket.setUserReadAt(Instant.now());
-        tickets.save(ticket);
+        if(staff) { ticket.setAdminReadAt(Instant.now()); return; }
+        // Legacy clients acknowledge a ticket, not individual messages.
+        var now=Instant.now();
+        if(messageIds==null) {
+            ticket.setUserReadAt(now);
+            acknowledgeAlerts(ticket,messages.history(id,false,null,PageRequest.of(0,100)));
+            return;
+        }
+        var replies=visibleReplies(id,messageIds);
+        for(var reply:replies) {
+            if(reply.getNotificationId()!=null && reply.getReadAt()==null) reply.setReadAt(now);
+        }
+        // An acknowledgement racing a newer reply must not swallow it.
+        if(messageIds.contains(messages.latestReply(id))) ticket.setUserReadAt(now);
+        acknowledgeAlerts(ticket,replies);
+    }
+    private void acknowledgeAlerts(SupportTicket ticket,List<SupportMessage> rows) {
+        var ids=rows.stream().map(SupportMessage::getNotificationId).filter(Objects::nonNull).toList();
+        if(ids.isEmpty()) return;
+        for(var n:notifications.findAllById(ids)) {
+            if("SUPPORT_TICKET".equals(n.getReferenceType()) && ticket.getId().equals(n.getReferenceId())
+                    && ticket.getCompanyId().equals(n.getCompanyId()) && ticket.getUserId().equals(n.getUserId())) n.setRead(true);
+        }
+    }
+    private List<SupportMessage> visibleReplies(Long id,List<Long> ids) {
+        if(ids.isEmpty() || ids.size()>100 || ids.stream().anyMatch(v->v==null || v<=0)) throw new IllegalArgumentException("Geçersiz mesaj listesi.");
+        var rows=messages.publicReplies(id,ids);
+        if(rows.size()!=new HashSet<>(ids).size()) throw missing();
+        return rows;
+    }
+    @Transactional(readOnly=true)
+    public List<SupportDtos.Receipt> receipts(Long id,List<Long> ids) {
+        visible(id,actor(true,false),true,false);
+        return visibleReplies(id,ids).stream().map(m->new SupportDtos.Receipt(m.getId(),m.getReadAt())).toList();
+    }
+    @Transactional(readOnly=true)
+    public Long latest(Long id) {
+        visible(id,actor(false,false),false,false);
+        return messages.latestPublic(id);
+    }
+    @Transactional(readOnly=true)
+    public List<SupportDtos.Alert> alerts() {
+        var owner=actor(false,false);
+        return notifications.findTop100ByCompanyIdAndUserIdAndReferenceTypeAndIsReadFalseOrderByIdDesc(
+                owner.getCompanyId(),owner.getId(),"SUPPORT_TICKET").stream()
+                .map(n->new SupportDtos.Alert(n.getId(),n.getReferenceId())).toList();
     }
     @Transactional(readOnly=true)
     public SupportAttachment attachment(Long id,boolean staff) {
@@ -136,6 +192,15 @@ public class SupportService {
         if(incoming>0 && attachments.storedBytes(actor.getId())+incoming>allowance) throw new IllegalArgumentException("Destek ek depolama sınırına ulaşıldı. Eki kaldırıp metin olarak gönderin.");
         var message=new SupportMessage(); message.setTicketId(ticket.getId()); message.setAuthorId(actor.getId());
         message.setBody(text); message.setStaff(staff); message.setInternalNote(internal); message.setClientKey(key); message.setFingerprint(hash); message.setCreatedAt(Instant.now());
+        if(staff && !internal) {
+            var alert=Notification.builder().companyId(ticket.getCompanyId()).userId(ticket.getUserId())
+                    .type(Notification.NotificationType.INFO).title("Destek talebiniz yanıtlandı")
+                    .message("Yanıtı görmek için dokunun.").build();
+            alert.setReferenceType("SUPPORT_TICKET");
+            alert.setReferenceId(ticket.getId());
+            message.setNotificationId(notifications.save(alert).getId());
+            publisher.publishEvent(new AdminNotificationCreatedEvent(ticket.getCompanyId(),ticket.getUserId(),alert.getId()));
+        }
         messages.saveAndFlush(message);
         for(var upload:prepared) {
             var file=new SupportAttachment(); file.setMessageId(message.getId()); file.setFileName(upload.name()); file.setMediaType(upload.type()); file.setContent(upload.bytes()); file.setCreatedAt(Instant.now()); attachments.save(file);
@@ -147,7 +212,9 @@ public class SupportService {
         var rows=messages.history(ticket.getId(),staff,before,PageRequest.of(0,101));
         Long next=rows.size()>100?rows.get(99).getId():null;
         var selected=new ArrayList<>(rows.subList(0,Math.min(100,rows.size()))); Collections.reverse(selected);
-        var result=selected.stream().map(m->new SupportDtos.Message(m.getId(),m.getBody(),m.isStaff(),m.isInternalNote(),m.getCreatedAt(),attachments.metadata(m.getId()).stream().map(a->new SupportDtos.Attachment(a.getId(),a.getFileName(),a.getMediaType(),a.getSize())).toList())).toList();
+        var result=selected.stream().map(m->new SupportDtos.Message(m.getId(),m.getBody(),m.isStaff(),m.isInternalNote(),m.getCreatedAt(),
+                attachments.metadata(m.getId()).stream().map(a->new SupportDtos.Attachment(a.getId(),a.getFileName(),a.getMediaType(),a.getSize())).toList(),
+                m.getNotificationId()!=null,staff?m.getReadAt():null)).toList();
         var history=events.findTop100ByTicketIdOrderByIdDesc(ticket.getId()).stream().filter(e->staff || Set.of("CREATED","STATUS").contains(e.getEventType())).map(e->new SupportDtos.Event(e.getEventType(),e.getValue(),e.getCreatedAt())).toList();
         return new SupportDtos.Detail(summary(ticket,staff),result,next,history);
     }
